@@ -143,7 +143,7 @@ if(!@include_once "../config.php") {
     $smarty_base = "../themes"; // this assumes configtest.php is located in webroot/admin/
     $result = "";
 if (is_readable($smarty_base)) {
-    $compiled_dirs = [ "desert_sand", "ocean_surf", "dgm" ];
+    $compiled_dirs = [ "desert_sand", "ocean_surf" ];
     foreach ($compiled_dirs as $compiled_dir) {
       $compiled_themes = $smarty_base . "/" .  $compiled_dir . "/compiled";
       if (!is_writable($compiled_themes)) {
