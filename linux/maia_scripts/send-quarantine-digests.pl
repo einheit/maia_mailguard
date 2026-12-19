@@ -93,6 +93,9 @@ sub ascii_html_body($);
 sub render_digest($);
 sub two_part_message($$);
 sub db_text($);
+sub smtp_hello();
+sub mail_date();
+sub with_date_header($);
 
 # name of this script
 my $script_name = "send-quarantine-digests";
@@ -197,19 +200,27 @@ my $score;
 my $sender; 
 my $subject; 
 my $mail_id;
+# The time now, as the templates' "date" value.
 my $timestamp = time();
 my ($secs, $mins, $hours, $day, $mon, $year) = localtime($timestamp);
 my $dbtimestamp = sprintf("%04d-%02d-%02d %02d:%02d:%02d", $year+1900, $mon+1, $day, $hours, $mins, $secs);
 
-my $unixTime = $dbType eq 'pg' ? "( ROUND(DATE_PART('epoch', NOW())) - ROUND(DATE_PART('epoch', maia_users.last_digest_sent)))"
-                     : "(UNIX_TIMESTAMP() - UNIX_TIMESTAMP(maia_users.last_digest_sent))";
+# When a digest was last sent is written, and the minutes since then counted,
+# by the database's clock alone. (It used to be written by this host's clock
+# and counted against the database's: on PostgreSQL, where the column has no
+# time zone, a host in New York made every digest look five hours older than
+# it was, and an 8-hour interval sent one every 3 hours.)
+my $db_now = $dbType eq 'pg' ? "LOCALTIMESTAMP(0)" : "NOW()";
+my $minutes_since = $dbType eq 'pg'
+    ? "(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - maia_users.last_digest_sent)) / 60)"
+    : "(TIMESTAMPDIFF(SECOND, maia_users.last_digest_sent, NOW()) / 60)";
 
 $query = <<"endSQL;";
   SELECT   maia_users.id, users.email
   FROM     maia_users, users
   WHERE    maia_users.primary_email_id = users.id
            AND maia_users.quarantine_digest_interval > 0
-           AND (maia_users.quarantine_digest_interval <= ($unixTime / 60)
+           AND (maia_users.quarantine_digest_interval <= $minutes_since
                 OR maia_users.last_digest_sent IS NULL)
   ORDER BY maia_users.id ASC
 endSQL;
@@ -266,7 +277,7 @@ endSQL;
 }
 
 $query = <<"endSQL;";
-  UPDATE maia_users SET last_digest_sent = ? WHERE id = ?
+  UPDATE maia_users SET last_digest_sent = $db_now WHERE id = ?
 endSQL;
 my $update_sth = $dbh->prepare($query)
     or fatal(sprintf("Couldn't prepare query: %s", $dbh->errstr));
@@ -359,7 +370,7 @@ while (my @row3 = $users_sth->fetchrow_array()) {
 
     # Send out the e-mail
     if ($at_least_one) {
-        my($smtp) = Net::SMTP->new($smtp_server, Port => $smtp_port);
+        my($smtp) = Net::SMTP->new($smtp_server, Port => $smtp_port, Hello => smtp_hello());
         fatal("Couldn't connect to SMTP server") unless $smtp;
 
         my $output;
@@ -385,7 +396,7 @@ while (my @row3 = $users_sth->fetchrow_array()) {
         }
 
         $smtp->quit();
-        $update_sth->execute($dbtimestamp, $user_id)
+        $update_sth->execute($user_id)
             or fatal(sprintf("Couldn't execute query: %s", $dbh->errstr));
         $update_sth->finish();
 
@@ -415,7 +426,7 @@ sub send_message($$$$$) {
     $smtp->mail($admin_email);
     $smtp->to($recip);
     $smtp->data();
-    $smtp->datasend($output);
+    $smtp->datasend(with_date_header($output));
     $smtp->dataend();
 }
 
@@ -483,6 +494,64 @@ sub two_part_message($$) {
                 "",
                 $body . "--$boundary--",
                 "");
+}
+
+# The name to greet the mail server with (HELO/EHLO): this host's full name.
+# Without it Net::SMTP says "localhost.localdomain", which some mail servers
+# score or refuse. A host that knows no full name for itself keeps that.
+sub smtp_hello() {
+    require Sys::Hostname;
+    my $name = eval { Sys::Hostname::hostname() } // '';
+    if ($name !~ /\./) {
+        my $full = eval { require Net::Domain; Net::Domain::hostfqdn() };
+        $name = $full if defined $full && $full =~ /\./;
+    }
+    $name =~ s/\.\z//;
+    return $name =~ /\A[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+\z/
+        ? $name : 'localhost.localdomain';
+}
+
+# Now, as a mail's Date header has it (RFC 5322), in this host's time zone:
+# "Sat, 19 Dec 2026 04:10:01 -0500".
+sub mail_date() {
+    require Time::Local;
+    my $now = time();
+    my @local = localtime($now);
+    my $offset = int((Time::Local::timegm(@local[0 .. 5]) - $now) / 60);
+    my $sign = $offset < 0 ? '-' : '+';
+    $offset = abs($offset);
+    return sprintf('%s, %02d %s %04d %02d:%02d:%02d %s%02d%02d',
+                   (qw(Sun Mon Tue Wed Thu Fri Sat))[$local[6]], $local[3],
+                   (qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec))[$local[4]],
+                   $local[5] + 1900, $local[2], $local[1], $local[0],
+                   $sign, int($offset / 60), $offset % 60);
+}
+
+# MESSAGE (headers, a blank line, the body) with a Date header for now: a
+# Date line the template wrote is replaced, and one is added in front of the
+# Subject line, or at the end of the headers, where there is none.
+sub with_date_header($) {
+    my ($message) = @_;
+    my ($head, $rest) = split(/(?=\r?\n\r?\n)/, $message, 2);
+    return $message if !defined $head || $head !~ /\A[A-Za-z][A-Za-z0-9-]*:/;
+    my $eol = $head =~ /\r\n/ ? "\r\n" : "\n";
+    my $date = 'Date: ' . mail_date();
+    my (@headers, $placed, $in_date);
+    for my $line (split(/\r?\n/, $head)) {
+        next if $in_date && $line =~ /^[ \t]/;  # the rest of a Date line
+        $in_date = 0;
+        if ($line =~ /^Date:/i) {
+            push(@headers, $date) if !$placed;
+            $placed = $in_date = 1;
+            next;
+        }
+        push(@headers, $line);
+    }
+    if (!$placed) {
+        my ($at) = grep { $headers[$_] =~ /^Subject:/i } 0 .. $#headers;
+        splice(@headers, defined $at ? $at : scalar(@headers), 0, $date);
+    }
+    return join($eol, @headers) . ($rest // '');
 }
 
 # Die, printing a time-stamped error message.

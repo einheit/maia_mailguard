@@ -81,6 +81,7 @@ use Net::SMTP;
 # prototypes
 sub output($);
 sub fatal($);
+sub smtp_hello();
 sub dedupe($);
 sub read_users_file($$);
 sub send_email($$$$$);
@@ -253,11 +254,26 @@ sub dedupe($) {
 }
 
 
+# The name to greet the mail server with (HELO/EHLO): this host's full name.
+# Without it Net::SMTP says "localhost.localdomain", which some mail servers
+# score or refuse. A host that knows no full name for itself keeps that.
+sub smtp_hello() {
+    require Sys::Hostname;
+    my $name = eval { Sys::Hostname::hostname() } // '';
+    if ($name !~ /\./) {
+        my $full = eval { require Net::Domain; Net::Domain::hostfqdn() };
+        $name = $full if defined $full && $full =~ /\./;
+    }
+    $name =~ s/\.\z//;
+    return $name =~ /\A[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+\z/
+        ? $name : 'localhost.localdomain';
+}
+
 # Sends an e-mail via the downstream MTA
 sub send_email($$$$$) {
     my ($smtp_server, $smtp_port, $from, $to, $body) = @_;
 
-    my($smtp) = Net::SMTP->new($smtp_server, Port => $smtp_port) ;
+    my($smtp) = Net::SMTP->new($smtp_server, Port => $smtp_port, Hello => smtp_hello()) ;
     fatal("Couldn't connect to SMTP server: $!") unless $smtp;
     $smtp->mail($from) ;
     $smtp->to($to) ;
