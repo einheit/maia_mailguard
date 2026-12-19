@@ -17,7 +17,6 @@ install_scanner_packages() {
   #
   apt install -y file
   apt install -y libarchive-zip-perl
-  apt install -y libberkeleydb-perl
   apt install -y libconvert-tnef-perl
   apt install -y libconvert-uulib-perl
   apt install -y libcrypt-openssl-rsa-perl

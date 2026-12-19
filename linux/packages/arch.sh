@@ -14,7 +14,6 @@ install_scanner_packages() {
   stage "Installing packages"
 
   pacman -S --noconfirm perl-archive-zip \
-  perl-berkeleydb \
   perl-convert-tnef \
   perl-convert-uulib \
   perl-crypt-openssl-rsa \

@@ -29,7 +29,7 @@ procname=maiad
 
 start_precmd()
 {
-	for i in db var virusmails; do
+	for i in var virusmails; do
 		if [ ! -e /var/maiad/${i} ]; then
 			install -d -o vscan -g vscan -m 750 /var/maiad/${i}
 		fi

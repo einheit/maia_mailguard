@@ -26,7 +26,6 @@ spamassassin
 Install the following perl modules -
 DBI 
 Archive::Zip
-BerkeleyDB
 Convert::TNEF
 Convert::UUlib
 CPAN 
@@ -93,14 +92,12 @@ You will want to edit the database connection string, user and password,
 as well as details about your domain, organization and other items.
 
 $ mkdir -p  /var/lib/maia/tmp
-$ mkdir -p  /var/lib/maia/db
 $ mkdir -p  /var/lib/maia/scripts
 $ mkdir -p  /var/lib/maia/templates
 $ install -o root -g root -m 755 maiad /usr/local/sbin/maiad
 $ ln -sfn /usr/local/sbin/maiad /var/lib/maia/maiad
 $ cp -r scripts/* /var/lib/maia/scripts/
 $ cp -r templates/* /var/lib/maia/templates/
-$ chown -R maia.maia /var/lib/maia/db
 $ chown -R maia.maia /var/lib/maia/tmp
 
 #

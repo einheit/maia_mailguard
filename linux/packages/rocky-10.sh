@@ -19,7 +19,6 @@ install_scanner_packages() {
   yum install -y perl-DBI 
   yum install -y spamassassin
   yum install -y perl-Archive-Zip
-  yum install -y perl-BerkeleyDB
   yum install -y perl-Convert-UUlib
   yum install -y perl-DBD-MySQL perl-DBD-Pg
   yum install -y perl-Net-Server
