@@ -159,7 +159,10 @@ yum install -y arc
 yum install -y arj
 yum install -y cpio
 yum install -y lzop
-yum install -y pax
+# No pax: Fedora's package leaves it as /usr/bin/opax, as its post-install
+# script never makes the pax link (it hands alternatives a stray argument and
+# fails). maiad does without it, as on RHEL: tar archives are read with
+# Archive::Tar, cpio and rpm archives are unpacked with 7-Zip.
 # 7-Zip: maiad unpacks 7z, xz, lzma, zst and ISO files with it ($sevenzip)
 yum install -y 7zip || yum install -y p7zip p7zip-plugins || warn "7-Zip not found"
 
