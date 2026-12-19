@@ -124,9 +124,15 @@ Red Hat Enterprise Linux family. The rest:
   in /usr/share/pear and take its place. The web interface needs it only
   to show mail that maiad stored encrypted.
 
-The programs maiad unpacks mail with: arc, arj, cpio, lzop, pax and 7-Zip
+The programs maiad unpacks mail with: arc, arj, cpio, lzop and 7-Zip
 (7zip). configtest.pl lists the unpackers it does not find; maiad does
 without them.
+
+pax is not installed: Fedora's package installs it as /usr/bin/opax and is
+meant to make the pax link with alternatives, but its post-install script
+fails (dnf then reports "Transaction failed") and no pax link is made.
+Without pax, maiad reads tar archives with Archive::Tar and unpacks cpio
+and rpm archives with 7-Zip, as on RHEL and its rebuilds.
 
 
 SELinux
