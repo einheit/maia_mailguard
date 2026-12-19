@@ -42,8 +42,8 @@
 
 
 <div class="clear">&nbsp;</div>
-<div id="footer"><p>Vist the Maia Mailguard website at <a href="https://github.com/einheit/maia_mailguard_1.05">https://github.com/einheit/maia_mailguard_1.05</a><br>
-Development issues and trouble tickets can be registered at:  <a href="https://github.com/einheit/maia_mailguard_1.05">https://github.com/einheit/maia_mailguard_1.05</a><br>
+<div id="footer"><p>Vist the Maia Mailguard website at <a href="https://github.com/einheit/maia_mailguard">https://github.com/einheit/maia_mailguard</a><br>
+Development issues and trouble tickets can be registered at:  <a href="https://github.com/einheit/maia_mailguard">https://github.com/einheit/maia_mailguard</a><br>
 
 
 &copy; 2004 Robert LeBlanc and David Morton.</div>

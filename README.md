@@ -22,9 +22,9 @@ Each platform's notes say where Maia's files go on that system, which accounts a
 
 To install Maia as superuser:
  
- $ git clone https://github.com/einheit/maia_mailguard_1.05.git
+ $ git clone https://github.com/einheit/maia_mailguard.git
 
- $ cd maia_mailguard_1.05
+ $ cd maia_mailguard
 
  $ ./install
 
@@ -64,4 +64,4 @@ There are some new requirements on PHP modules, these are easiest identified by 
 
 I would greatly appreciate an updated installation guide for this fork, if anyone wanted to contribute.
 
-# maia_mailguard_1.05
+# maia_mailguard
