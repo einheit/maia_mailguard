@@ -117,6 +117,9 @@ sub read_input_file($$$);
 sub read_link_file($$);
 sub read_address_file($$);
 sub send_email($$$$$);
+sub smtp_hello();
+sub mail_date();
+sub with_date_header($);
 sub unconflict($$$);
 sub valid_address($);
 sub valid_domain($);
@@ -1387,11 +1390,69 @@ sub generate_random_password() {
 }
 
 
+# The name to greet the mail server with (HELO/EHLO): this host's full name.
+# Without it Net::SMTP says "localhost.localdomain", which some mail servers
+# score or refuse. A host that knows no full name for itself keeps that.
+sub smtp_hello() {
+    require Sys::Hostname;
+    my $name = eval { Sys::Hostname::hostname() } // '';
+    if ($name !~ /\./) {
+        my $full = eval { require Net::Domain; Net::Domain::hostfqdn() };
+        $name = $full if defined $full && $full =~ /\./;
+    }
+    $name =~ s/\.\z//;
+    return $name =~ /\A[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+\z/
+        ? $name : 'localhost.localdomain';
+}
+
+# Now, as a mail's Date header has it (RFC 5322), in this host's time zone:
+# "Sat, 19 Dec 2026 04:10:01 -0500".
+sub mail_date() {
+    require Time::Local;
+    my $now = time();
+    my @local = localtime($now);
+    my $offset = int((Time::Local::timegm(@local[0 .. 5]) - $now) / 60);
+    my $sign = $offset < 0 ? '-' : '+';
+    $offset = abs($offset);
+    return sprintf('%s, %02d %s %04d %02d:%02d:%02d %s%02d%02d',
+                   (qw(Sun Mon Tue Wed Thu Fri Sat))[$local[6]], $local[3],
+                   (qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec))[$local[4]],
+                   $local[5] + 1900, $local[2], $local[1], $local[0],
+                   $sign, int($offset / 60), $offset % 60);
+}
+
+# MESSAGE (headers, a blank line, the body) with a Date header for now: a
+# Date line the template wrote is replaced, and one is added in front of the
+# Subject line, or at the end of the headers, where there is none.
+sub with_date_header($) {
+    my ($message) = @_;
+    my ($head, $rest) = split(/(?=\r?\n\r?\n)/, $message, 2);
+    return $message if !defined $head || $head !~ /\A[A-Za-z][A-Za-z0-9-]*:/;
+    my $eol = $head =~ /\r\n/ ? "\r\n" : "\n";
+    my $date = 'Date: ' . mail_date();
+    my (@headers, $placed, $in_date);
+    for my $line (split(/\r?\n/, $head)) {
+        next if $in_date && $line =~ /^[ \t]/;  # the rest of a Date line
+        $in_date = 0;
+        if ($line =~ /^Date:/i) {
+            push(@headers, $date) if !$placed;
+            $placed = $in_date = 1;
+            next;
+        }
+        push(@headers, $line);
+    }
+    if (!$placed) {
+        my ($at) = grep { $headers[$_] =~ /^Subject:/i } 0 .. $#headers;
+        splice(@headers, defined $at ? $at : scalar(@headers), 0, $date);
+    }
+    return join($eol, @headers) . ($rest // '');
+}
+
 # Sends an e-mail via the downstream MTA
 sub send_email($$$$$) {
     my ($smtp_server, $smtp_port, $from, $to, $body) = @_;
 
-    my($smtp) = Net::SMTP->new($smtp_server, Port => $smtp_port) ;
+    my($smtp) = Net::SMTP->new($smtp_server, Port => $smtp_port, Hello => smtp_hello()) ;
     fatal("Couldn't connect to SMTP server: $!") unless $smtp;
     $smtp->mail($from) ;
     $smtp->to($to) ;
@@ -1433,6 +1494,7 @@ sub issue_password($$$$) {
     $body =~ s/%%PASSWORD%%/$password/g;
     $body =~ s/%%ADMINEMAIL%%/$sysconfig_ref->{'admin_email'}/g;
     $body =~ s/%%LOGINURL%%/$sysconfig_ref->{'login_url'}/g;
+    $body = with_date_header($body);
 
     # Send the e-mail
     send_email($sysconfig_ref->{'smtp_server'}, 

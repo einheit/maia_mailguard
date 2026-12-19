@@ -1,7 +1,6 @@
 To: [% recipient %]
 From: Maia Mailguard <[% admin_email %]>
 Reply-To: Maia Mailguard <[% admin_email %]>
-[% USE formatteddate = date %]Date: [% formatteddate.format %]
 Subject: Maia Mailguard Quarantine Digest
 MIME-Version: 1.0
 Content-Type: text/html; charset=ISO-8859-1
