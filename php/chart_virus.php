@@ -82,120 +82,19 @@
     $display_language = get_display_language($euid);
     require_once "./locale/$display_language/virusstats.php";
 
-    require 'Image/Graph.php';
-    
-    
-    $chart_colors = array ( 'green@0.2', 'blue@0.2', 'red@0.2', 'yellow@0.2', 'orange@0.2', 'purple@0.2', 
-                            'green@0.8', 'blue@0.8', 'red@0.8', 'yellow@0.8', 'orange@0.8', 'purple@0.8',
-                            'green@0.4', 'blue@0.4', 'red@0.4', 'yellow@0.4', 'orange@0.4', 'purple@0.4',
-                            'green@0.6', 'blue@0.6', 'red@0.6', 'yellow@0.6', 'orange@0.6', 'purple@0.6',
-                            'green', 'blue', 'red', 'yellow', 'orange', 'purple');
-    
-    
-     
-    if(!empty($_GET['thumb'])) {
-        $out = array(
-            'limit' => 7,
-            'width' => 400,
-            'height' => 200,
-            'center' => 100,
-            'margin_top' => 50,
-            'margin_bottom' => 20,
-            'margin_left' => 160,
-            'margin_right' => 30
-        );
-    } else {
-        $out = array(
-            'limit' => 25,
-            'width' => 700,
-            'height' => 500,
-            'center' => 250,
-            'margin_top' => 60,
-            'margin_bottom' => 30,
-            'margin_left' => 180,
-            'margin_right' => 30
-        );
+    require_once "chart_bars.php";
+
+    // The viruses received most, as bars (chart_bars.php)
+    $thumb = !empty($_GET['thumb']);
+    $size = chart_bars_size($thumb);
+    $rows = array();
+    $sth = $dbh->query("SELECT virus_name, count FROM maia_viruses WHERE count > 0 " .
+                       "ORDER BY count DESC, virus_name ASC LIMIT " . intval($size["limit"]));
+    while ($row = $sth->fetch()) {
+        $rows[] = array((string) $row["virus_name"], (int) $row["count"]);
     }
-    
-    // create the graph
-    $Graph =& Image_Graph::factory('graph', array(400, 300));
-    // add a TrueType font
-    $Font =& $Graph->addNew('ttf_font', $chart_font);
-    // set the font size to 11 pixels
-    $Font->setSize(8);
-    
-    $Graph->setFont($Font);
-    // create the plotareas
-    
-    
-    $Graph->add(
-        Image_Graph::vertical(
-            Image_Graph::factory('title', array('Virus Distribution', 12)),
-            Image_Graph::horizontal(
-                $Plotarea = Image_Graph::factory('plotarea'),
-                $Legend = Image_Graph::factory('legend'),
-                60
-            ),
-            5
-        )
-    );
-    
-    $Legend->setPlotarea($Plotarea);
-    $Legend->setAlignment(IMAGE_GRAPH_ALIGN_VERTICAL);
-    
-    $Plotarea->hideAxis();
-
-    // create the dataset
-    $Dataset =& Image_Graph::factory('dataset');
-
-    
-    // DB_CODE here may need work - jjs 20250918
-    $select = "SELECT virus_name, count FROM maia_viruses WHERE count > 0 ORDER BY count DESC, virus_name ASC LIMIT ".$out['limit'];
-
-    $sth = $dbh->query($select);
-    $keys = array();
-    $values = array();
-    if($sth->rowcount()) {
-        $sum = 0;
-        while ($row = $sth->fetch()) {
-            $Dataset->addPoint($row["virus_name"], $row["count"], $row["virus_name"]);
-            $keys[] = $row["virus_name"];
-            $values[] = $row["count"];
-            $sum += $row["count"];
-        }
-        $select = "SELECT (SUM(count)-".$sum.") AS rest FROM maia_viruses";
-        $sth = $dbh->prepare($select);
-        $sth->execute();
-
-        if($sth->rowcount()) {
-            $row = $sth->fetch();
-            if($row["rest"]) {
-                $Dataset->addPoint("Rest", $row["rest"], "Rest");
-                $keys[] = "Rest";
-                $values[] = $row["rest"];
-            }
-        }
-    }
-     
-    // create the 1st plot as smoothed area chart using the 1st dataset
-    $Plot =& $Plotarea->addNew('Image_Graph_Plot_Pie', $Dataset);
-
-    $Plot->Radius = 2;
-        
-    // set a line color
-    $Plot->setLineColor('gray');
-    
-    // set a standard fill style
-    $FillArray =& Image_Graph::factory('Image_Graph_Fill_Array');
-    $Plot->setFillStyle($FillArray);
-    for ($i = 0 ; $i < count($keys); $i++) {
-        $FillArray->addColor($chart_colors[$i]);
-    }
-    
-    
-    $Plot->explode(10);
-
-    // output the Graph
-    $Graph->done();
-    ?>
-
+    $sth->closeCursor();
+    $colours = get_chart_colors();
+    chart_bars_png($lang['header_viruses1'], "Viruses", $lang['message_no_viruses'],
+                   "No viruses have been received at this time.", $rows, $colours["v"], $thumb);
+?>
