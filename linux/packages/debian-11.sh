@@ -12,38 +12,40 @@
 
 install_scanner_packages() {
   stage "Installing packages"
-  apt install -y make gcc patch
-  apt install -y curl wget telnet
+  apt-get install -y make gcc patch
+  apt-get install -y curl wget telnet
   #
-  apt install -y file
-  apt install -y libarchive-zip-perl
-  apt install -y libconvert-tnef-perl
-  apt install -y libconvert-uulib-perl
-  apt install -y libcrypt-openssl-rsa-perl
-  apt install -y libdata-uuid-perl
-  apt install -y libdbd-mysql-perl libdbd-pg-perl
-  apt install -y libdbi-perl
-  apt install -y libdigest-sha-perl
-  apt install -y libencode-detect-perl
-  apt install -y libforks-perl
-  apt install -y libmail-dkim-perl
-  apt install -y libnet-cidr-lite-perl
-  apt install -y libnet-ldap-perl
-  apt install -y libnet-server-perl
-  apt install -y libtemplate-perl
-  apt install -y libtext-csv-perl
-  apt install -y libunix-syslog-perl
-  apt install -y perl-Net-DNS-Nameserver
-  apt install -y razor
-  apt install -y libmail-spf-perl
-  apt install -y spamassassin
+  apt-get install -y file
+  apt-get install -y libarchive-zip-perl
+  apt-get install -y libconvert-tnef-perl
+  apt-get install -y libconvert-uulib-perl
+  apt-get install -y libcrypt-openssl-rsa-perl
+  apt-get install -y libdata-uuid-perl
+  apt-get install -y libdbd-mysql-perl libdbd-pg-perl
+  apt-get install -y libdbi-perl
+  apt-get install -y libdigest-sha-perl
+  apt-get install -y libencode-detect-perl
+  apt-get install -y libforks-perl
+  apt-get install -y libmail-dkim-perl
+  apt-get install -y libnet-cidr-lite-perl
+  apt-get install -y libnet-ldap-perl
+  apt-get install -y libnet-server-perl
+  apt-get install -y libtemplate-perl
+  apt-get install -y libtext-csv-perl
+  apt-get install -y libunix-syslog-perl
+  # for SpamAssassin's optional RelayCountry plugin, which reads MaxMind's
+  # GeoIP2 (GeoLite2) databases with it
+  apt-get install -y libgeoip2-perl
+  apt-get install -y razor
+  apt-get install -y libmail-spf-perl
+  apt-get install -y spamassassin
   stage "Installing Perl modules from CPAN"
   #
   #
   # non-interactive cpan installs
   #
 
-  apt install -y cpanminus
+  apt-get install -y cpanminus
 
   cpanm Digest::SHA1
   cpanm IP::Country::Fast
@@ -55,16 +57,16 @@ install_scanner_packages() {
 
 install_web_packages() {
   stage "Installing the PHP modules"
-  apt install -y libapache2-mod-php
-  apt install -y php-mysql
-  apt install -y php-pgsql
-  apt install -y php-mbstring
-  apt install -y php-bcmath
-  apt install -y php-gd
-  apt install -y php-xml
-  apt install -y php-pear
+  apt-get install -y libapache2-mod-php
+  apt-get install -y php-mysql
+  apt-get install -y php-pgsql
+  apt-get install -y php-mbstring
+  apt-get install -y php-bcmath
+  apt-get install -y php-gd
+  apt-get install -y php-xml
+  apt-get install -y php-pear
 
-  apt install -y smarty3
+  apt-get install -y smarty3
   [ -e /usr/share/php/Smarty ] || ln -s /usr/share/php/smarty3/ /usr/share/php/Smarty
 
   stage "Installing the PEAR modules"

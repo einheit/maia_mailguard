@@ -955,16 +955,19 @@ layout_check() {
     stage "Checking the database's layout"
     perl "$dbtool" --check-layout >"$tmp/layout" 2>&1
     layout=$?
-    sed 's/^/  /' "$tmp/layout"
     # 2 is the answer "can be upgraded" only with the report of what that
     # takes: perl itself exits 2 when a module cannot be loaded
     if [ "$layout" = 2 ] && ! grep -q 'upgrade-layout would make these changes' "$tmp/layout"; then
         layout=1
     fi
     # a module it needs is missing (configtest.pl does not check them all),
-    # and the installer's package lines install it: checked after them
+    # and the installer's package lines install it: checked after them.
+    # Perl's own message (@INC, "BEGIN failed") is left out: the module's
+    # name is enough.
     if [ "$layout" = 1 ] && [ "${1:-}" = first ] && grep -q "Can't locate" "$tmp/layout" \
             && { [ "$pk_scan" = 1 ] || [ "$from_package" = 1 ]; }; then
+        sed -n "s|^Can't locate \([^ ]*\)\.pm .*|\1|p" "$tmp/layout" | head -n 1 \
+            | sed 's|/|::|g; s|^|  maiadbtool.pl needs |; s|$|, which is not installed.|'
         warn "maiadbtool.pl needs a Perl module that is missing. The upgrade installs the"
         warn "missing packages first (under \"What the upgrade does\", below), then checks the"
         warn "database's layout, before anything else changes."
@@ -975,6 +978,7 @@ layout_check() {
         layout_later=1
         return 0
     fi
+    sed 's/^/  /' "$tmp/layout"
     case "$layout" in
     0)
         ok "the database has the current layout"

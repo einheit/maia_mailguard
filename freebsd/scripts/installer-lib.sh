@@ -137,6 +137,17 @@ db_packet_conf() {
   } >>"$1"
 }
 
+# db_client ARGS, db_admin ARGS: the database server's client and its admin
+# program, by MariaDB's own names (mariadb, mariadb-admin) where they are,
+# else MySQL's: from MariaDB 11, the mysql and mysqladmin names say they are
+# deprecated each time they run
+db_client() {
+  if command -v mariadb >/dev/null 2>&1; then mariadb "$@"; else mysql "$@"; fi
+}
+db_admin() {
+  if command -v mariadb-admin >/dev/null 2>&1; then mariadb-admin "$@"; else mysqladmin "$@"; fi
+}
+
 # db_packet_check CLIENT...: says whether the database server installed here
 # takes rows as large as the messages maiad takes; CLIENT is its client, run
 # as root

@@ -138,8 +138,9 @@ and rpm archives with 7-Zip, as on RHEL and its rebuilds.
 SELinux
 -------
 
-Maia has no SELinux policy. The installer says so and runs "setenforce 0",
-which makes SELinux permissive: it logs what it would refuse, and refuses
+Maia has no SELinux policy. The installer says so and runs "setenforce 0"
+where that program is installed (a container may not have it), which
+makes SELinux permissive: it logs what it would refuse, and refuses
 nothing.
 
 That lasts until the next boot. /etc/selinux/config is not changed, so a

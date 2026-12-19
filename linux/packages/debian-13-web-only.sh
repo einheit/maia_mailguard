@@ -11,19 +11,19 @@
 
 install_web_packages() {
   stage "Installing the PHP modules"
-  apt install -y libapache2-mod-php
-  apt install -y php-mysql
-  apt install -y php-pgsql
-  apt install -y php-mbstring
-  apt install -y php-bcmath
-  apt install -y php-gd
-  apt install -y php-xml
-  apt install -y php-pear
+  apt-get install -y libapache2-mod-php
+  apt-get install -y php-mysql
+  apt-get install -y php-pgsql
+  apt-get install -y php-mbstring
+  apt-get install -y php-bcmath
+  apt-get install -y php-gd
+  apt-get install -y php-xml
+  apt-get install -y php-pear
   # mcrypt: the web interface decrypts quarantined mail that maiad stored
   # encrypted ($key_file) with it
-  apt install -y php-mcrypt
+  apt-get install -y php-mcrypt
 
-  apt install -y smarty3
+  apt-get install -y smarty3
   [ -e /usr/share/php/Smarty ] || ln -s /usr/share/php/smarty3/ /usr/share/php/Smarty
 
   stage "Installing the PEAR modules"

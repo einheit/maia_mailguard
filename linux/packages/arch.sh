@@ -13,7 +13,7 @@
 install_scanner_packages() {
   stage "Installing packages"
 
-  pacman -S --noconfirm perl-archive-zip \
+  pacman -S --noconfirm --needed perl-archive-zip \
   perl-convert-tnef \
   perl-convert-uulib \
   perl-crypt-openssl-rsa \
@@ -45,6 +45,9 @@ install_scanner_packages() {
   cpanm LWP
   cpanm forks
   cpanm IP::Country::Fast
+  # for SpamAssassin's optional RelayCountry plugin, which reads MaxMind's
+  # GeoIP2 (GeoLite2) databases with it
+  cpanm GeoIP2
   cpanm Net::LDAP::LDIF
   cpanm Crypt::Blowfish
   cpanm Crypt/CBC.pm 
@@ -56,9 +59,9 @@ install_web_packages() {
   stage "Installing the PHP modules"
 
   # add extras 
-  pacman -S --noconfirm base-devel
-  pacman -S --noconfirm php php-fpm php-gd
-  pacman -S --noconfirm  php-pgsql
+  pacman -S --noconfirm --needed base-devel
+  pacman -S --noconfirm --needed php php-fpm php-gd
+  pacman -S --noconfirm --needed  php-pgsql
 
   arch-pear-install.sh
 
@@ -71,7 +74,7 @@ install_web_packages() {
   mv /tmp/smarty-3.1.34/libs /usr/share/php/Smarty
   rm -rf /tmp/smarty-3.1.34
 
-  pacman -S --noconfirm libmcrypt
+  pacman -S --noconfirm --needed libmcrypt
   pecl install mcrypt </dev/null
 
   stage "Installing the PEAR modules"

@@ -122,8 +122,9 @@ exist: set it to where sa-learn is ("command -v sa-learn" in a login
 shell says).
 
 The programs maiad unpacks mail with: arj, unarj, cabextract, lzop, pax,
-lhasa, rpmextract, unrar and 7-Zip (7zip). configtest.pl lists the
-unpackers it does not find; maiad does without them.
+rpmextract, unrar and 7-Zip (7zip), which unpacks LHA archives too.
+configtest.pl lists the unpackers it does not find; maiad does without
+them.
 
 The installer replaces /etc/locale.gen with one that has en_US.UTF-8
 alone, then runs locale-gen. Add your own locales back to it if you need

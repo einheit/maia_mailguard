@@ -184,6 +184,9 @@
         {component => "IP::Country::Fast", type => "module", regexp => "", minver => "",
          reason => "SpamAssassin's optional RelayCountry plugin requires this"},
 
+        {component => "GeoIP2::Database::Reader", type => "module", regexp => "", minver => "",
+         reason => "SpamAssassin's optional RelayCountry plugin reads GeoIP2 (GeoLite2) databases with this"},
+
 
         {component => "LWP", type => "module", regexp => "", minver => "",
          reason => "SpamAssassin's sa-update script requires this"},

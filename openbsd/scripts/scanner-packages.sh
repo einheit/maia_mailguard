@@ -31,7 +31,8 @@ install_scanner_packages() {
     || warn "configtest.pl lists what maiad and the scripts miss"
 
   stage "Installing maiad's helper programs"
-  pkg_add_all arc cabextract lha lzop ripole rpm2cpio unrar zoo
+  # (Not lha: 7-Zip unpacks LHA archives, as maiad prefers)
+  pkg_add_all arc cabextract lzop ripole rpm2cpio unrar zoo
   # 7-Zip, with its RAR support: maiad unpacks 7z, xz, lzma, zst, RAR and
   # ISO files with it ($sevenzip). It is 7zip on OpenBSD 8.0, p7zip on 7.9.
   if pkg_info -Q 7zip-rar 2>/dev/null | grep -q '^7zip-rar-'; then

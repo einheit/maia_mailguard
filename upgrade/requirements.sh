@@ -66,17 +66,17 @@ packages_find() {
 }
 
 # packages_refresh: before the first package is installed, the package
-# lists are brought up to date where the installer does that first (apt
+# lists are brought up to date where the installer does that first (apt-get
 # update, on Debian and Ubuntu), once
 pk_refreshed=0
 packages_refresh() {
     [ "$pk_refreshed" = 1 ] && return 0
     pk_refreshed=1
-    if [ "$OS" = linux ] && command -v apt >/dev/null 2>&1; then
+    if [ "$OS" = linux ] && command -v apt-get >/dev/null 2>&1; then
         DEBIAN_FRONTEND=noninteractive
         export DEBIAN_FRONTEND
         stage "Updating the package lists"
-        apt update
+        apt-get update
     fi
     return 0
 }

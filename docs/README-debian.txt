@@ -103,10 +103,10 @@ encrypted, is the php-mcrypt package on Debian 12, php8.4-mcrypt from
 packages.sury.org on Debian 13, and phpseclib's mcrypt_compat in
 /usr/share/php on Debian 11.
 
-The installer removes Exim (apt remove --purge exim4 and its packages), as
-Postfix takes its place, and replaces /etc/locale.gen with one that has
-en_US.UTF-8 alone, then runs locale-gen. Add your own locales back to it
-if you need them.
+The installer removes Exim (apt-get remove --purge exim4 and its
+packages), as Postfix takes its place, and replaces /etc/locale.gen with
+one that has en_US.UTF-8 alone, then runs locale-gen. Add your own locales
+back to it if you need them.
 
 
 The services

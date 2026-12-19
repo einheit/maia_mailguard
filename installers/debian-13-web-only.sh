@@ -61,32 +61,32 @@ stage "Installing the base packages"
 export DEBIAN_FRONTEND=noninteractive
 
 # basic sanity check -
-apt update
+apt-get update
 
 # set locale for apt 
-apt install -y locales
+apt-get install -y locales
 cp ${OS}/extras/locale.gen /etc
 /usr/sbin/locale-gen
 
 # make sure git is installed for fixes
-apt install -y git
+apt-get install -y git
 
 # make sure perl is installed 
-apt -y install perl
+apt-get -y install perl
 
 # make sure we have postfix
-apt remove --purge exim4  exim4-base  exim4-config exim4-daemon-light
-apt install -y postfix
+apt-get remove --purge exim4  exim4-base  exim4-config exim4-daemon-light
+apt-get install -y postfix
 
 # find out what we need to change
 process-changes.sh
 
 #
 stage "Installing packages"
-apt install -y make gcc patch
-apt install -y curl wget telnet
+apt-get install -y make gcc patch
+apt-get install -y curl wget telnet
 #
-apt install -y file
+apt-get install -y file
 
 stage "Setting up Postfix"
 # Postfix sends the web interface's mail, through 127.0.0.1:10025, as the
@@ -104,7 +104,7 @@ stage "Installing the web server and the web interface"
 # web interface
 #
 
-apt install -y apache2 apache2-utils 
+apt-get install -y apache2 apache2-utils 
 mkdir -p /var/www/html/maia
 cp -r php/* /var/www/html/maia
 

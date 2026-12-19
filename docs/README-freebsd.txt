@@ -97,9 +97,10 @@ Packages
 
 Nearly everything is a FreeBSD package, installed with pkg: the Perl
 modules (p5-*), SpamAssassin, razor-agents, ClamAV, the unpackers (arc,
-arj, lha, lzop, nomarch, rar, unrar, unarj, zoo, unzoo, cabextract,
-ripole, rpm2cpio, 7-zip), Apache 2.4, PHP 8.3 with its extensions, most
-PEAR modules (php83-pear-*) and Smarty (smarty3-php83). The rest:
+arj, lzop, nomarch, rar, unrar, unarj, zoo, unzoo, cabextract, ripole,
+rpm2cpio, and 7-zip, which unpacks LHA archives too), Apache 2.4, PHP 8.3
+with its extensions, most PEAR modules (php83-pear-*) and Smarty
+(smarty3-php83). The rest:
 
 - From CPAN, with cpanm: Net::LDAP::LDIF, which maiadbtool.pl needs.
 - The PEAR modules the web interface loads, with Composer, from
