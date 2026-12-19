@@ -85,7 +85,6 @@
     $lang['label_username'] =  "ユーザ名:";
     $lang['label_email'] =  "電子メールアドレス:";
     $lang['label_password'] =  "パスワード:";
-    $lang['label_nt_domain'] =  "ドメイン:";
 
     // Buttons
     $lang['button_login'] =  "ログイン";

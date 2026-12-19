@@ -87,7 +87,7 @@ install_web_packages() {
   x11_libraries
   stage "Installing Apache, PHP $php_version, PHP-FPM and its extensions"
   pkgin_all apache php83 php83-fpm php83-bcmath php83-gd php83-iconv \
-    php83-imap php83-mbstring php83-mysqli php83-pdo php83-pdo_mysql \
+    php83-mbstring php83-mysqli php83-pdo php83-pdo_mysql \
     php83-pdo_pgsql php83-pgsql php83-pear \
     || warn "configtest.php lists what the web interface misses"
 

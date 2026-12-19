@@ -24,7 +24,7 @@
 <td colspan="3" style="font-size: 110%; background: #dddddd;"><strong>{$lang.banner_subtitle}</strong></td>
 </tr>
 
-{if ($auth_method=="pop3" && $routing_domain) || $auth_method=="ldap" || $auth_method=="exchange" || $auth_method=="sql" || $auth_method=="internal" || $auth_method == "external"}
+{if ($auth_method=="pop3" && $routing_domain) || $auth_method=="ldap" || $auth_method=="sql" || $auth_method=="internal" || $auth_method == "external"}
 <tr>
 <td width="30%" align="right">{$lang.label_username}</td>
 <td width="40%"><input type="text" id="login" name="username" value="" size="20"></td>
@@ -43,18 +43,6 @@
 <td width="40%"><input type="password" name="pwd" value="" size="20"></td>
 <td width="30%">&nbsp;</td>
 </tr>
-
-{if $auth_method=="exchange"}
-{if $nt_domain}
-<input type="hidden" name="domain" value="{$nt_domain}">
-{else}
-<tr>
-<td width="30%" align="right">{$lang.label_nt_domain}</td>
-<td width="40%"><input type="text" name="domain" value="{$nt_domain}" size="20"></td>
-<td width="30%">&nbsp;</td>
-</tr>
-{/if}
-{/if}
 
 <tr>
 <td colspan="3" align="center"><input type="submit" name="submit" value=" {$lang.button_login} "></td>

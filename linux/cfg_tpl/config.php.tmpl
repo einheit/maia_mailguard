@@ -220,7 +220,6 @@
     //    "pop3"     - use a POP3 server to authenticate
     //    "imap"     - use an IMAP server to authenticate
     //    "ldap"     - use an LDAP server to authenticate
-    //    "exchange" - use an Exchange Server to authenticate
     //    "sql"      - use a SQL database server to authenticate
     //    "internal" - use Maia's internal SQL database to authenticate
     $auth_method = "internal";
@@ -241,6 +240,9 @@
     // IMAP logins go through Maia's own IMAP client (Net/IMAP.php, from
     // files/composer/net-imap in Maia's source), in place of PEAR's
     // Net_IMAP.
+    //
+    // Microsoft Exchange Server takes IMAP logins when its IMAP service is
+    // on: use this method for it, with its host name below.
     //
     // Recommended for a mail server that is not on this host: IMAP over
     // SSL/TLS. Set the port to 993 and add "ssl://" to the hostname:
@@ -320,32 +322,6 @@
     // referrals returned by LDAP servers or not.
     // Active directory seems to need 0 (default is 1)
     $auth_ldap_opt_referrals = 1;
-
-
-    // *** AUTHENTICATING VIA MICROSOFT EXCHANGE SERVER ***
-    //
-    // Modern versions of Exchange Server are IMAP-compliant, and
-    // should work fine using IMAP authentication, except that an
-    // additional "NT Domain" parameter is required.  See the IMAP
-    // section above for more information about available option
-    // flags.  Comments and user-supplied patches are invited, as
-    // I don't have access to such a server to test with.
-
-    // Default NT domain to use if the user leaves the domain
-    // field empty.
-    $auth_exchange_nt_domain = "NTDomain";
-
-    // Set to True if all your users are part of the same NT domain.
-    // If this is the case, there's no need to prompt for this value,
-    // the value in $auth_exchange_nt_domain will always be used.
-    $auth_exchange_only_one_domain = False;
-
-    // Configure this IMAP connection string to suit the needs of your
-    // Exchange Server.  The following placeholders are available:
-    //
-    //    %%NTDOMAIN%% - user-supplied NT domain, or $auth_exchange_nt_domain
-    //    %%USER%%     - user name
-    $auth_exchange_params = "{hostname:port/imap/norsh/notls/%%NTDOMAIN%%/%%USER%%}INBOX";
 
 
     // *** AUTHENTICATING VIA SQL ***

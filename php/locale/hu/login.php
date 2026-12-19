@@ -80,7 +80,6 @@
     $lang['label_username'] =  "Felhasználó:";
     $lang['label_email'] =  "E-mail cím:";
     $lang['label_password'] =  "Jelszó:";
-    $lang['label_nt_domain'] =  "Domén:";
 
     // Buttons
     $lang['button_login'] =  "Belépés";

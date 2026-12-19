@@ -30,11 +30,11 @@
 php_version=8.3
 # the extensions Maia's pages use; OpenBSD's PHP has the rest it needs
 # (mbstring, bcmath, xml, ...) built in
-php_extensions="gd imap mysqli pdo_mysql pdo_pgsql pgsql mcrypt"
+php_extensions="gd mysqli pdo_mysql pdo_pgsql pgsql mcrypt"
 
 install_web_packages() {
   stage "Installing PHP $php_version and its extensions"
-  pkg_add_all "php%$php_version" "php-gd%$php_version" "php-imap%$php_version" \
+  pkg_add_all "php%$php_version" "php-gd%$php_version" \
     "php-mysqli%$php_version" "php-pdo_mysql%$php_version" \
     "php-pdo_pgsql%$php_version" "php-pgsql%$php_version" pecl83-mcrypt pear \
     || warn "configtest.php lists what the web interface misses"

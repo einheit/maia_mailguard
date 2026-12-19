@@ -91,8 +91,7 @@ its universe component, which a standard install has enabled, except:
 - HTML Purifier 4.18.0, from files/ in the source tree.
 
 No other repository is added. mcrypt, which the web interface needs only
-to show mail that maiad stored encrypted, is Ubuntu's php-mcrypt package,
-and IMAP logins use its php-imap.
+to show mail that maiad stored encrypted, is Ubuntu's php-mcrypt package.
 
 The installer removes Exim if it is installed (apt remove --purge exim4
 and its packages), as Postfix takes its place, and replaces
@@ -146,7 +145,7 @@ The web interface
 
 Apache serves it from /var/www/html/maia, inside its default site, at
 http://HOST/maia/. PHP is the release's own (libapache2-mod-php), with
-php-mysql, php-pgsql, php-mbstring, php-bcmath, php-gd, php-xml, php-imap,
+php-mysql, php-pgsql, php-mbstring, php-bcmath, php-gd, php-xml,
 php-mcrypt and php-pear.
 
 The installer does not load SpamAssassin's rules into Maia's database: run

@@ -369,7 +369,6 @@ These defaults, of course, are just suggestions. Feel free to interpret 'low', '
 ||`pop3`||POP3 server||
 ||`imap`||IMAP server||
 ||`ldap`||LDAP server||
-||`exchange`||Microsoft Exchange Server (experimental)||
 ||`sql`||SQL database server||
 ||`internal`||Internal SQL ||
 ||`external`||External script or application||
@@ -399,20 +398,6 @@ LDAP authentication is provided by client libraries from the [ftp://ftp.openldap
 `$auth_ldap_base_dn` is the base LDAP distinguished name, typically your domain name.
 
 `$auth_ldap_attribute` is the name of the query attribute that will return the e-mail address associated with the user's LDAP account.
-
-==== Authenticating with a Microsoft Exchange Server ====
-
-Modern versions of Exchange Server are IMAP-compliant, and should work fine using IMAP authentication, except that an additional "NT Domain" parameter may be required. See the IMAP section above for more information about available option flags.
-
-`$auth_exchange_nt_domain` is the default NT domain to use, if the user leaves the domain field empty.
-
-`$auth_exchange_only_one_domain` can be set to true if all of your users are part of the same NT domain. If this is the case, there's no need to prompt for a domain, the value in `$auth_exchange_nt_domain` will always be used.
-
-`$auth_exchange_params` is essentially an IMAP connection string (see the IMAP section above), but two additional flags are available as placeholders:
-
-||'''Flag'''||'''Meaning'''||
-||/%%NTDOMAIN%%||user-supplied NT domain, or `$auth_exchange_nt_domain`||
-||/%%USER%%||Username||
 
 ==== Authentication with an SQL database server ====
 
