@@ -77,17 +77,30 @@
     /*
      * This page is an example of a public, output-only page that can be
      * used to show your site's aggregate mail statistics to the world
-     * without requiring visitors to login.  If you don't want to offer
-     * this, you can safely delete this (public.php) file.
+     * without requiring visitors to login.  It is off unless
+     * $enable_public_stats = true is set in config.php; it answers "404 Not
+     * Found" until then.  If you don't want to offer this, you can also
+     * safely delete this (public.php) file.
      */
 
     require_once "core.php";
+if (empty($enable_public_stats)) {
+    http_response_code(404);
+    header("Content-Type: text/plain; charset=UTF-8");
+    echo "Not Found\n";
+    exit;
+}
     require_once "maia_db.php";
     $display_language = $default_display_language;
     require_once "./locale/$display_language/db.php";
     require_once "./locale/$display_language/display.php";
     require_once "./locale/$display_language/stats.php";
 
+    // No one is logged in here, as on the login page
+    $uid = 0;
+    $euid = 0;
+    $msid = "";
+    $sid = "";
     require_once "smarty.php";
 
    
@@ -112,8 +125,6 @@ if ($row = $sth->fetch()) {
     update_mail_stats($id, "suspected_ham");
     update_mail_stats($id, "suspected_spam");
 
-    $showmail = ok_to_impersonate($euid, $uid);
-
 if ($id > 0) {
     $header = sprintf($lang['header_user'], get_user_name($id));
 } else {
@@ -128,7 +139,7 @@ if ($id > 0) {
     $smarty->assign("enable_spam_filtering", $enable_spam_filtering);
 //    $smarty->assign("showmail", $showmail);
 
-    list($ppv_pct, $npv_pct, $sensitivity_pct, $specificity_pct, $efficiency_pct, $fp_pct, $fn_pct) = get_filter_stats($user_id);
+    list($ppv_pct, $npv_pct, $sensitivity_pct, $specificity_pct, $efficiency_pct, $fp_pct, $fn_pct) = get_filter_stats($id);
     $smarty->assign("ppv_pct", $ppv_pct);
     $smarty->assign("npv_pct", $npv_pct);
     $smarty->assign("sensitivity_pct", $sensitivity_pct);
@@ -163,6 +174,16 @@ if ($enable_bad_header_checking) {
 }
     $data['oversized'] = get_item_row($id, "oversized");
 
+    // What the statistics template expects from stats.php, for a visitor:
+    // no links into mail lists, no charts (they need a login) and no line
+    // about a personal Bayes database
+    $links = array();
+foreach ($data as $type => $row) {
+    $links[$type] = false;
+}
+    $smarty->assign('links', $links);
+    $smarty->assign('enable_charts', false);
+    $smarty->assign('bayes_own_text', "");
     $smarty->assign('data', $data);
 
     $smarty->display("stats.tpl");

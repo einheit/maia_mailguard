@@ -144,6 +144,11 @@
     // $purifier_cache = '_OS_PURIFIER_CACHE_DIR_';
 
 
+  // The public statistics page (public.php): the site's mail statistics, all
+  // users together, for anyone, without a login. Off unless true; until
+  // then the page answers "404 Not Found".
+  $enable_public_stats = false;
+
 // Default protection level
 // Level = virus_lover,spam_lover,banned_files_lover,bad_header_lover,
 // bypass_virus_checks,bypass_spam_checks,bypass_banned_checks,bypass_header_checks,
