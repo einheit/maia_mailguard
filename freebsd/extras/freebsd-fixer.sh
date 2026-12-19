@@ -33,7 +33,7 @@ echo "Installing Maia's Mail_mimeDecode and IMAP client"
 # HTMLPurifier install
 echo "Installing HTMLPurifier (side-loading)"
 HTMLPF=`mktemp -d /tmp/htmlpf-XXXX`
-fetch https://github.com/einheit/maia_mailguard_1.05/raw/refs/heads/master/files/htmlpurifier-4.18.0.tar.gz -o ${HTMLPF}/
+fetch https://github.com/einheit/maia_mailguard/raw/refs/heads/master/files/htmlpurifier-4.18.0.tar.gz -o ${HTMLPF}/
 tar -C /var -xzf ${HTMLPF}/htmlpurifier-4.18.0.tar.gz
 if [ -e /var/htmlpurifier ]; then
 	rm -rf /var/htmlpurifier

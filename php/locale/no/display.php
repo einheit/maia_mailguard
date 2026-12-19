@@ -284,7 +284,7 @@
 
     // Missing from this language: in English until translated.
     $lang['menu_welcome'] = 'Welcome';
-    $lang['powered_by'] = 'Powered by Maia Mailguard - https://github.com/einheit/maia_mailguard_1.05';
+    $lang['powered_by'] = 'Powered by Maia Mailguard - https://github.com/einheit/maia_mailguard';
     $lang['text_activate_javascript'] = 'Please activate javascript.';
     $lang['text_truncate_subject'] = 'Trim non-email lines to: (characters)';
     $lang['text_truncate_email'] = 'Trim email lines to: (characters)';
