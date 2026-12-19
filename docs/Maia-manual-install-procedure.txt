@@ -175,7 +175,6 @@ Perl                 :    5.8.3 : OK
 file(1)              :     4.16 : OK
 Archive::Tar         :     1.10 : OK
 Archive::Zip         :     1.16 : OK
-BerkeleyDB           :     0.26 : OK
 Compress::Zlib       :     1.41 : OK
 Convert::TNEF        :     0.17 : OK
 Convert::UUlib       :     1.06 : OK

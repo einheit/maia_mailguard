@@ -123,7 +123,6 @@ mkdir -p /var/log/maia
 chown -R maia:maia /var/log/maia
 
 mkdir -p  /var/lib/maia/tmp
-mkdir -p  /var/lib/maia/db
 mkdir -p  /var/lib/maia/scripts
 mkdir -p  /var/lib/maia/templates
 # maiad is installed owned by root, outside the maia user's home directory.

@@ -115,6 +115,14 @@ What it does
 
    The daemon account maiad.conf names, and its home, stay as they are.
 
+   maiad keeps no BerkeleyDB files any more: the SNMP and nanny counters it
+   kept in its db folder ($db_home: /var/lib/maia/db, or /var/maiad/db on
+   FreeBSD) were read only by amavisd-nanny and amavisd-agent, which Maia
+   does not ship. $enable_db and $db_home in maiad.conf are still accepted
+   and have no effect. The folder and what is in it are left as they are,
+   and can be deleted. The Perl BerkeleyDB module, which nothing else of
+   Maia uses, is no longer installed; one that is installed stays.
+
    The size of mail maiad and Postfix take stays as the site has it. A new
    install sets both to 25 MB (maia_config.size_limit, and Postfix's
    message_size_limit), and a MariaDB server it installs takes rows of up

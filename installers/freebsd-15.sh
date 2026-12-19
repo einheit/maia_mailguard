@@ -82,7 +82,6 @@ mkdir -p /var/log/maia
 chown -R vscan:vscan /var/log/maia
 
 mkdir -p /var/maiad/tmp
-mkdir -p /var/maiad/db
 mkdir -p /usr/local/share/maia-mailguard/scripts
 mkdir -p /usr/local/etc/maia-mailguard/templates
 

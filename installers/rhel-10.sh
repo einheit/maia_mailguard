@@ -123,7 +123,6 @@ mkdir -p /var/log/clamav
 chmod 775 /var/lib/clamav/
 
 mkdir -p  /var/lib/maia/tmp
-mkdir -p  /var/lib/maia/db
 mkdir -p  /var/lib/maia/scripts
 mkdir -p  /var/lib/maia/templates
 # maiad is installed owned by root, outside the maia user's home directory.
@@ -133,7 +132,6 @@ install -o root -g root -m 755 ${OS}/maiad /usr/local/sbin/maiad
 ln -sfn /usr/local/sbin/maiad /var/lib/maia/maiad
 cp -r ${OS}/maia_scripts/* /var/lib/maia/scripts/
 cp -r maia_templates/* /var/lib/maia/templates/
-chown -R maia:maia /var/lib/maia/db
 chown -R maia:virusgroup /var/lib/maia/tmp
 chmod 2775 /var/lib/maia/tmp
 

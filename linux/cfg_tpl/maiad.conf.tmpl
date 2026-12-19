@@ -207,18 +207,12 @@ $LOGFILE = "/var/log/maia/maiad.log";
 @lookup_sql_dsn = ( ['DBI:mysql:__DBNAME__:__DBHOST__:3306', 'maia', '__PASSWORD__'] );
 
 
-# BerkeleyDB/libdb ($enable_db)
-#   * Set to 1 to enable the use of BerkeleyDB features, 0 to disable
-#   * If enabled, stores data for optional SNMP agents and nanny utility
-
-$enable_db = 1;
-
-
 # Result cache ($enable_global_cache)
 #   * No longer used: maiad checks every message on its own and does
 #       not reuse the results of earlier checks.
 #   * The setting is still accepted, so existing configuration files
-#       keep working, but it has no effect.  $enable_db works without it.
+#       keep working, but it has no effect.  So are $enable_db and
+#       $db_home: maiad keeps no BerkeleyDB files any more.
 
 $enable_global_cache = 0;
 

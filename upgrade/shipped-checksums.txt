@@ -3,6 +3,7 @@
 # upgrade/make-shipped-checksums.sh from the git history: do not edit.
 5c1ddd0d3f8b6025a8a9748aff1406c44e28d8b3d6e33fbe6f6add71750ea2c5 files/clamav.cf
 336e51efdafacfa5ce8214c19be6fa7823029b0c3751bdf0cbfc21e9774f5e68 files/sanesecurity.cf
+8014ceb6738f505e06a58228e2f7cb9490008fd0fdccfd9b45aed57bd88618e3 freebsd/etc/maiad.rc
 94e042193554e42f8bce6fef96f00de73d4e333ba6ce78d456932254c9e5d705 freebsd/etc/maiad.rc
 ff9d2d02189f04c59008fdd105bd9b4e044948117ae1899faab295d979833b5d freebsd/etc/maiad.rc
 5c076be06e5ad62038d3dd46fcb79907b0fd0cb076e4f00de15d9878f5f3e05b linux/extras/maiad.service

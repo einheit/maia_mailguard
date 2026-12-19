@@ -109,7 +109,7 @@ if ! userinfo -e _maia; then
     -c "Maia Mailguard" _maia
 fi
 usermod -G _clamav _maia
-install -d -o _maia -g _maia -m 755 /var/lib/maia /var/lib/maia/db \
+install -d -o _maia -g _maia -m 755 /var/lib/maia \
   /var/lib/maia/scripts /var/lib/maia/templates /var/log/maia
 # what maiad unpacks is scanned there by clamd, in the _clamav group
 install -d -o _maia -g _clamav -m 2775 /var/lib/maia/tmp

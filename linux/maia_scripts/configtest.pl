@@ -115,8 +115,6 @@
         {component => "Archive::Zip", type => "module", regexp => "", minver => "1.14",
          reason => "required by Maia Mailguard"},
 
-        {component => "BerkeleyDB", type => "module", regexp => "", minver => "",
-         reason => "Maia Mailguard's optional caching feature requires this"},
 
         {component => "Compress::Zlib", type => "module", regexp => "", minver => "1.35",
          reason => "required by Maia Mailguard"},
@@ -186,8 +184,6 @@
         {component => "IP::Country::Fast", type => "module", regexp => "", minver => "",
          reason => "SpamAssassin's optional RelayCountry plugin requires this"},
 
-        {component => "libdb", type => "perl -e 'eval {require BerkeleyDB; print \$BerkeleyDB::db_version;}'", regexp => "", minver => "4.1.26",
-         reason => "Optional features of SpamAssassin and Maia Mailguard use this"},
 
         {component => "LWP", type => "module", regexp => "", minver => "",
          reason => "SpamAssassin's sa-update script requires this"},

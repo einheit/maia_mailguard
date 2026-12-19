@@ -95,8 +95,6 @@
 #  Amavis::Notify
 #  Amavis
 #optionally compiled-in packages: ---------------------------------------------
-#  Amavis::DB::SNMP
-#  Amavis::DB
 #  Amavis::Lookup::SQLfield
 #  Amavis::Lookup::SQL
 #  Amavis::Lookup::LDAP
@@ -458,9 +456,11 @@ $spam_check_positive_ttl = 30*60;
 
 $SYSLOG_LEVEL = 'mail.debug';
 
-$enable_db = 0;           # load optional modules Amavis::DB & Amavis::DB::SNMP
+$enable_db = 0;           # no effect: maiad keeps no BerkeleyDB files any
+                          # more, and $db_home is not used either;
 $enable_global_cache = 0; # no effect: there is no result cache any more;
-                          # still accepted so that existing configs load
+                          # all three still accepted so that existing
+                          # configs load
 
 # Where to find SQL server(s) and database to support SQL lookups?
 # A list of triples: (dsn,user,passw). Specify more than one
@@ -994,7 +994,6 @@ sub read_config(@) {
   # some sensible defaults for essential settings
   $TEMPBASE     = "$MYHOME/tmp"               if !defined $TEMPBASE;
   $helpers_home = $MYHOME                     if !defined $helpers_home;
-  $db_home      = "$MYHOME/db"                if !defined $db_home;
   $lock_file    = "/var/lock/maia/maiad.lock" if !defined $lock_file;
   $pid_file     = "/var/run/maia/maiad.pid"   if !defined $pid_file;
   $encryption_key = undef;
@@ -7734,7 +7733,6 @@ use vars qw(@ISA);
 delete @ENV{'IFS', 'CDPATH', 'ENV', 'BASH_ENV'};
 
 use vars qw(
-  $extra_code_db
   $extra_code_sql $extra_code_ldap
   $extra_code_in_amcl $extra_code_in_smtp
   $extra_code_antivirus $extra_code_antispam $extra_code_unpackers);
@@ -7742,7 +7740,6 @@ use vars qw(
 use vars qw(%modules_basic);
 use vars qw($spam_level $spam_status $spam_report $autolearn_status);
 use vars qw($user_id_sql $wb_listed_sql $implicit_maps_inserted);
-use vars qw($db_env $snmp_db);
 use vars qw($body_digest);
 use vars qw(%builtins);    # customizable notification messages
 use vars qw($child_invocation_count $child_task_count);
@@ -7816,7 +7813,7 @@ sub after_chroot_init() {
       Mail::ClamAV Mail::SpamAssassin Mail::SpamAssassin::SpamCopURI URI
       Razor2::Client::Version Mail::SPF::Query Authen::SASL
       Net::DNS Net::SMTP Net::Cmd Net::Server Net::LDAP
-      DBI BerkeleyDB DB_File SAVI Unix::Syslog Time::HiRes);
+      DBI DB_File SAVI Unix::Syslog Time::HiRes);
     do_log(0, sprintf("Module %-19s %s", $m, $m->VERSION || '?'));
   }
   if (c('forward_method') eq '' && $extra_code_in_smtp) {
@@ -7824,7 +7821,6 @@ sub after_chroot_init() {
              "DISABLING SMTP-in AS A PRECAUTION");
     $extra_code_in_smtp = undef;
   }
-  do_log(0,"Amavis::DB code       ".($extra_code_db     ?'':" NOT")." loaded");
   do_log(0,"Lookup::SQL code      ".($extra_code_sql    ?'':" NOT")." loaded");
   do_log(0,"Lookup::LDAP code     ".($extra_code_ldap   ?'':" NOT")." loaded");
   do_log(0,"AMCL-in protocol code ".($extra_code_in_amcl?'':" NOT")." loaded");
@@ -8044,18 +8040,6 @@ sub pre_loop_hook {
     elsif ($errn)         { die "TEMPBASE directory inaccessible, $!: $name" }
     elsif (!-d _)         { die "TEMPBASE is not a directory: $name" }
     elsif (!-w _)         { die "TEMPBASE directory is not writable: $name" }
-    if ($extra_code_db) {  # i.e. $enable_db is on
-      my($name) = $db_home;
-      $name = "$daemon_chroot_dir $name"  if $daemon_chroot_dir ne '';
-      $errn = stat($db_home) ? 0 : 0+$!;
-      if ($errn == ENOENT) {
-        die "Please create an empty directory $name to hold a database".
-            " (config variable \$db_home)\n" }
-      elsif ($errn) { die "db_home inaccessible, $!: $name" }
-      elsif (!-d _) { die "db_home is not a directory : $name" }
-      elsif (!-w _) { die "db_home directory is not writable: $name" }
-      Amavis::DB::init(1);
-    }
     if ($QUARANTINEDIR ne '') {
       my($name) = $QUARANTINEDIR;
       $name = "$daemon_chroot_dir $name"  if $daemon_chroot_dir ne '';
@@ -8095,17 +8079,7 @@ sub child_init_hook {
   local $SIG{CHLD} = 'DEFAULT';
   $0 = 'maiad (virgin child)';
   eval {
-    $db_env = $snmp_db = undef;  # just in case
     Amavis::Timing::init(); snmp_counters_init();
-    if ($extra_code_db) {
-      $db_env = Amavis::DB->new;  # get access to a bdb environment
-      $snmp_db = Amavis::DB::SNMP->new($db_env);
-      $snmp_db->register_proc('')  if defined $snmp_db;  # process alive & idle
-    }
-    if ($extra_code_db) {  # is it worth reporting the timing?
-      section_time('bdb-open');
-      do_log(2, Amavis::Timing::report());  # report elapsed times
-    }
     # give each child process its own random sequence; perl picks the
     # seed itself (nothing security related relies on rand() any more)
     srand();
@@ -8126,7 +8100,6 @@ sub post_accept_hook {
   Amavis::Timing::go_busy('hi ');
   # establish initial time right after 'accept'
   Amavis::Timing::init(); snmp_counters_init();
-  $snmp_db->register_proc('A')  if defined $snmp_db;  # in 'accept' state
   load_policy_bank('');    # start with a builting policy bank
 }
 
@@ -8380,7 +8353,6 @@ sub post_process_request_hook {
   debug_oneshot(0);
   $0 = sprintf("maiad (ch%d-avail)", $child_invocation_count);
   alarm(0); do_log(5,"post_process_request_hook: timer stopped");
-  $snmp_db->register_proc('')  if defined $snmp_db; # process is alive and idle
   Amavis::Timing::go_idle('bye'); Amavis::Timing::report_load();
 }
 
@@ -8400,9 +8372,6 @@ sub child_finish_hook {
   $sql_wblist = undef;   # calls Amavis::Lookup::SQL::DESTROY
   $sql_policy = undef;   # calls Amavis::Lookup::SQL::DESTROY
   $ldap_policy = undef;  # calls Amavis::Lookup::LDAP::DESTROY
-  eval { $snmp_db->register_proc(undef) }  if defined $snmp_db;  # going away
-  $snmp_db = undef;      # calls Amavis::DB::SNMP::DESTROY
-  $db_env = undef;
 }
 
 sub END {                # runs before exiting the module
@@ -8412,9 +8381,6 @@ sub END {                # runs before exiting the module
   $sql_wblist = undef;   # at end calls Amavis::Lookup::SQL::DESTROY
   $sql_policy = undef;   # at end calls Amavis::Lookup::SQL::DESTROY
   $ldap_policy = undef;  # at end calls Amavis::Lookup::LDAP::DESTROY
-  eval { $snmp_db->register_proc(undef) }  if defined $snmp_db;  # going away
-  $snmp_db = undef;      # at end calls Amavis::DB::SNMP::DESTROY
-  $db_env = undef;
 }
 
 # implements Postfix TCP lookup server, see tcp_table(5) man page; experimental
@@ -8530,7 +8496,6 @@ sub check_mail($$$$) {
   local ($1);
 
   my($am_id) = am_id();
-  $snmp_db->register_proc($am_id)  if defined $snmp_db;
   my($fh) = $msginfo->mail_text; my(@recips) = @{$msginfo->recips};
 
   $MSGINFO = $msginfo;  # ugly - save in a global, to make it accessible
@@ -8815,12 +8780,6 @@ sub check_mail($$$$) {
              @detecting_scanners = ('maiad');
              $av_output = UNSCANNABLE_AMBIGUOUS . ": $why\n";
            }
-         }
-         if (defined $snmp_db && @virusname) {
-           $which_section = "read_counters";
-           $virus_dejavu = 1  if !grep {$_==0}  # none with counter zero or undef
-                   @{$snmp_db->read_counters(map {"virus.byname.$_"} @virusname)};
-           section_time($which_section);
          }
        }
     }
@@ -9517,8 +9476,6 @@ sub check_mail($$$$) {
     section_time($which_section);
 
     $which_section = 'finishing';
-    $snmp_db->update_counters  if defined $snmp_db;
-    section_time('update_snmp');
 
   };  # end eval
   my($failed) = $@ ne '' ? 1 : 0;
@@ -9576,7 +9533,6 @@ sub check_mail($$$$) {
     elsif ($dsn_sent==2) { $which_counter = 'InDiscards' }
   }
   snmp_count($which_counter);
-  $snmp_db->register_proc('.')  if defined $snmp_db;  # content checking done
 
   $MSGINFO = undef;  # release global reference to msginfo object
   ($smtp_resp, $exit_code, $preserve_evidence);
@@ -10591,7 +10547,6 @@ $Amavis::Conf::notify_spam_admin_templ  = '';  # not used
 $Amavis::Conf::notify_spam_recips_templ = '';  # not used
 do { local($/) = "__DATA__\n";   # set line terminator to this string
   chomp($_ = <Amavis::DATA>)  for (
-    $extra_code_db,
     $extra_code_sql, $extra_code_ldap,
     $extra_code_in_amcl, $extra_code_in_smtp,
     $extra_code_antivirus, $extra_code_antispam, $extra_code_unpackers,
@@ -10686,11 +10641,6 @@ if (defined $desired_user && $daemon_user ne '') {
 
 # compile optional modules if needed
 # %modules_basic = %INC;  # helps to track missing modules in chroot
-if (!$enable_db) { $extra_code_db = undef }
-else {
-  eval $extra_code_db or die "Problem in Amavis::DB or Amavis::DB::SNMP code: $@";
-  $extra_code_db = 1;         # release memory occupied by the source code
-}
 if (!@lookup_sql_dsn) { $extra_code_sql = undef }
 else {
   eval $extra_code_sql or die "Problem in the Lookup::SQL code: $@";
@@ -10852,269 +10802,6 @@ exit 1;
 # we read text (especially notification templates) from DATA sections
 # to avoid any interpretations of special characters (e.g. \ or ') by Perl
 #
-
-__DATA__
-#
-package Amavis::DB::SNMP;
-use strict;
-use re 'taint';
-
-BEGIN {
-  import Amavis::Conf qw($myversion $myhostname);
-  import Amavis::Util qw(ll do_log snmp_counters_get);
-}
-
-use BerkeleyDB;
-
-BEGIN {
-  use Exporter ();
-  use vars qw(@ISA @EXPORT @EXPORT_OK %EXPORT_TAGS $VERSION);
-  $VERSION = '2.034';
-  @ISA = qw(Exporter);
-}
-
-# open existing databases (called by each child process)
-sub new {
-  my($class,$db_env) = @_; my($env) = $db_env->get_db_env;
-  defined $env or die "BDB bad db env.: $BerkeleyDB::Error, $!.";
-  my($dbs) = BerkeleyDB::Hash->new(-Filename=>'snmp.db', -Env=>$env);
-  defined $dbs or die "BDB no dbS: $BerkeleyDB::Error, $!.";
-  my($dbn) = BerkeleyDB::Hash->new(-Filename=>'nanny.db', -Env=>$env);
-  defined $dbn or die "BDB no dbN: $BerkeleyDB::Error, $!.";
-  bless { 'db_snmp'=>$dbs, 'db_nanny'=>$dbn }, $class;
-}
-
-sub DESTROY {
-  my($self) = shift;
-  eval { do_log(5,"Amavis::DB::SNMP called") };
-  for my $db ($self->{'db_snmp'}, $self->{'db_nanny'}) {
-    if (defined $db) {
-      eval { $db->db_close==0 or die "db_close: $BerkeleyDB::Error, $!." };
-      if ($@ ne '') { warn "BDB S+N DESTROY $@" }
-      $db = undef;
-    }
-  }
-}
-
-#sub lock_stat($) {
-# my($label) = @_;
-# my($s) = qx'/usr/local/bin/db_stat-4.2 -c -h /var/lib/maia/db | /usr/local/bin/perl -ne \'$a{$2}=$1 if /^(\d+)\s+Total number of locks (requested|released)/; END {printf("%d, %d\n",$a{requested}, $a{requested}-$a{released})}\'';
-# do_log(0, "lock_stat $label: $s");
-#}
-
-# insert startup time SNMP entry, called from the master process at startup
-# (a classical subroutine, not a method)
-sub put_initial_snmp_data($) {
-  my($db) = @_;
-  my($cursor) = $db->db_cursor(DB_WRITECURSOR);
-  defined $cursor or die "BDB S db_cursor: $BerkeleyDB::Error, $!.";
-  for my $obj (['sysDescr',    'STR', $myversion],
-               ['sysObjectID', 'OID', '1.3.6.1.4.1.27756.1.1'],
-                 # iso.org.dod.internet.private.enterprise.renaissoft.maia.maiad
-               ['sysUpTime',   'INT', int(time)],
-                 # later it must be converted to timeticks (10ms since start)
-               ['sysContact',  'STR', ''],
-               ['sysName',     'STR', $myhostname],
-               ['sysLocation', 'STR', ''],
-               ['sysServices', 'INT', 64],  # application
-  ) {
-    my($key,$type,$val) = @$obj;
-    $cursor->c_put($key, sprintf("%s %s",$type,$val), DB_KEYLAST) == 0
-      or die "BDB S c_put: $BerkeleyDB::Error, $!.";
-  };
-  $cursor->c_close==0 or die "BDB S c_close: $BerkeleyDB::Error, $!.";
-}
-
-sub update_counters {
-  my($self) = @_;
-  my($counter_names_ref) = snmp_counters_get();
-  my($eval_stat,$interrupt); $interrupt = '';
-  if (defined $counter_names_ref && @$counter_names_ref) {
-    my($db) = $self->{'db_snmp'}; my($cursor);
-    my($h1) = sub { $interrupt = $_[0] };
-    local(@SIG{qw(INT HUP TERM TSTP QUIT ALRM USR1 USR2)}) = ($h1) x 8;
-    local($1);
-    eval {  # ensure cursor will be unlocked even in case of errors or signals
-      $cursor = $db->db_cursor(DB_WRITECURSOR);  # obtain write lock
-      defined $cursor or die "db_cursor: $BerkeleyDB::Error, $!.";
-      for my $key (@$counter_names_ref) {
-        my($counter_name,$counter_incr) = ref($key) ? @$key : ($key,1);
-        my($val,$flags); my($type) = 'C32';
-        my($stat) = $cursor->c_get($counter_name,$val,DB_SET);
-        if ($stat==0) {  # exists, update it
-          if ($val =~ /^\Q$type\E (\d+)\z/o) { $val = $1 }
-          else { do_log(-2,"WARN: counter syntax? $val, clearing"); $val = 0 }
-          $flags = DB_CURRENT; $val = $val+$counter_incr;
-        } else {  # create new entry
-          $stat==DB_NOTFOUND  or die "c_get: $BerkeleyDB::Error, $!.";
-          $flags = DB_KEYLAST; $val = $counter_incr;
-        }
-        $cursor->c_put($counter_name, sprintf("%s %010d",$type,$val),$flags)==0
-          or die "c_put: $BerkeleyDB::Error, $!.";
-      }
-      $cursor->c_close==0 or die "c_close: $BerkeleyDB::Error, $!.";
-      $cursor = undef;
-    };
-    $eval_stat = $@;
-    if (defined $db) {
-      $cursor->c_close  if defined $cursor;  # unlock, ignoring status
-      $cursor = undef;
-      if ($eval_stat eq '') {
-#       my($stat); $db->db_sync();  # not really needed
-#       $stat==0 or warn "BDB S db_sync, status $stat: $BerkeleyDB::Error, $!.";
-      }
-    }
-  }
-  delete $self->{'cnt'};
-  if ($interrupt ne '') { kill($interrupt,$$) }  # resignal
-  elsif ($eval_stat ne '')
-    { chomp($eval_stat); die "update_counters: BDB S $eval_stat\n" }
-}
-
-sub read_counters {
-  my($self,@counter_names) = @_;
-  my($eval_stat,$interrupt); $interrupt = '';
-  my($db) = $self->{'db_snmp'}; my($cursor); my(@values);
-  my($h1) = sub { $interrupt = $_[0] };
-  local(@SIG{qw(INT HUP TERM TSTP QUIT ALRM USR1 USR2)}) = ($h1) x 8;
-  local($1);
-  eval {  # ensure cursor will be unlocked even in case of errors or signals
-    $cursor = $db->db_cursor;  # obtain read lock
-    defined $cursor or die "db_cursor: $BerkeleyDB::Error, $!.";
-    for my $cname (@counter_names) {
-      my($val); my($stat) = $cursor->c_get($cname,$val,DB_SET);
-      push(@values, $stat==0 ? $val : undef);
-      $stat==0 || $stat==DB_NOTFOUND  or die "c_get: $BerkeleyDB::Error, $!.";
-    }
-    $cursor->c_close==0 or die "c_close: $BerkeleyDB::Error, $!.";
-    $cursor = undef;
-  };
-  $eval_stat = $@;
-  if (defined $db) {
-    $cursor->c_close  if defined $cursor;  # unlock, ignoring status
-    $cursor = undef;
-  }
-  if ($interrupt ne '') { kill($interrupt,$$) }  # resignal
-  elsif ($eval_stat ne '')
-    { chomp($eval_stat); die "read_counters: BDB S $eval_stat\n" }
-  my($type) = 'C32';
-  for my $val (@values) {
-    if (!defined($val)) {}  # keep undefined
-    elsif ($val =~ /^\Q$type\E (\d+)\z/o) { $val = 0+$1 }
-    else { do_log(-2,"WARN: counter syntax? $val"); $val = undef }
-  }
-  \@values;
-}
-
-sub register_proc {
-  my($self,$task_id) = @_;
-  my($db) = $self->{'db_nanny'}; my($cursor);
-  my($val,$new_val); my($key) = sprintf("%05d",$$);
-  $new_val = sprintf("%010d %-12s", time, $task_id)  if defined $task_id;
-  my($eval_stat,$interrupt); $interrupt = '';
-  my($h1) = sub { $interrupt = $_[0] };
-  local(@SIG{qw(INT HUP TERM TSTP QUIT ALRM USR1 USR2)}) = ($h1) x 8;
-  eval {  # ensure cursor will be unlocked even in case of errors or signals
-    $cursor = $db->db_cursor(DB_WRITECURSOR);  # obtain write lock
-    defined $cursor or die "db_cursor: $BerkeleyDB::Error, $!.";
-    my($stat) = $cursor->c_get($key,$val,DB_SET);
-    $stat==0 || $stat==DB_NOTFOUND or die "c_get: $BerkeleyDB::Error, $!.";
-    if ($stat==0 && !defined $task_id) {  # remove existing entry
-      $cursor->c_del==0 or die "c_del: $BerkeleyDB::Error, $!.";
-    } elsif (defined $task_id && !($stat==0 && $new_val eq $val)) {
-      # add new, or update existing entry if different
-      $cursor->c_put($key, $new_val,
-                     $stat==0 ? DB_CURRENT : DB_KEYLAST ) == 0
-        or die "c_put: $BerkeleyDB::Error, $!.";
-    }
-    $cursor->c_close==0 or die "c_close: $BerkeleyDB::Error, $!.";
-    $cursor = undef;
-  };
-  $eval_stat = $@;
-  if (defined $db) {
-    $cursor->c_close  if defined $cursor;  # unlock, ignoring status
-    $cursor = undef;
-    if ($eval_stat eq '') {
-#     my($stat) = $db->db_sync();  # not really needed
-#     $stat==0 or warn "BDB N db_sync, status $stat: $BerkeleyDB::Error, $!.";
-    }
-  }
-  if ($interrupt ne '') { kill($interrupt,$$) }  # resignal
-  elsif ($eval_stat ne '')
-    { chomp($eval_stat); die "register_proc: BDB N $eval_stat\n" }
-}
-
-1;
-
-#
-package Amavis::DB;
-use strict;
-use re 'taint';
-
-BEGIN {
-  import Amavis::Conf qw($db_home $daemon_chroot_dir);
-  import Amavis::Util qw(untaint ll do_log);
-}
-
-use BerkeleyDB;
-
-BEGIN {
-  use Exporter ();
-  use vars qw(@ISA @EXPORT @EXPORT_OK %EXPORT_TAGS $VERSION);
-  $VERSION = '2.034';
-  @ISA = qw(Exporter);
-}
-
-# create new databases, then close them (called by the parent process)
-# (called only if $db_home is nonempty)
-sub init($) {
-  my($predelete) = @_;  # delete existing db files first?
-  my($name) = $db_home;
-  $name = "$daemon_chroot_dir $name"  if $daemon_chroot_dir ne '';
-  if ($predelete) {     # delete old database files; this includes cache.db
-                        # and cache-expiry.db of the former result cache,
-                        # which are no longer created
-    local(*DIR); my($f);
-    opendir(DIR,$db_home) or die "Can't open directory $name: $!";
-    while (defined($f = readdir(DIR))) {
-      next  if ($f eq '.' || $f eq '..') && -d _;
-      if ($f =~ /^(__db\.\d+|(cache-expiry|cache|snmp|nanny)\.db)\z/s) {
-        $f = untaint($f);
-        unlink("$db_home/$f") or die "Can't delete file $name/$f: $!";
-      }
-    }
-    closedir(DIR) or die "Can't close directory $name: $!";
-  }
-  my($env) = BerkeleyDB::Env->new(-Home=>$db_home, -Mode=>0640,
-    -Flags=> DB_CREATE | DB_INIT_CDB | DB_INIT_MPOOL);
-  defined $env or die "BDB bad db env. at $db_home: $BerkeleyDB::Error, $!.";
-  do_log(0, sprintf("Creating db in %s/; BerkeleyDB %s, libdb %s",
-                    $name, BerkeleyDB->VERSION, $BerkeleyDB::db_version));
-  my($dbs) = BerkeleyDB::Hash->new(
-    -Filename=>'snmp.db', -Flags=>DB_CREATE, -Env=>$env );
-  defined $dbs or die "BDB no dbS: $BerkeleyDB::Error, $!.";
-  my($dbn) = BerkeleyDB::Hash->new(
-    -Filename=>'nanny.db', -Flags=>DB_CREATE, -Env=>$env );
-  defined $dbn or die "BDB no dbN: $BerkeleyDB::Error, $!.";
-
-  Amavis::DB::SNMP::put_initial_snmp_data($dbs);
-  for my $db ($dbs, $dbn)
-    { $db->db_close==0 or die "BDB db_close: $BerkeleyDB::Error, $!." }
-}
-
-# open an existing databases environment (called by each child process)
-sub new {
-  my($class) = @_; my($env);
-  if (defined $db_home) {
-    $env = BerkeleyDB::Env->new(
-      -Home=>$db_home, -Mode=>0640, -Flags=> DB_INIT_CDB | DB_INIT_MPOOL);
-    defined $env or die "BDB bad db env. at $db_home: $BerkeleyDB::Error, $!.";
-  }
-  bless \$env, $class;
-}
-sub get_db_env { my($self) = shift; $$self }
-
-1;
 
 __DATA__
 #
