@@ -363,7 +363,13 @@ else
   /etc/rc.d/freshclamd start
 fi
 /etc/rc.d/maiad restart || fail "maiad did not start: /var/log/maia/maiad.log may say why"
-/etc/rc.d/postfix restart || fail "Postfix did not start"
+# (restarted only if it runs already: a restart would first stop it, and
+# Postfix says "fatal: the Postfix mail system is not running")
+if /usr/pkg/sbin/postfix status >/dev/null 2>&1; then
+  /etc/rc.d/postfix restart
+else
+  /etc/rc.d/postfix start
+fi || fail "Postfix did not start"
 /etc/rc.d/php_fpm83 restart || fail "PHP-FPM did not start"
 /etc/rc.d/apache restart || fail "Apache did not start: httpd -t checks its configuration"
 

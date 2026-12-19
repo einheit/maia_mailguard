@@ -9,8 +9,8 @@ sh -c 'echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] 
 apt-get update
 
 # needed for crypt functions
-apt install -y php-phpseclib3
-apt install -y php8.4-mcrypt
+apt-get install -y php-phpseclib3
+apt-get install -y php8.4-mcrypt
 # more crypt functions
-apt install -y php-constant-time
-apt install -y php-random-compat
+apt-get install -y php-constant-time
+apt-get install -y php-random-compat

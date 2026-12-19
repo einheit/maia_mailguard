@@ -117,14 +117,14 @@ if [ $DB_INST -eq 1 ]; then
   echo 'mysql_enable="YES"' >> /etc/rc.conf
   service mysql-server start
   sleep 30
-  mysqladmin create maia
+  db_admin create maia
   maia-grants.sh
   status=$?
   if [ $status -ne 0 ]; then
     fail "problem granting maia privileges - db needs attention"
     needs_attention
   fi
-  mysql maia < files/maia-mysql-freebsd.sql
+  db_client maia < files/maia-mysql-freebsd.sql
   status=$?
   if [ $status -ne 0 ]; then
     fail "problem importing maia schema - db needs attention"
@@ -132,7 +132,7 @@ if [ $DB_INST -eq 1 ]; then
   fi
   # (MySQL 8's own max_allowed_packet, 64 MB, leaves room for the 25 MB
   # messages maiad keeps: nothing to set)
-  db_packet_check mysql
+  db_packet_check db_client
 fi
 
 ok "stage 1 complete"
@@ -268,12 +268,21 @@ maia    unix    -       -       n       -       2       lmtp
 fi
 
 stage "Starting the services"
-for i in apache24 php_fpm postfix maiad clamav_clamd clamav_freshclam mysql
+# each that is set to start: restarted if it runs already, else started (a
+# restart would first try to stop it, and say it is not running; Postfix
+# then says "fatal: the Postfix mail system is not running"). The database
+# server's service is mysql-server, its setting mysql_enable.
+for i in apache24 php_fpm postfix maiad clamav_clamd clamav_freshclam mysql-server
 do
-    present=`grep $i /etc/rc.conf | grep yes`
-    count=`echo $present| wc -l`
-    if [ $count -eq 1 ]; then
+    case "$i" in
+    mysql-server) rcvar=mysql_enable ;;
+    *)            rcvar=${i}_enable ;;
+    esac
+    grep -q -i "^${rcvar}=\"*yes" /etc/rc.conf || continue
+    if service $i status >/dev/null 2>&1; then
         service $i restart
+    else
+        service $i start
     fi
 done
 

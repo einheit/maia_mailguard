@@ -31,7 +31,9 @@ install_scanner_packages() {
   yum install -y perl-Razor-Agent
   yum install -y perl-Template-Toolkit
   yum install -y perl-CPAN 
-  yum install -y perl-Geo-IP
+  # for SpamAssassin's optional RelayCountry plugin, which reads MaxMind's
+  # GeoIP2 (GeoLite2) databases with it
+  yum install -y perl-GeoIP2
   yum install -y perl-forks
   yum install -y perl-Data-UUID
   yum install -y perl-Convert-TNEF

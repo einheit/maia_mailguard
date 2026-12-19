@@ -64,22 +64,22 @@ stage "Installing the base packages"
 export DEBIAN_FRONTEND=noninteractive
 
 # basic sanity check -
-apt update
+apt-get update
 
 # set locale for apt 
-apt install -y locales
+apt-get install -y locales
 cp ${OS}/extras/locale.gen /etc
 /usr/sbin/locale-gen
 
 # make sure git is installed for fixes
-apt install -y git
+apt-get install -y git
 
 # make sure perl is installed 
-apt -y install perl
+apt-get -y install perl
 
 # make sure we have postfix
-apt remove --purge exim4  exim4-base  exim4-config exim4-daemon-light
-apt install -y postfix
+apt-get remove --purge exim4  exim4-base  exim4-config exim4-daemon-light
+apt-get install -y postfix
 
 # find out what we need to change
 process-changes.sh
@@ -95,9 +95,9 @@ stage "Installing ClamAV"
 # clamav - installed before the maia directories are set up, so that the
 # clamav group exists when the temp directory is handed to it below
 #
-apt install -y clamav 
-apt install -y clamav-daemon
-apt install -y clamav-freshclam
+apt-get install -y clamav 
+apt-get install -y clamav-daemon
+apt-get install -y clamav-freshclam
 
 # Where AppArmor confines clamd (the default on Debian and Ubuntu), its profile
 # lets it read amavisd-new's temp directory but not maia's: allow that one too.
@@ -146,11 +146,18 @@ install -o root -g maia -m 640 maia.conf maiad.conf /etc/maia/
 
 stage "Installing maiad's helper programs"
 # maiad helpers
-apt install -y arc arj cabextract
-apt install -y lzop pax lhasa rpm2cpio
-apt install -y unrar || apt install -y unrar-free || warn "unrar not found"
+apt-get install -y arc arj cabextract
+# (Not lhasa: 7-Zip unpacks LHA archives, as maiad prefers)
+apt-get install -y lzop pax rpm2cpio
+# unrar is in Debian's non-free (Ubuntu's multiverse), which a host may not
+# have: unrar-free then
+if apt-cache policy unrar 2>/dev/null | grep -q 'Candidate: [^(]'; then
+  apt-get install -y unrar || warn "unrar not found"
+else
+  apt-get install -y unrar-free || warn "unrar not found"
+fi
 # 7-Zip: maiad unpacks 7z, xz, lzma, zst and ISO files with it ($sevenzip)
-apt install -y 7zip || apt install -y p7zip-full || warn "7-Zip not found"
+apt-get install -y 7zip || apt-get install -y p7zip-full || warn "7-Zip not found"
 
 # a handy tool for a quick check
 cp -a ${OS}/extras/check-maia-ports.sh /usr/local/bin/
@@ -163,7 +170,7 @@ stage "Installing the web server and the web interface"
 # web interface
 #
 
-apt install -y apache2 apache2-utils 
+apt-get install -y apache2 apache2-utils 
 mkdir -p /var/www/html/maia
 cp -r php/* /var/www/html/maia
 
@@ -178,24 +185,24 @@ DB_INST=`expr $DBINST`
 if [ $DB_INST -eq 1 ]; then
   echo "creating maia database..."
   # suppress dialog boxes during mysql install -
-  apt install -q -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" mariadb-server
+  apt-get install -q -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" mariadb-server
   # rows as large as the messages maiad keeps (installer-lib.sh)
   db_packet_conf /etc/mysql/mariadb.conf.d/90-maia.cnf
   systemctl restart mysql
-  mysqladmin create maia
+  db_admin create maia
   maia-grants.sh
   status=$?
   if [ $status -ne 0 ]; then
     fail "problem granting maia privileges - db needs attention"
     needs_attention
   fi
-  mysql maia < files/maia-mysql-linux.sql
+  db_client maia < files/maia-mysql-linux.sql
   status=$?
   if [ $status -ne 0 ]; then
     fail "problem importing maia schema - db needs attention"
     needs_attention
   fi
-  db_packet_check mysql
+  db_packet_check db_client
 fi
 
 ok "stage 1 complete"

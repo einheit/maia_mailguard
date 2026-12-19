@@ -46,8 +46,11 @@ echo
 PATH=`pwd`/${OS}/scripts:$PATH
 export PATH
 
-# set selinux to warn mode
-setenforce 0
+# set selinux to warn mode (where there is SELinux: a container, say, has
+# no setenforce)
+if command -v setenforce >/dev/null 2>&1; then
+  setenforce 0
+fi
 
 stage "Installing the base packages"
 
@@ -183,20 +186,20 @@ if [ $DB_INST -eq 1 ]; then
   # rows as large as the messages maiad keeps (installer-lib.sh)
   db_packet_conf /etc/my.cnf.d/maia.cnf
   systemctl start mariadb.service
-  mysqladmin create maia
+  db_admin create maia
   maia-grants.sh
   status=$?
   if [ $status -ne 0 ]; then
     fail "problem granting maia privileges - db needs attention"
     needs_attention
   fi
-  mysql maia < files/maia-mysql-linux.sql 
+  db_client maia < files/maia-mysql-linux.sql 
   status=$?
   if [ $status -ne 0 ]; then
     fail "problem importing maia schema - db needs attention"
     needs_attention
   fi
-  db_packet_check mysql
+  db_packet_check db_client
 fi
 
 ok "stage 1 complete"

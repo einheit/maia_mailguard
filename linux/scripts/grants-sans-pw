@@ -1,4 +1,6 @@
-mysql <<ZZ
+# MariaDB's client by its own name where it is: from MariaDB 11, the mysql
+# name says it is deprecated each time it runs
+$(command -v mariadb || echo mysql) <<ZZ
   ALTER DATABASE maia CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   CREATE USER maia IDENTIFIED BY "$PASSWD";
   GRANT CREATE, DROP, ALTER, SELECT, INSERT, UPDATE, DELETE ON maia.* TO maia;

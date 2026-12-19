@@ -221,7 +221,7 @@ linux/packages/<installer>.sh (install_scanner_packages,
 install_web_packages), which the installer reads too, and on FreeBSD in
 freebsd/scripts/scanner-packages.sh and web-packages.sh. Run by an
 installer, the upgrade uses that installer's; run by itself, the one for
-the system /etc/os-release names. On Debian and Ubuntu, apt update comes
+the system /etc/os-release names. On Debian and Ubuntu, apt-get update comes
 first, as in the installer; on Debian 13 the web interface's lines add the
 packages.sury.org repository for PHP's extras, as the installer does.
 Installing can upgrade packages already installed. After PHP modules are

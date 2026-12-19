@@ -27,7 +27,8 @@ install_scanner_packages() {
   cpanm Net/LDAP/LDIF.pm
 
   stage "Installing maiad's helper programs"
-  pkg install -y arc arj lha lzop nomarch rar unrar \
+  # (Not lha: 7-Zip unpacks LHA archives, as maiad prefers)
+  pkg install -y arc arj lzop nomarch rar unrar \
    unarj zoo unzoo cabextract ripole rpm2cpio
   # 7-Zip: maiad unpacks 7z, xz, lzma, zst and ISO files with it ($sevenzip)
   pkg install -y 7-zip || warn "7-Zip not found"

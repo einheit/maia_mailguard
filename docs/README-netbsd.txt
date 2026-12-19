@@ -131,6 +131,10 @@ Not installed:
 - rar: pkgsrc's is RARLAB's Linux program, which would bring Linux
   emulation with it. maiad unpacks RAR archives with unrar, which is
   installed, and with 7-Zip.
+- lha: its license keeps its binary package off NetBSD's servers. maiad
+  unpacks LHA archives with 7-Zip.
+- ripole: pkgsrc has none. ClamAV reads the objects embedded in Word
+  documents itself.
 
 
 Perl's MySQL driver

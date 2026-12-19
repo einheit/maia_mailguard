@@ -93,7 +93,7 @@ its universe component, which a standard install has enabled, except:
 No other repository is added. mcrypt, which the web interface needs only
 to show mail that maiad stored encrypted, is Ubuntu's php-mcrypt package.
 
-The installer removes Exim if it is installed (apt remove --purge exim4
+The installer removes Exim if it is installed (apt-get remove --purge exim4
 and its packages), as Postfix takes its place, and replaces
 /etc/locale.gen with one that has en_US.UTF-8 alone, then runs locale-gen.
 Add your own locales back to it if you need them.
