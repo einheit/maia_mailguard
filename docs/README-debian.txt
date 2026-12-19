@@ -95,7 +95,7 @@ Everything comes from Debian's own packages with apt, except:
 - HTML Purifier 4.18.0, from files/ in the source tree.
 - On Debian 13, a third-party repository: packages.sury.org, added by
   linux/scripts/add-php-extras.sh (/etc/apt/sources.list.d/php.list). It
-  supplies php8.4-imap and php8.4-mcrypt, which Debian 13 does not have.
+  supplies php8.4-mcrypt, which Debian 13 does not have.
   apt may take later PHP 8.4 updates from it as well.
 
 mcrypt, which the web interface needs only to show mail that maiad stored

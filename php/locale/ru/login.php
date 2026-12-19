@@ -81,7 +81,6 @@
     $lang['label_username'] =  "Имя пользователя:";
     $lang['label_email'] =  "Почтовый адрес:";
     $lang['label_password'] =  "Пароль:";
-    $lang['label_nt_domain'] =  "Домен:";
 
     // Buttons
     $lang['button_login'] =  "Вход";

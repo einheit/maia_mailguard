@@ -121,20 +121,6 @@ if (isset($_GET["lang"]) && language_or_default($_GET["lang"]) == strtolower(tri
    $smarty->assign("super", $super);
    $smarty->assign("server_timestamp", $server_timestamp);
    
-   // Check for an NTDOMAIN cookie
-if ($auth_method == "exchange") {
-    if ($auth_exchange_only_one_domain) {
-        $nt_domain = $auth_exchange_nt_domain;
-    } else {
-        if (isset($_COOKIE["NTDOMAIN"])) {
-            $nt_domain = trim($_COOKIE["NTDOMAIN"]);
-        } else {
-            $nt_domain = $auth_exchange_nt_domain;
-        }
-    }
-    $smarty->assign('nt_domain', $nt_domain);
-}
-   
    $smarty->assign('auth_method', $auth_method);
    $smarty->assign('routing_domain', $routing_domain);
 

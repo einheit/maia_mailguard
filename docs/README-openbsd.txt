@@ -181,7 +181,7 @@ config.php reaches a database on this host at 127.0.0.1, over TCP, as
 MariaDB's socket is outside the chroot. For the same reason its paths are
 the chroot's: $purifier_cache is /cache, which is /var/www/cache.
 
-The PHP extensions it uses (gd, imap, mysqli, pdo_mysql, pdo_pgsql, pgsql,
+The PHP extensions it uses (gd, mysqli, pdo_mysql, pdo_pgsql, pgsql,
 mcrypt) are turned on by links in /etc/php-8.3 to their .ini files in
 /etc/php-8.3.sample. PHP's command line is php-8.3, and it is not
 chrooted: for it, HTML Purifier has a link at /var/htmlpurifier too.

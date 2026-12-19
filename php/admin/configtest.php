@@ -566,23 +566,6 @@ if ($purifier_cache) {
     print_row("HTMLPurifier cache", $result, $status);
 
 
-    // IMAP
-if (!function_exists("imap_open")) {
-    $result = "Not installed, but only required if you want to be able to authenticate " .
-           "with IMAP against using the exchange authenticator.  See <a href=\"http://www.php.net/imap/\">this page</a> for " .
-           "more information about downloading the IMAP extensions to PHP, and " .
-           "instructions for recompiling PHP with the --with-imap flag.";
-    $status = WARN;
-} else {
-    if (preg_match("/IMAP c-Client Version.*?>([0-9]+)/si", $php_info, $match)) {
-            $result = $match[1];
-    } else {
-        $result = "Unknown";
-    }
-        $status = OK;
-}
-    print_row("IMAP library", $result, $status);
-
     // BC
 if (!function_exists("bcadd")) {
     $result = "Not installed.  This PHP extension is required in order to decode certain " .

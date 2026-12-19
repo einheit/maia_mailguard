@@ -113,11 +113,6 @@ if (isset($_POST["pwd"])) {
 } else {
     $pwd = "";
 }
-if (isset($_POST["domain"])) {
-    $nt_domain = trim($_POST["domain"]);
-} else {
-    $nt_domain = "";
-}
 if (isset($_POST["address"])) {
     $address = trim($_POST["address"]);
 } else {
@@ -232,7 +227,7 @@ if (isset($_GET["token"])
          $user_name = preg_replace('/@.*$/', '', $user_name);
     }
 
-       list($authenticated, $email) = auth($user_name, $pwd, $address, $nt_domain);
+       list($authenticated, $email) = auth($user_name, $pwd, $address);
     if ($authenticated === true) {
         if (is_primary_email($email)) {
             $owner_id = get_email_address_owner(get_email_address_id($email));

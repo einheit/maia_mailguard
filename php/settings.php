@@ -157,7 +157,7 @@
     if ($address_id == 0) {  // for user addresslist display only - domains now have this set nonzero, ie, this also means domain_user == false
         $smarty->assign("auth_method", $auth_method);
         if (($auth_method == "pop3" && !empty($routing_domain)) 
-            || $auth_method == "ldap" || $auth_method == "exchange" 
+            || $auth_method == "ldap"
             || $auth_method == "sql" || $auth_method == "internal"  
             || $auth_method == "external"
         ) {

@@ -64,7 +64,6 @@ install_web_packages() {
   apt install -y php-bcmath
   apt install -y php-gd
   apt install -y php-xml
-  apt install -y php-imap
   apt install -y php-pear
   # mcrypt: the web interface decrypts quarantined mail that maiad stored
   # encrypted ($key_file) with it

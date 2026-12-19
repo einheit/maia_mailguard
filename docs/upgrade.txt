@@ -239,6 +239,18 @@ config.php template. On a host whose web interface logs users in with
 IMAP, the upgrade connects to that server as a login would, sending no
 password, and says at its end why it could not, if it could not.
 
+The exchange login method ($auth_method "exchange") is gone, and with it
+PHP's imap extension, which nothing else used: the installers no longer
+install it, and admin/configtest.php no longer asks for it. The method had
+not worked since PHP 7.1 (its login code failed with an ArgumentCountError),
+and Microsoft Exchange Server takes IMAP logins when its IMAP service is
+on, so the imap method does what it was for. On a host whose config.php
+still names it, the upgrade says at its end that no one can log in until
+$auth_method is "imap", with $auth_imap_host and $auth_imap_port naming the
+Exchange server. config.php is not changed: it is the site's. Its
+$auth_exchange_ settings can go. A PHP imap extension that is installed
+already is left as it is.
+
 Nothing is installed for a dormant part (see "Roles"): it is only
 replaced. On FreeBSD, the web interface's packages are PHP 8.3's: on a host
 with another PHP version they are not installed, since pkg would replace

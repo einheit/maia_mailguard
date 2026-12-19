@@ -80,7 +80,6 @@
     $lang['label_username'] =  "Přihlašovací jméno:";
     $lang['label_email'] =  "E-mailová Adresa:";
     $lang['label_password'] =  "Heslo:";
-    $lang['label_nt_domain'] =  "Doména:";
 
     // Buttons
     $lang['button_login'] =  "Přihlásit";

@@ -80,7 +80,6 @@
     $lang['label_username'] =  "Utilizador:";
     $lang['label_email'] =  "Endereço de Email:";
     $lang['label_password'] =  "Palavra Passe:";
-    $lang['label_nt_domain'] =  "Domínio:";
 
     // Buttons
     $lang['button_login'] =  "Autenticar";

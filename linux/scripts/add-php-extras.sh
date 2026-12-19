@@ -8,8 +8,6 @@ dpkg -i /tmp/debsuryorg-archive-keyring.deb
 sh -c 'echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list'
 apt-get update
 
-# needed for imap support
-apt install -y php8.4-imap
 # needed for crypt functions
 apt install -y php-phpseclib3
 apt install -y php8.4-mcrypt

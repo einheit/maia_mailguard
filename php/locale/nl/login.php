@@ -80,7 +80,6 @@
     $lang['label_username'] =  "Gebruikersnaam:";
     $lang['label_email'] =  "E-mailadres:";
     $lang['label_password'] =  "Wachtwoord:";
-    $lang['label_nt_domain'] =  "Domein:";
 
     // Buttons
     $lang['button_login'] =  "Inloggen";

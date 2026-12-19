@@ -251,7 +251,7 @@ puts netbsd/etc/httpd-maia.conf in /usr/pkg/etc/httpd/maia.conf, adds a
 line reading it at the end of /usr/pkg/etc/httpd/httpd.conf, and turns on
 mod_proxy and mod_proxy_fcgi there.
 
-The PHP extensions it uses (bcmath, gd, iconv, imap, mbstring, mysqli,
+The PHP extensions it uses (bcmath, gd, iconv, mbstring, mysqli,
 pdo_mysql, pdo_pgsql, pgsql) are packages, which turn themselves on with a
 file each in /usr/pkg/etc/php/8.3/php.d. PHP's command line is php83.
 
