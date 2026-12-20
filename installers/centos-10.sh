@@ -20,7 +20,7 @@ fi
 stage "Maia Mailguard: the installer for CentOS Stream 10"
 
 # Maia installed here already: upgraded instead (see docs/upgrade.txt)
-upgrade_if_installed
+upgrade_if_installed "$@"
 
 echo "This script is written for centos 10 using a mysql DB" 
 echo "If using postgresql or other DB, you'll need to manually"
@@ -234,7 +234,7 @@ chmod 775 /var/www/html/maia/themes/*/compiled
 chown apache:maia /var/www/html/maia/themes/*/compiled
 # it holds the database password: root's, readable by the web server's PHP
 install -o root -g apache -m 640 config.php /var/www/html/maia/config.php
-mkdir /var/www/cache
+mkdir -p /var/www/cache
 chown apache:maia /var/www/cache
 chmod 775 /var/www/cache
 

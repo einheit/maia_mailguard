@@ -4,8 +4,10 @@
 # host already, the installer upgrades it instead (upgrade/maia-upgrade.sh,
 # see docs/upgrade.txt).
 #
-#   ./install       runs the installer for this system
-#   ./install -n    only says which installer that is
+#   ./install          runs the installer for this system
+#   ./install --fresh  runs it with --fresh: starts over instead of upgrading
+#                      what is installed here (see docs/upgrade.txt)
+#   ./install -n       only says which installer that is
 #
 # The installer is installers/ID.sh or installers/ID-VERSION.sh, from ID and
 # the major version in /etc/os-release (debian-13.sh, freebsd-15.sh,
@@ -15,10 +17,12 @@
 
 cd "$(dirname "$0")" || exit 1
 
+fresh=
 case "${1:-}" in
 -n) only_say=1 ;;
 "") only_say=0 ;;
-*) echo "usage: ./install [-n]" >&2; exit 2 ;;
+--fresh) only_say=0; fresh=--fresh ;;
+*) echo "usage: ./install [-n | --fresh]" >&2; exit 2 ;;
 esac
 
 # this system
@@ -64,7 +68,7 @@ if [ "$only_say" = 1 ]; then
     exit 0
 fi
 
-echo "This system is $name: running $installer"
+echo "This system is $name: running $installer${fresh:+ $fresh}"
 echo "(all it shows is kept in install.log too)"
 echo
 
@@ -79,7 +83,7 @@ if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
 fi
 work=$(mktemp -d) || exit 1
 trap ':' INT
-{ sh "$installer" 2>&1; echo $? >"$work/status"; } | tee "$work/log"
+{ sh "$installer" $fresh 2>&1; echo $? >"$work/status"; } | tee "$work/log"
 trap - INT
 status=$(cat "$work/status" 2>/dev/null)
 esc=$(printf '\033')

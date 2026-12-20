@@ -310,15 +310,85 @@ db_details_again() {
   process-changes.sh >/dev/null 2>&1 || warn "process-changes.sh could not make the configuration again"
 }
 
-# upgrade_if_installed: when Maia is installed on this host already, it is
-# upgraded instead of installed over (upgrade/maia-upgrade.sh, see
+# upgrade_if_installed "$@": when Maia is installed on this host already, it
+# is upgraded instead of installed over (upgrade/maia-upgrade.sh, see
 # docs/upgrade.txt), and the installer ends there. The upgrade installs what
 # is missing with this installer's package lines (MAIA_INSTALLER).
+#
+# The installer's one option, --fresh (or MAIA_INSTALL_FRESH=1), starts over
+# instead: what Maia has here is moved aside and its database cleared, once
+# that is confirmed (maia-upgrade.sh --fresh, upgrade/fresh.sh), and the
+# installer goes on as on a new host.
 upgrade_if_installed() {
+  _fresh=${MAIA_INSTALL_FRESH:-0}
+  for _a in "$@"; do
+    case "$_a" in
+    --fresh) _fresh=1 ;;
+    *)
+      fail "unknown option: $_a (the installer's only option is --fresh, see docs/upgrade.txt)"
+      exit 2
+      ;;
+    esac
+  done
+  if [ "$_fresh" = 1 ]; then
+    sh ./upgrade/maia-upgrade.sh --fresh || exit 1
+    return 0
+  fi
   if sh ./upgrade/maia-upgrade.sh --installed; then
+    echo "(To start over instead, as on a new host, run this installer with --fresh:"
+    echo "see \"Starting over\" in docs/upgrade.txt.)"
     MAIA_INSTALLER=$(basename "$0" .sh) sh ./upgrade/maia-upgrade.sh
     exit $?
   fi
+}
+
+# FreeBSD: Maia's Perl database driver from the packages, p5-DBD-mysql, is
+# built against one MySQL client package (MySQL 8.4's, mysql84-client, as
+# FreeBSD's default MySQL is 8.4), and that client cannot be installed beside
+# another MySQL's, MariaDB's or Percona's: pkg removes the other, and the
+# database server that needs it, to install it.
+#
+# db_client_wanted: the client package p5-DBD-mysql needs (the one it has,
+# when it is installed already)
+db_client_wanted() {
+  if pkg info -e p5-DBD-mysql 2>/dev/null; then
+    _w=$(pkg query '%dn' p5-DBD-mysql 2>/dev/null)
+  else
+    _w=$(pkg rquery '%dn' p5-DBD-mysql 2>/dev/null)
+  fi
+  _w=$(printf '%s\n' "$_w" | grep -E '^(mysql|mariadb|percona)[0-9]+-client$' | head -n 1)
+  echo "${_w:-mysql84-client}"
+}
+# db_clients_conflict: the client packages installed that cannot stay beside
+# that one, one a line
+db_clients_conflict() {
+  pkg -N >/dev/null 2>&1 || return 0
+  pkg query -g '%n' 'mysql*-client' 'mariadb*-client' 'percona*-client' 2>/dev/null \
+    | grep -v -x "$(db_client_wanted)"
+}
+# db_clients_removal PACKAGE...: what pkg delete -R removes with them
+db_clients_removal() {
+  pkg delete -n -R "$@" 2>/dev/null | awk '/^\t/ { sub(/^\t/, ""); sub(/[: ].*/, ""); print }'
+}
+# db_clients_check: the installer stops, before it changes anything, when such
+# a package is installed (without --fresh, which clears them once confirmed)
+db_clients_check() {
+  _c=$(db_clients_conflict)
+  [ -n "$_c" ] || return 0
+  _w=$(db_client_wanted)
+  fail "this host has $(echo $_c), which cannot be installed beside $_w."
+  {
+    echo "Maia's Perl database driver from FreeBSD's packages (p5-DBD-mysql) is built"
+    echo "against $_w, and to install it pkg would remove these packages:"
+    db_clients_removal $_c | sed 's/^/    /'
+    echo "Nothing has been changed. Either:"
+    echo "  - run this installer again with --fresh: it lists the databases there and,"
+    echo "    once you type \"erase all databases\", moves the server's data aside,"
+    echo "    removes these packages and installs ${_w%-client}-server; or"
+    echo "  - dump what you need, remove them yourself (pkg delete -R $(echo $_c)),"
+    echo "    and run this installer again."
+  } >&2
+  exit 1
 }
 
 # pear_shipped [-c PEAR] MODULE...: installs PEAR modules from the copies

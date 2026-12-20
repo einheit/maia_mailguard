@@ -11,6 +11,8 @@
 #                                           here: exit 0 if it is, 1 if not
 #   sh upgrade/maia-upgrade.sh --find       only show where the files of a Linux
 #                                           install from before 1.05 seem to be
+#   sh upgrade/maia-upgrade.sh --fresh      start over instead, for an installer
+#                                           run with --fresh (upgrade/fresh.sh)
 #
 # What it does, in this order:
 #
@@ -701,6 +703,14 @@ if [ "${1:-}" = --find ]; then
     for k in maiad maiad_conf maia_conf scripts templates service web; do
         echo "$k=$(legacy_get "$k")"
     done
+    exit 0
+fi
+
+# --fresh: starting over, for an installer run with --fresh: what Maia has
+# here is moved aside and its database cleared, once confirmed, and the
+# installer goes on as on a new host (upgrade/fresh.sh)
+if [ "${1:-}" = --fresh ]; then
+    . ./upgrade/fresh.sh
     exit 0
 fi
 
