@@ -76,6 +76,9 @@
     // Page subtitle
     $lang['banner_subtitle'] =  "Statistics";
     $lang['text_as_of']      =  "As of:";
+
+    // The statistics chart, when there is nothing to show yet
+    $lang['text_chart_no_stats'] = "No statistics yet.";
     
     $lang['chart_stats'] = array(
                "h"      => "Confirmed Non-spam",

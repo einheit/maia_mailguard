@@ -81,6 +81,10 @@
     // Page subtitle
     $lang['banner_subtitle'] =  "状態";
     $lang['text_as_of']      =  "";
+
+    // The statistics chart, when there is nothing to show yet: in English
+    // until translated.
+    $lang['text_chart_no_stats'] = "No statistics yet.";
     $lang['text_as_of2']      =  "現在";
     
     $lang['chart_stats'] = array(

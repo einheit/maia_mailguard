@@ -76,6 +76,10 @@
     // Page subtitle
     $lang['banner_subtitle'] =  "Statisztika";
     $lang['text_as_of']      =  "Anno:";
+
+    // The statistics chart, when there is nothing to show yet: in English
+    // until translated.
+    $lang['text_chart_no_stats'] = "No statistics yet.";
     
     $lang['chart_stats'] = array(
                "h"      => "Igazolt Nem-spam",
