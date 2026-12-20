@@ -447,6 +447,21 @@ shipped() {
         count_kept=$((count_kept + 1))
     fi
 }
+# removed_theme_ours DIR NAME: DIR, a theme folder this version does not have,
+# is as Maia shipped it as php/themes/NAME and no one has used it here:
+# every file in it is a version Maia shipped there, and nothing has been
+# compiled in it (Smarty compiles a theme's templates when a page is shown
+# with it, and the upgrade empties compiled/ each time).
+removed_theme_ours() {
+    [ -n "$(find "$1/compiled" -type f 2>/dev/null | head -n 1)" ] && return 1
+    [ -n "$(find "$1" ! -type f ! -type d | head -n 1)" ] && return 1
+    ( cd "$1" && find . -type f ! -path './compiled/*' ) | sed 's|^\./||' >"$tmp/theme-files"
+    [ -s "$tmp/theme-files" ] || return 1
+    while read -r _f; do
+        grep -q -x -F "$(sha256_of "$1/$_f") php/themes/$2/$_f" upgrade/shipped-checksums.txt || return 1
+    done <"$tmp/theme-files"
+    return 0
+}
 # config TEMPLATE TARGET: this version of a configuration file, made for this
 # host, goes beside it as .pkgnew where it differs.
 config() {
@@ -1390,8 +1405,12 @@ if [ -n "$conv_from" ]; then
         ( cd php && find . -type f ) | sed 's|^\./||' | sort >"$tmp/web"
         ( cd "$old" && find . -type f ! -name '.*' ! -path './config.php' ! -path '*/compiled/*' ) \
             | sed 's|^\./||' | sort | comm -23 - "$tmp/web" >"$backup/web-not-carried.txt"
+        # (a theme Maia shipped there, as it shipped it and unused, is not
+        # the site's: see removed_theme_ours)
         for t in "$old"/themes/*/; do
-            [ -d "$t" ] && [ ! -d "php/themes/$(basename "$t")" ] && basename "$t"
+            t=${t%/}
+            [ -d "$t" ] && [ ! -d "php/themes/$(basename "$t")" ] || continue
+            removed_theme_ours "$t" "$(basename "$t")" || basename "$t"
         done >"$tmp/old-themes"
         old_cfg=$old/config.php
     else
@@ -1453,6 +1472,22 @@ if [ "$has_web" = 1 ]; then
         *)        program "php/$f" "$web_path/$f" ;;
         esac
     done <"$tmp/web"
+    # a theme an earlier version shipped and this one does not (dgm, removed
+    # in 1.0.6) moves to the backup folder when no one has changed or used
+    # it here; rollback.sh puts it back. One that was changed or used stays,
+    # and its PHP files are named below as not part of this version.
+    for theme in "$web_path"/themes/*/; do
+        theme=${theme%/}
+        [ -d "$theme" ] && [ ! -d "php/themes/$(basename "$theme")" ] || continue
+        removed_theme_ours "$theme" "$(basename "$theme")" || continue
+        make_backup
+        mkdir -p "$backup/moved$web_path/themes"
+        if mv "$theme" "$backup/moved$theme"; then
+            echo "$theme" >>"$backup/moved.txt"
+            basename "$theme" >>"$tmp/themes-moved"
+            ok "$theme, a theme this version no longer has, is now $backup/moved$theme"
+        fi
+    done
     # a theme new in this version gets the folder Smarty compiles it in,
     # like the others: in a new folder, like the old folder's, or else as
     # the installers make them (the daemon account's, the web server's
@@ -1842,6 +1877,10 @@ if [ "$from_legacy" = 1 ]; then
 fi
 if [ "$old_web" = move ]; then
     echo "The web interface from before 1.05 is in $backup/moved$web_left now."
+fi
+if [ -s "$tmp/themes-moved" ]; then
+    echo "Themes this version no longer has, as shipped and unused here, are in"
+    echo "$backup/moved$web_path/themes now: $(tr '\n' ' ' <"$tmp/themes-moved")"
 fi
 if [ "$web_converted" = 1 ]; then
     echo "The web interface in $web_path is this version's now, with a config.php"

@@ -87,6 +87,12 @@ What it does
    upgrade/shipped-checksums.txt. One that was changed on this host is kept,
    and this version's goes beside it as <file>.pkgnew.
 
+   A theme an earlier version shipped and this one does not (dgm, removed
+   in 1.0.6) moves to the backup folder, for rollback.sh to put back, when
+   every file in it is as Maia shipped it and nothing was compiled in it,
+   so that no one has used it. A theme that was changed or used stays where
+   it is, as does a theme of the site's own.
+
    For every .pkgnew, the difference from the file in use is saved under
    diffs/ in the backup folder. Merge what you want of the .pkgnew into the
    file, then delete the .pkgnew.
@@ -312,8 +318,9 @@ connect, leaves the web interface as it is.
     folder, and this version is installed at the same place, in a new
     folder with the old one's owner and mode. Only its dotfiles (.htaccess
     and the like) come across; the rest stays in the backup folder: the
-    old themes this version does not have are listed, and the other files
-    in web-not-carried.txt there. The themes' compiled folders get the
+    old themes this version does not have are listed (not one Maia shipped,
+    as it shipped it and unused), and the other files in
+    web-not-carried.txt there. The themes' compiled folders get the
     owner and mode the old ones had;
   - from the FreeBSD package, this version goes where 1.05 has it,
     /usr/local/www/maia-mailguard, and /usr/local/www/maia becomes a link
