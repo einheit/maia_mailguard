@@ -274,16 +274,21 @@ function sanitize_html($body)
       default encoding from the email is provided, we'll try it.  Only do
       any changes, though, if a mime patern was found, otherwise there are no
       changes needed.
+
+      Each encoded word, "=?charset?B?text?=" or "=?charset?Q?text?=", is
+      matched on its own (neither its charset nor its text has a "?" in it)
+      and replaced by its decoded text, which is always shorter, so the loop
+      ends.  In Q encoding "_" stands for a space (RFC 2047).
     */
 function last_ditch_mime_decode($str, $encoding = "ISO-8859-1")
 {
     $found_encoding = false;
-    while (preg_match("/(=\?.*\?([BQ])\?(.+)\?=)/", $str, $matches)) {
+    while (preg_match("/(=\?[^?]*\?([BQ])\?([^?]*)\?=)/", $str, $matches)) {
         $found_encoding = true;
         if ($matches[2] == 'B') {
             $str = str_replace($matches[1], base64_decode($matches[3]), $str);
-        } elseif($matches[1] == 'Q') {
-            $str = str_replace($matches[1], quoted_printable_decode($matches[3]), $str);
+        } else {
+            $str = str_replace($matches[1], quoted_printable_decode(str_replace('_', ' ', $matches[3])), $str);
         }
     }
         return $found_encoding ? iconv($encoding, 'utf-8', $str) : $str;
