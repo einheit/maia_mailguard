@@ -75,7 +75,8 @@ install_web_packages() {
   rm -rf /tmp/smarty-3.1.34
 
   pacman -S --noconfirm --needed libmcrypt
-  pecl install mcrypt </dev/null
+  # (once: pecl install says "install failed" for one that is installed)
+  pecl list 2>/dev/null | grep -q '^mcrypt ' || pecl install mcrypt </dev/null
 
   stage "Installing the PEAR modules"
 

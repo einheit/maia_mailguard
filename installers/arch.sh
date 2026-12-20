@@ -93,6 +93,9 @@ LocalSocketGroup clamav
 LocalSocketMode 666
 FixStaleSocket yes
 CLAMD
+# (an install that runs again: freshclam's service, started below, would hold
+# its log, and this freshclam stop with "Failed to lock the log file")
+systemctl stop clamav-freshclam 2>/dev/null
 freshclam
 
 stage "Setting up the maia account, maiad and its scripts"
@@ -251,7 +254,7 @@ mkdir -p /var/www/cache
 chown http:http /var/www/cache
 chmod 775 /var/www/cache
 
-ln -s /var/www/html/maia /srv/http
+[ -e /srv/http/maia ] || [ -L /srv/http/maia ] || ln -s /var/www/html/maia /srv/http
 
 # Apache: PHP through php-fpm, and index.php as the index page of Maia's
 # folder, in a file of their own; httpd.conf is not changed. Arch's

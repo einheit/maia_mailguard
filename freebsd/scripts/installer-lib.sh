@@ -342,14 +342,23 @@ upgrade_if_installed() {
   fi
 }
 
+# A database server or client package that the installer would have to
+# remove to install what it needs, unasked: pkg install -y and apt-get
+# install -y take the other package away, with what needs it.
+#
 # FreeBSD: Maia's Perl database driver from the packages, p5-DBD-mysql, is
 # built against one MySQL client package (MySQL 8.4's, mysql84-client, as
 # FreeBSD's default MySQL is 8.4), and that client cannot be installed beside
 # another MySQL's, MariaDB's or Percona's: pkg removes the other, and the
-# database server that needs it, to install it.
+# database server that needs it.
 #
-# db_client_wanted: the client package p5-DBD-mysql needs (the one it has,
-# when it is installed already)
+# Debian and Ubuntu: a local database is MariaDB's (mariadb-server), which
+# cannot be installed beside MySQL's or Percona's server: apt-get removes it.
+# That counts only when the installer is to install the database here
+# (DB_INSTALL in installer.tmpl).
+#
+# db_client_wanted: the client package p5-DBD-mysql needs (FreeBSD; the one
+# it has, when it is installed already)
 db_client_wanted() {
   if pkg info -e p5-DBD-mysql 2>/dev/null; then
     _w=$(pkg query '%dn' p5-DBD-mysql 2>/dev/null)
@@ -359,34 +368,67 @@ db_client_wanted() {
   _w=$(printf '%s\n' "$_w" | grep -E '^(mysql|mariadb|percona)[0-9]+-client$' | head -n 1)
   echo "${_w:-mysql84-client}"
 }
-# db_clients_conflict: the client packages installed that cannot stay beside
-# that one, one a line
-db_clients_conflict() {
-  pkg -N >/dev/null 2>&1 || return 0
-  pkg query -g '%n' 'mysql*-client' 'mariadb*-client' 'percona*-client' 2>/dev/null \
-    | grep -v -x "$(db_client_wanted)"
+# db_conflict: the packages installed that are in the way, one a line
+db_conflict() {
+  if [ "$(uname)" = FreeBSD ]; then
+    pkg -N >/dev/null 2>&1 || return 0
+    pkg query -g '%n' 'mysql*-client' 'mariadb*-client' 'percona*-client' 2>/dev/null \
+      | grep -v -x "$(db_client_wanted)"
+  elif command -v dpkg-query >/dev/null 2>&1; then
+    dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'mysql-server*' 'mysql-community-server*' \
+        'percona-server-server*' 2>/dev/null | awk '$1 ~ /^.i/ { print $2 }'
+  fi
 }
-# db_clients_removal PACKAGE...: what pkg delete -R removes with them
-db_clients_removal() {
-  pkg delete -n -R "$@" 2>/dev/null | awk '/^\t/ { sub(/^\t/, ""); sub(/[: ].*/, ""); print }'
+# db_conflict_wanted: what they are in the way of
+db_conflict_wanted() {
+  if [ "$(uname)" = FreeBSD ]; then db_client_wanted; else echo mariadb-server; fi
 }
-# db_clients_check: the installer stops, before it changes anything, when such
-# a package is installed (without --fresh, which clears them once confirmed)
-db_clients_check() {
-  _c=$(db_clients_conflict)
+# db_conflict_removal PACKAGE...: what goes when they are removed
+db_conflict_removal() {
+  if [ "$(uname)" = FreeBSD ]; then
+    pkg delete -n -R "$@" 2>/dev/null | awk '/^\t/ { sub(/^\t/, ""); sub(/[: ].*/, ""); print }'
+  else
+    apt-get -s purge "$@" 2>/dev/null | sed -n 's/^Purg \([^ ]*\).*/\1/p'
+  fi
+}
+# db_conflict_remove PACKAGE...: removes them, with what needs them (what
+# pkg or apt-get says is shown only if it fails)
+db_conflict_remove() {
+  if [ "$(uname)" = FreeBSD ]; then
+    pkg delete -y -R "$@" >/tmp/maia-db-conflict.log 2>&1
+  else
+    DEBIAN_FRONTEND=noninteractive apt-get purge -y -q "$@" >/tmp/maia-db-conflict.log 2>&1
+  fi || { cat /tmp/maia-db-conflict.log; return 1; }
+}
+# db_conflict_check: the installer stops, before it changes anything, when
+# such a package is installed (without --fresh, which clears them once
+# confirmed). FreeBSD's installers ask first; Debian's and Ubuntu's once
+# installer.tmpl is written.
+db_conflict_check() {
+  if [ "$(uname)" != FreeBSD ]; then
+    grep -q -x DB_INSTALL installer.tmpl 2>/dev/null || return 0
+  fi
+  _c=$(db_conflict)
   [ -n "$_c" ] || return 0
-  _w=$(db_client_wanted)
+  _w=$(db_conflict_wanted)
   fail "this host has $(echo $_c), which cannot be installed beside $_w."
   {
-    echo "Maia's Perl database driver from FreeBSD's packages (p5-DBD-mysql) is built"
-    echo "against $_w, and to install it pkg would remove these packages:"
-    db_clients_removal $_c | sed 's/^/    /'
-    echo "Nothing has been changed. Either:"
+    if [ "$(uname)" = FreeBSD ]; then
+      echo "Maia's Perl database driver from FreeBSD's packages (p5-DBD-mysql) is built"
+      echo "against $_w, and to install it pkg would remove these packages:"
+      _server=" and installs ${_w%-client}-server"
+    else
+      echo "The database the installer makes here is MariaDB's, and to install"
+      echo "$_w apt-get would remove these packages:"
+      _server=" and installs $_w"
+    fi
+    db_conflict_removal $_c | sed 's/^/    /'
+    echo "Nothing has been changed. To go on:"
     echo "  - run this installer again with --fresh: it lists the databases there and,"
     echo "    once you type \"erase all databases\", moves the server's data aside,"
-    echo "    removes these packages and installs ${_w%-client}-server; or"
-    echo "  - dump what you need, remove them yourself (pkg delete -R $(echo $_c)),"
-    echo "    and run this installer again."
+    echo "    removes these packages$_server;"
+    echo "  - or dump what you need, remove them yourself, and run this installer again;"
+    [ "$(uname)" = FreeBSD ] || echo "  - or answer n to \"install a local maia db server?\", for a database elsewhere."
   } >&2
   exit 1
 }

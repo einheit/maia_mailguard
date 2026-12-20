@@ -44,6 +44,11 @@ export PATH
 # get the info, write parames to a file
 get-info.sh || exit 1
 
+# MySQL's or Percona's server here, which apt-get would remove to install
+# MariaDB's for a local database: the installer stops before it changes
+# anything (installer-lib.sh)
+db_conflict_check
+
 echo "If there are no errors, this script will run to completion."
 echo
 echo "Note that the install could take a good while, dependng on"

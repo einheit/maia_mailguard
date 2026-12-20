@@ -24,7 +24,7 @@ upgrade_if_installed "$@"
 # a MySQL or MariaDB client package that cannot stay beside the one Maia's
 # Perl driver needs: the installer stops before it changes anything
 # (installer-lib.sh)
-db_clients_check
+db_conflict_check
 
 echo "This install script is for FreeBSD 14 and a mysql DB"
 echo "if using postgresql or other DB, you'll need to manually"
