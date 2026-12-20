@@ -295,7 +295,9 @@ function last_ditch_mime_decode($str, $encoding = "ISO-8859-1")
     */
 function get_charset($structure)
 {
-    if ($structure->ctype_parameters && array_key_exists('charset', $structure->ctype_parameters)) {
+    // (a part whose Content-Type has no parameters, such as a bare
+    // "application/octet-stream", has no ctype_parameters at all)
+    if (isset($structure->ctype_parameters['charset'])) {
         return $structure->ctype_parameters['charset'];
     } else {
         return "iso-8859-1"; //arbitrary default charset...
