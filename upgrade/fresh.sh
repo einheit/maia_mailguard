@@ -89,8 +89,10 @@ fresh_server() {
         ;;
     esac
 }
+# fresh_server_running: by the processes' programs, as ps shows them (pgrep
+# -x mariadbd did not find NetBSD's, started by mariadbd-safe)
 fresh_server_running() {
-    pgrep -x mariadbd >/dev/null 2>&1 || pgrep -x mysqld >/dev/null 2>&1
+    ps -A -o args 2>/dev/null | awk '{ print $1 }' | grep -q -E '(^|/)(mariadbd|mysqld)$'
 }
 # fresh_quote TEXT: TEXT as an SQL string, fresh_ident TEXT as a name
 fresh_quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")"; }
