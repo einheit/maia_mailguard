@@ -22,14 +22,16 @@
 #   LEGACY_SCRIPTS=      LEGACY_TEMPLATES=    LEGACY_SERVICE=
 #   LEGACY_WEB=
 #
-# They move to the 1.05 places (/usr/local/sbin/maiad, /etc/maia/maiad.conf,
-# /etc/maia/maia.conf, /var/lib/maia/scripts and templates), and a link is
-# left at each old place. maiad.service takes over from the old service.
+# They move to this version's places (/usr/local/sbin/maiad,
+# /etc/maia/maiad.conf, /etc/maia/maia.conf, /var/lib/maia/scripts and
+# templates), and a link is left at each old place. maiad.service takes over
+# from the old service.
 # The daemon account and its home stay what the configuration says.
 #
 # A web interface from before 1.05 gets a new folder at the same place, with
 # this version's code and a config.php converted from its own (its old one
-# connects to the database in a way 1.05 no longer does); see maia-upgrade.sh.
+# connects to the database in a way this version no longer does); see
+# maia-upgrade.sh.
 
 # the paths: lg_maiad lg_maiad_conf lg_maia_conf lg_scripts lg_templates
 # lg_service lg_web, each empty for none
@@ -187,8 +189,8 @@ legacy_daemon_settings() {
 # legacy_announce: what moves, for the announcement
 legacy_announce() {
     warn "This is a big change: Maia here is laid out as before 1.05, and moves to"
-    warn "where 1.05 keeps it. A link is left at each old place, so that paths in the"
-    warn "configuration, cron jobs and your own scripts keep working:"
+    warn "where this version keeps it. A link is left at each old place, so that"
+    warn "paths in the configuration, cron jobs and your own scripts keep working:"
     [ -n "$lg_maiad" ] && echo "  - the daemon: $lg_maiad -> $maiad_bin (this version's)"
     [ -n "$lg_maiad_conf" ] && echo "  - its configuration, as it is: $lg_maiad_conf -> $conf_dir/maiad.conf"
     [ -n "$lg_maia_conf" ] && echo "  - maia.conf, as it is: $lg_maia_conf -> $conf_dir/maia.conf"
@@ -216,11 +218,11 @@ legacy_announce() {
 }
 lg_dropin_name=from-earlier-maia.conf
 
-# legacy_move: the old files to the 1.05 places, with links left behind,
+# legacy_move: the old files to this version's places, with links left behind,
 # before this version's files are installed over them
 legacy_move() {
     make_backup
-    stage "Moving the files to the 1.05 places"
+    stage "Moving the files to this version's places"
     for p in "$lg_maiad" "$lg_maiad_conf" "$lg_maia_conf" "$lg_scripts" "$lg_templates"; do
         [ -n "$p" ] || continue
         mkdir -p "$backup/files$(dirname "$p")"
