@@ -198,11 +198,21 @@ if [ -n "$server_bin" ]; then
     fi
     fresh_login && server_login=1
 fi
+# its data folder: the server's own answer; else the --datadir a running
+# server was started with (FreeBSD's and NetBSD's rc.d scripts give it); else
+# the rc.conf setting, the option files', or the system's default
 datadir=
 if [ "$server_login" = 1 ]; then
     datadir=$(fresh_sql 'SELECT @@datadir')
-elif [ "$OS" = freebsd ]; then
+fi
+if [ -z "$datadir" ]; then
+    datadir=$(ps -A -o args 2>/dev/null | grep -E '(mariadbd|mysqld)( |$)' | grep -v grep \
+        | sed -n 's/.* --datadir=\([^ ]*\).*/\1/p' | head -n 1)
+fi
+if [ -z "$datadir" ] && [ "$OS" = freebsd ]; then
     datadir=$(sysrc -n mysql_dbdir 2>/dev/null)
+elif [ -z "$datadir" ] && [ "$OS" = netbsd ]; then
+    datadir=$( . /etc/rc.conf 2>/dev/null; echo "${mariadb_datadir:-}" )
 fi
 if [ -z "$datadir" ]; then
     for _t in my_print_defaults mariadb-print-defaults; do
@@ -214,7 +224,8 @@ fi
 if [ -z "$datadir" ]; then
     case "$OS" in
     freebsd) datadir=/var/db/mysql ;;
-    openbsd|netbsd) datadir=/var/mysql ;;
+    openbsd) datadir=/var/mysql ;;
+    netbsd) datadir=/var/db/mariadb ;;
     *) datadir=/var/lib/mysql ;;
     esac
 fi

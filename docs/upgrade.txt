@@ -645,8 +645,9 @@ anything, without --fresh too (on Debian and Ubuntu once "install a local
 maia db server?" is answered y, or installer.tmpl has DB_INSTALL), and says
 what pkg or apt-get would remove.
 
-Its data folder (/var/lib/mysql; FreeBSD /var/db/mysql) is renamed beside
-itself, to mysql.maia-fresh-DATE, with every database in it, and an empty one
+Its data folder (/var/lib/mysql on Linux, /var/db/mysql on FreeBSD,
+/var/mysql on OpenBSD, /var/db/mariadb on NetBSD) is renamed beside
+itself, to <folder>.maia-fresh-DATE, with every database in it, and an empty one
 made in its place; the server, or the installer, makes its system tables
 when it starts. The conflicting packages are removed, with what depends on
 them (they are listed first): on FreeBSD with pkg delete, and what they left
