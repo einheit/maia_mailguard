@@ -20,7 +20,7 @@ fi
 stage "Maia Mailguard: the installer for Debian 13"
 
 # Maia installed here already: upgraded instead (see docs/upgrade.txt)
-upgrade_if_installed
+upgrade_if_installed "$@"
 
 echo "This install script is for Debian 13 Trixie using mysql"
 echo "if using postgresql or other DB, you'll need to manually"
@@ -183,9 +183,11 @@ if [ $DB_INST -eq 1 ]; then
   echo "creating maia database..."
   # suppress dialog boxes during mysql install -
   # max_allowed_packet: rows as large as the messages maiad keeps
-  # (installer-lib.sh)
+  # (installer-lib.sh). A data folder made new by --fresh (upgrade/fresh.sh)
+  # gets its system tables, which the package makes only when installed.
   apt-get install -q -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"  \
   mariadb-server && \
+  { [ -d /var/lib/mysql/mysql ] || mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db >/dev/null; } && \
   sleep 1 && \
   db_packet_conf /etc/mysql/mariadb.conf.d/90-maia.cnf && \
   systemctl restart mysql && \

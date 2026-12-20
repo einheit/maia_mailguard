@@ -22,6 +22,10 @@ the same way, with more to it: see "From the FreeBSD package" below. So is
 a Linux install laid out as before 1.05: see "From a Linux install from
 before 1.05".
 
+To install as on a new host instead, with what is there moved aside and
+Maia's database cleared, run the installer with --fresh: see "Starting
+over" below.
+
 
 What it does
 ------------
@@ -592,14 +596,64 @@ Without these lines the upgrade stops having changed nothing. The other
 lines of installer.tmpl are not needed for an upgrade.
 
 
-An install that stopped half way
---------------------------------
+Starting over
+-------------
 
-Running an installer again on a host where an install stopped half way now
-finds Maia there and upgrades what is there instead of installing. To
-install from the start, move the configuration away first (/etc/maia and
-/var/www/html/maia/config.php; on FreeBSD /usr/local/etc/maia-mailguard and
-/usr/local/www/maia-mailguard/config.php).
+To install as on a new host where Maia is installed already, or where an
+install stopped half way (which the installer otherwise finds and upgrades),
+run the installer with --fresh:
+
+  bash installers/debian-12.sh --fresh      (FreeBSD: sh installers/freebsd-15.sh
+                                             --fresh; or ./install --fresh)
+
+It is for a site that does not need what Maia has kept here, such as its
+quarantine, its users and their settings. It shows what is here first:
+Maia's folders, the database server on this host, and every database in
+it with its size. Nothing changes until "fresh" is typed (not y). Then:
+
+- Maia's configuration, scripts, templates and web interface move to
+  /var/backups/maia-fresh-DATE, with a README.txt that says what came from
+  where. maiad stops. The maia package from before 1.05, on FreeBSD, is
+  removed.
+- Maia's database and its account are dropped from the database server on
+  this host, when root can log in to it as the installers do: without a
+  password, through the Unix socket or with root's /root/.my.cnf. The other
+  databases there stay, and so does the server. A dump of Maia's database
+  to the backup folder is offered first; the default is no.
+- A database on another host, or a PostgreSQL one, is left as it is.
+
+Then the installer goes on as on a new host. For Maia's database to be made
+again on this host, answer y to "install a local maia db server?".
+
+When the server here cannot be used as it is, --fresh asks a second time,
+for "erase all databases":
+
+- it does not start, or root cannot log in to it without a password (with
+  the password in /root/.my.cnf, it can, and only Maia's database goes);
+- its data folder is here but no server is installed;
+- on FreeBSD, a MariaDB, Percona or other MySQL client is installed: Maia's
+  Perl driver from the packages (p5-DBD-mysql) is built against MySQL 8.4's
+  client, mysql84-client, which pkg cannot install beside another, so the
+  installer stops on such a host before it changes anything, without
+  --fresh too.
+
+Its data folder (/var/lib/mysql; FreeBSD /var/db/mysql) is renamed beside
+itself, to mysql.maia-fresh-DATE, with every database in it, and an empty one
+made in its place; the server, or the installer, makes its system tables
+when it starts. On FreeBSD the conflicting packages are removed, with what
+depends on them (they are listed first), and what they left in
+/usr/local/etc/mysql goes to the backup folder; the installer then installs
+mysql84-server. To have the old data back: stop the server, move the new
+data folder away and rename the old one back.
+
+Unattended, --fresh or MAIA_INSTALL_FRESH=1 stands for typing "fresh",
+MAIA_INSTALL_FRESH_DBSERVER=erase for "erase all databases" (without it,
+that case stops having changed nothing), and MAIA_INSTALL_FRESH_DUMP=1 asks
+for the dump. installer.tmpl has an install's lines, with DB_INSTALL for the
+database to be made again here.
+
+A Linux install laid out as before 1.05 is not cleared: --fresh stops, and
+sh upgrade/maia-upgrade.sh --find shows where its files are.
 
 
 For developers

@@ -20,7 +20,7 @@ fi
 stage "Maia Mailguard: the installer for Rocky Linux 10"
 
 # Maia installed here already: upgraded instead (see docs/upgrade.txt)
-upgrade_if_installed
+upgrade_if_installed "$@"
 
 echo "This script is written for rocky 10 using a mysql DB" 
 echo "If using postgresql or other DB, you'll need to manually"

@@ -43,7 +43,7 @@ case "$release" in
 esac
 
 # Maia installed here already: upgraded instead (see docs/upgrade.txt)
-upgrade_if_installed
+upgrade_if_installed "$@"
 
 PATH=$(pwd)/openbsd/scripts:$PATH
 export PATH

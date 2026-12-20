@@ -20,7 +20,7 @@ fi
 stage "Maia Mailguard: the installer for Debian 12"
 
 # Maia installed here already: upgraded instead (see docs/upgrade.txt)
-upgrade_if_installed
+upgrade_if_installed "$@"
 
 echo "This install script is for Debian 12 Bookworm using mysql"
 echo "if using postgresql or other DB, you'll need to manually"
@@ -183,6 +183,12 @@ if [ $DB_INST -eq 1 ]; then
   echo "creating maia database..."
   # suppress dialog boxes during mysql install -
   apt-get install -q -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" mariadb-server
+  # a data folder made new by --fresh (upgrade/fresh.sh): its system tables,
+  # which the package makes only when it is installed
+  if [ ! -d /var/lib/mysql/mysql ]; then
+    mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db >/dev/null \
+      || { fail "mariadb-install-db failed - db needs attention"; needs_attention; }
+  fi
   # rows as large as the messages maiad keeps (installer-lib.sh)
   db_packet_conf /etc/mysql/mariadb.conf.d/90-maia.cnf
   systemctl restart mysql

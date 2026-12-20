@@ -1,6 +1,6 @@
 #!/bin/sh
 
-DBG=1
+DBG=0
 
 PASSWD='password'
 PWCHANGE=0

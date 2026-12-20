@@ -17,8 +17,14 @@ DBG=0
 
 stage "Maia Mailguard: the installer for FreeBSD 14"
 
-# Maia installed here already: upgraded instead (see docs/upgrade.txt)
-upgrade_if_installed
+# Maia installed here already: upgraded instead, or with --fresh started over
+# (see docs/upgrade.txt)
+upgrade_if_installed "$@"
+
+# a MySQL or MariaDB client package that cannot stay beside the one Maia's
+# Perl driver needs: the installer stops before it changes anything
+# (installer-lib.sh)
+db_clients_check
 
 echo "This install script is for FreeBSD 14 and a mysql DB"
 echo "if using postgresql or other DB, you'll need to manually"
@@ -113,10 +119,23 @@ DB_INST=`expr $DBINST`
 # install mysql server if called for -
 if [ $DB_INST -eq 1 ]; then
   stage "Creating the maia database"
-  pkg install -y mysql84-server
-  echo 'mysql_enable="YES"' >> /etc/rc.conf
-  service mysql-server start
-  sleep 30
+  # the MySQL server that goes with the client Maia's Perl driver needs
+  # (mysql84-server; db_client_wanted, in installer-lib.sh); one that is
+  # installed already is kept
+  db_server_pkg=$(db_client_wanted | sed 's/-client$/-server/')
+  if pkg info -e "$db_server_pkg"; then
+    ok "the database server installed here is kept: $(pkg query '%n-%v' "$db_server_pkg")"
+  else
+    pkg install -y "$db_server_pkg"
+  fi
+  sysrc mysql_enable=YES >/dev/null
+  # (it makes a new data folder's system tables the first time it starts)
+  service mysql-server status >/dev/null 2>&1 || service mysql-server start
+  _n=0
+  until db_admin ping >/dev/null 2>&1 || [ "$_n" -ge 90 ]; do
+    sleep 1
+    _n=$((_n + 1))
+  done
   db_admin create maia
   maia-grants.sh
   status=$?
