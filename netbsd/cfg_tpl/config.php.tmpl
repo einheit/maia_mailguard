@@ -160,13 +160,13 @@
         );
 
 	
-  // Chart font to use.  The location and availability of truetype fonts varies 
-  // from system to system.  if the font path is set up right, all you have to 
-  // do is specify the name of the font without the extension. Leaving it blank 
-  // seems to pick a default font.
+  // Font for the statistics charts: the full path of a TrueType font file
+  // with the letters of your users' languages, e.g.
+  // '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'. Empty, or a path that
+  // is not a file, uses GD's built-in font, which shows plain ASCII only:
+  // chart text in other scripts is shown in English.
 	
 	$chart_font = '';
-	// $chart_font = 'coolveti';
 	
 	// Optional Smarty include path.  The usual location for Smarty template libs is in the "Smarty/" folder
 	// under the default include path or in libs/Smarty/, but some distros such as Debian 

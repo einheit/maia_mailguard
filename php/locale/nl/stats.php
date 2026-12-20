@@ -76,6 +76,9 @@
     // Page subtitle
     $lang['banner_subtitle'] =  "Statistieken";
     $lang['text_as_of']      =  "Effectief:";
+
+    // The statistics chart, when there is nothing to show yet
+    $lang['text_chart_no_stats'] = "Geen statistieken beschikbaar.";
     
     $lang['chart_stats'] = array(
                "h"      => "Bevestigde Non-spam",

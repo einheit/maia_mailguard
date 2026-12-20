@@ -273,6 +273,26 @@ imagefill($image, 0, 0, $white);
 $font = $chart_font ?? '';
 
 /*
+ * Text from the language files. GD's built-in font (no $chart_font file)
+ * shows plain ASCII only, so text in other scripts falls back to English,
+ * as do strings a language does not have yet.
+ */
+$english = (function () {
+    $lang = array();
+    include "./locale/en/stats.php";
+    return $lang;
+})();
+$builtin = !(is_string($font) && is_file($font));
+
+function chartString($text, $english, $builtin)
+{
+    if ($text === null || ($builtin && !preg_match('/^[\x20-\x7E]*$/', (string)$text))) {
+        return $english;
+    }
+    return $text;
+}
+
+/*
  * Titel
  */
 chartText(
@@ -281,7 +301,7 @@ chartText(
     15,
     25,
     $black,
-    'Mail Stats',
+    chartString($lang['banner_subtitle'] ?? null, $english['banner_subtitle'], $builtin),
     $font
 );
 
@@ -422,7 +442,11 @@ foreach ($data as $key => $value) {
         ? ($value / $total) * 100
         : 0;
 
-    $label = $lang['chart_stats'][$key] ?? $key;
+    $label = chartString(
+        $lang['chart_stats'][$key] ?? null,
+        $english['chart_stats'][$key] ?? $key,
+        $builtin
+    );
 
     $text = sprintf(
         '%s (%.1f%%)',
@@ -456,7 +480,7 @@ if ($total <= 0) {
         30,
         80,
         $black,
-        'Geen statistieken beschikbaar',
+        chartString($lang['text_chart_no_stats'] ?? null, $english['text_chart_no_stats'], $builtin),
         $font
     );
 }
