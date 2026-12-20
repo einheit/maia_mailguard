@@ -28,8 +28,11 @@ OS='linux'
 cp /etc/postfix/main.cf /etc/postfix/main.cf-save-$$
 cp /etc/postfix/master.cf /etc/postfix/master.cf-save-$$
 
-has_pf_cfg=`grep "maia_config" /etc/postfix/master.cf | wc -l`
-if [ $has_pf_cfg == '0' ]; then
+# Maia's services, once: linux/etc/master.cf-append begins with "# begin
+# maia config" (the BSDs' with "# begin_maia_config"). The check looked for
+# maia_config before, which that line does not have, so each run of an
+# installer added them again, and Postfix warned of duplicate entries.
+if ! grep -q -E '^# begin[ _]maia[ _]config' /etc/postfix/master.cf; then
     cp -a /etc/postfix/master.cf /etc/postfix/master.cf-save-$$
     cat ${OS}/etc/master.cf-append >> /etc/postfix/master.cf
 fi

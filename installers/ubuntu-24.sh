@@ -182,10 +182,11 @@ if [ $DB_INST -eq 1 ]; then
   # suppress dialog boxes during mysql install -
   apt-get install -q -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" mariadb-server
   # a data folder made new by --fresh (upgrade/fresh.sh): its system tables,
-  # which the package makes only when it is installed
+  # which the package makes only when it is installed (what it says is shown
+  # only if it fails: it warns of settings Debian's my.cnf has for later)
   if [ ! -d /var/lib/mysql/mysql ]; then
-    mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db >/dev/null \
-      || { fail "mariadb-install-db failed - db needs attention"; needs_attention; }
+    mariadb-install-db --user=mysql --datadir=/var/lib/mysql --skip-test-db >/tmp/maia-install-db.log 2>&1 \
+      || { cat /tmp/maia-install-db.log; fail "mariadb-install-db failed - db needs attention"; needs_attention; }
   fi
   # rows as large as the messages maiad keeps (installer-lib.sh)
   db_packet_conf /etc/mysql/mariadb.conf.d/90-maia.cnf
@@ -241,7 +242,7 @@ chmod 775 /var/www/html/maia/themes/*/compiled
 chown maia:www-data /var/www/html/maia/themes/*/compiled
 # it holds the database password: root's, readable by the web server's PHP
 install -o root -g www-data -m 640 config.php /var/www/html/maia/config.php
-mkdir /var/www/cache
+mkdir -p /var/www/cache
 chown www-data:maia /var/www/cache
 chmod 775 /var/www/cache
 

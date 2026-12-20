@@ -247,7 +247,7 @@ chown http:http /var/www/html/maia/themes/*/compiled
 arch-fix-smarty-path.sh config.php || exit 1
 # it holds the database password: root's, readable by the web server's PHP
 install -o root -g http -m 640 config.php /var/www/html/maia/config.php
-mkdir /var/www/cache
+mkdir -p /var/www/cache
 chown http:http /var/www/cache
 chmod 775 /var/www/cache
 

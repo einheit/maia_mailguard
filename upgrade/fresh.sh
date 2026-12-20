@@ -216,7 +216,7 @@ if [ -n "$server_bin" ]; then
             GROUP BY s.SCHEMA_NAME ORDER BY s.SCHEMA_NAME" | awk '{ printf "    %-30s %s\n", $1, $2 }' >"$tmp/fresh-dbs"
         [ -s "$tmp/fresh-dbs" ] && cat "$tmp/fresh-dbs" || echo "    (none)"
     else
-        echo "  root cannot log in to it as the installers do (without a password),"
+        echo "  root does not log in to it as the installers do (without a password),"
         echo "  or it does not start."
     fi
 elif [ "$datadir_full" = 1 ]; then
@@ -234,7 +234,7 @@ if [ "$server_login" != 1 ] && [ "$datadir_full" = 1 ]; then
     [ -s "$tmp/fresh-dbs" ] && cat "$tmp/fresh-dbs" || echo "    (none)"
 fi
 if [ -n "$conflict" ]; then
-    echo "Packages that cannot stay beside $(db_client_wanted), which Maia's Perl"
+    echo "Packages in the way of $(db_client_wanted), which Maia's Perl"
     echo "database driver (p5-DBD-mysql) needs: $(echo $conflict)"
 fi
 
@@ -290,9 +290,9 @@ esac
 if [ "$erase" = 1 ]; then
     nothing=0
     if [ -n "$conflict" ]; then
-        echo "- the database packages above cannot stay: asks next whether to clear the server"
+        echo "- the database packages above have to go: it asks next whether to clear the server"
     else
-        echo "- the database server here cannot be used as it is (above): asks next whether to clear it"
+        echo "- the database server here is not usable as it is (above): it asks next whether to clear it"
     fi
 fi
 if [ "$nothing" = 1 ]; then
@@ -304,7 +304,7 @@ fi
 # The first word
 if [ "$UNATTENDED" = 1 ]; then
     ok "unattended, with --fresh: going on"
-elif ! fresh_word fresh "This is for starting over, and the installer cannot undo it."; then
+elif ! fresh_word fresh "This is for starting over: the installer does not undo it."; then
     fail "nothing changed"
     exit 1
 fi
