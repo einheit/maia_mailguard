@@ -846,8 +846,6 @@ UPDATE maia_languages SET installed = 'Y' WHERE abbreviation = 'en';
 
 INSERT INTO maia_themes VALUES (1, 'Ocean Surf', 'ocean_surf'); 
 INSERT INTO maia_themes VALUES (2, 'Desert Sand', 'desert_sand'); 
--- delaying this theme till 1.1
--- INSERT INTO maia_themes VALUES (3, 'DGM', 'dgm'); 
 
 -- Set SpamAssassin Bayes database defaults
 
