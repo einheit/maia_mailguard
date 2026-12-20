@@ -1,3 +1,10 @@
+NOTE: this is a historical document, kept as it was written for Maia
+1.04x. It has not been reviewed for this version, and parts of it no
+longer apply. We recommend installing Maia with its installer instead:
+run ./install from the top of the source tree (see README.md).
+
+------------------------------------------------------------------------
+
 This procedure documents the install process for maia maiguard 1.04x.
 
 We assume you have a working OS install. We've only tested on

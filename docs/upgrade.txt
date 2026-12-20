@@ -1,9 +1,9 @@
-Upgrading Maia Mailguard 1.05
-=============================
+Upgrading Maia Mailguard
+========================
 
-To upgrade a host that has Maia Mailguard 1.05, run the installer for its
-system from the top of the new source tree, as for an install (./install
-runs it):
+To upgrade a host that has Maia Mailguard 1.05 or later, run the installer
+for its system from the top of the new source tree, as for an install
+(./install runs it):
 
   bash installers/debian-12.sh          (FreeBSD: sh installers/freebsd-15.sh,
                                          OpenBSD: sh installers/openbsd.sh,
@@ -277,8 +277,8 @@ that PHP.
 Where this system has no installer, or a package can not be installed,
 what is missing is listed. Then an install from before 1.05 stops, having
 changed nothing, if maiad or the scripts need it; the web interface is left
-as it is; and on a 1.05 host maiad and the scripts are upgraded all the
-same, with configtest.pl listing what is missing at the end.
+as it is; and on a host with 1.05 or later maiad and the scripts are
+upgraded all the same, with configtest.pl listing what is missing at the end.
 
 Without PHP's command line, the upgrade offers to install the web
 interface's packages, which bring it (unattended, it does). Declined, the
@@ -326,12 +326,12 @@ connect, leaves the web interface as it is.
     as it shipped it and unused), and the other files in
     web-not-carried.txt there. The themes' compiled folders get the
     owner and mode the old ones had;
-  - from the FreeBSD package, this version goes where 1.05 has it,
+  - from the FreeBSD package, this version goes where a new install puts it,
     /usr/local/www/maia-mailguard, and /usr/local/www/maia becomes a link
     to it, so that the web server serves it where it served the old one;
-  - on a 1.05 host whose config.php is still the older kind, the folder
-    stays, its config.php is replaced by the converted one, and its code is
-    upgraded as usual.
+  - on a host with 1.05 or later whose config.php is still the older
+    kind, the folder stays, its config.php is replaced by the converted
+    one, and its code is upgraded as usual.
   The old config.php is in the backup folder, with the difference
   (diffs/.../config.php.converted.diff) and what the conversion did
   (config.php-conversion.txt). Like any config.php, the converted one gets
@@ -343,9 +343,10 @@ connect, leaves the web interface as it is.
   Enter does, to move it to the backup folder, from which rollback.sh would
   put it back, or to upgrade it all the same, as one in use.
 
-A web interface left as it is somewhere else than where 1.05 has it is
-recorded (upgrade-web-left, in /etc/maia or /usr/local/etc/maia-mailguard),
-so that running the upgrade again finds it, and finishes it.
+A web interface left as it is somewhere else than where a new install puts
+it is recorded (upgrade-web-left, in /etc/maia or
+/usr/local/etc/maia-mailguard), so that running the upgrade again finds
+it, and finishes it.
 
 
 From the FreeBSD package
@@ -358,13 +359,13 @@ a repository, and pkg upgrade does not update Maia. From then on Maia is
 updated from its source tree, by this upgrade. The upgrade says all this,
 and what follows, before it asks.
 
-Its roles are found as for 1.05 (see "Roles"), in the package's places.
-When web is one of them, that is, a web server here serves the package's
-web interface (/usr/local/www/maia), it is upgraded as "A web interface
-from before 1.05" says; if it can not be, the upgrade stops and changes
-nothing, since removing the package removes the web interface too. A host
-that has none of the roles is left alone. They can be corrected, if what
-was found is not right.
+Its roles are found as for 1.05 and later (see "Roles"), in the package's
+places. When web is one of them, that is, a web server here serves the
+package's web interface (/usr/local/www/maia), it is upgraded as "A web
+interface from before 1.05" says; if it can not be, the upgrade stops and
+changes nothing, since removing the package removes the web interface too.
+A host that has none of the roles is left alone. They can be corrected, if
+what was found is not right.
 
 Before it asks, it checks what pkg would do with the package lines it is
 going to run, with pkg's dry run (pkg install -n):
@@ -403,7 +404,7 @@ packages installed before and after each package line, and names any that
 pkg removed besides maia (they are listed in packages-removed.txt in the
 backup folder).
 
-Then, besides what an upgrade of 1.05 does:
+Then, besides what an upgrade of 1.05 or later does:
 
 - It saves the package in the backup folder with pkg create, copies its
   folders there, and marks the packages the maia package depends on
@@ -483,7 +484,7 @@ this version needs"); where this system has no installer, the upgrade
 lists it and stops, having changed nothing: install it, then run the
 upgrade again.
 
-Besides what an upgrade of 1.05 does, it then:
+Besides what an upgrade of 1.05 or later does, it then:
 
 - moves the daemon's configuration and maia.conf, as they are, to
   /etc/maia/maiad.conf and /etc/maia/maia.conf, with .pkgnew files beside

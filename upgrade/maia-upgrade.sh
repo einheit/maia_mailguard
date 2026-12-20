@@ -1,6 +1,6 @@
 #!/bin/sh
-# maia-upgrade.sh: upgrades the Maia Mailguard 1.05 install on this host to
-# the version in this source tree. See docs/upgrade.txt.
+# maia-upgrade.sh: upgrades the Maia Mailguard install on this host (1.05 or
+# later) to the version in this source tree. See docs/upgrade.txt.
 #
 # The installers run it when they find Maia installed already, instead of
 # installing over it. It can also be run by itself, as root, from the top of
@@ -42,19 +42,20 @@
 # home stay as they are.
 #
 # A web interface whose config.php is from before 1.05 is upgraded, with its
-# config.php converted (upgrade/convert-config.php): in its own folder for a
-# 1.05 install, in a new folder at the same place for one laid out before
-# 1.05, and where 1.05 has it for the FreeBSD package's.
+# config.php converted (upgrade/convert-config.php): in its own folder for an
+# install of 1.05 or later, in a new folder at the same place for one laid
+# out before 1.05, and where a new install puts it for the FreeBSD package's.
 #
 # Maia 1.0.4 from the FreeBSD package (security/maia) is upgraded too, with
 # more to it: the package is saved and removed, the packages it depends on are
-# kept, the packages 1.05 needs are installed, and its files move to the 1.05
-# places, with links left at the old ones. See upgrade/freebsd-package.sh.
+# kept, the packages this version needs are installed, and its files move to
+# this version's places, with links left at the old ones. See
+# upgrade/freebsd-package.sh.
 #
 # So is a Linux install from before 1.05, laid out by hand: each of its paths
-# is confirmed first (or given in installer.tmpl), and its files move to the
-# 1.05 places, with links left at the old ones; maiad.service takes over from
-# its service. See upgrade/linux-legacy.sh.
+# is confirmed first (or given in installer.tmpl), and its files move to
+# this version's places, with links left at the old ones; maiad.service takes
+# over from its service. See upgrade/linux-legacy.sh.
 #
 # Unattended (MAIA_INSTALL_UNATTENDED=1): nothing is asked. installer.tmpl
 # has to have a line UPGRADE, a line UPGRADE_DB too when the database
@@ -72,7 +73,7 @@ if [ ! -f "${OS}/scripts/installer-lib.sh" ] || [ ! -f upgrade/shipped-checksums
 fi
 . "./${OS}/scripts/installer-lib.sh"
 
-# Where a 1.05 install has its files, and where they come from in the tree.
+# Where an install has its files, and where they come from in the tree.
 case "$OS" in
 linux)
     conf_dir=/etc/maia
@@ -153,7 +154,7 @@ scripts_src=${OS}/maia_scripts
 
 # A web interface's config.php from before 1.05, which connects to the
 # database with a PEAR DB string ("mysql://user:password@...") in
-# $maia_sql_dsn, where 1.05's has a PDO one ("mysql:host=...")
+# $maia_sql_dsn, where one from 1.05 or later has a PDO one ("mysql:host=...")
 legacy_web_config() {
     grep -E "^[[:space:]]*[\$]maia_sql_dsn[[:space:]]*=[[:space:]]*['\"][a-z0-9]+://" "$1" >/dev/null 2>&1
 }
@@ -728,8 +729,8 @@ from_package=0; pkg_gone=0
 if [ "$old_package" = 1 ] || [ "$old_layout" = 1 ]; then
     if [ $((has_scanner + has_web + has_scripts)) -gt 0 ]; then
         fail "This host has both Maia 1.0.4 from the package (/usr/local/etc/maia) and"
-        fail "Maia 1.05 ($conf_dir, $web_dir). Remove the one not in use by hand first:"
-        fail "nothing was changed."
+        fail "Maia 1.05 or later ($conf_dir, $web_dir). Remove the one not in use by"
+        fail "hand first: nothing was changed."
         exit 1
     fi
     . ./upgrade/freebsd-package.sh
@@ -847,8 +848,9 @@ fi
 
 # What is converted, and where it goes: a Linux install from before 1.05
 # gets this version's web interface at the same place, in a new folder, and
-# the package's goes where 1.05 has it, with a link left at its old place.
-# A 1.05 one whose config.php is the older kind keeps its folder.
+# the package's goes where a new install puts it, with a link left at its old
+# place. One of 1.05 or later whose config.php is the older kind keeps its
+# folder.
 conv_from=; conv_to=; conv_fresh=0
 if [ "$old_web" = convert ]; then
     conv_from=$web_left; conv_to=$web_left
@@ -910,7 +912,7 @@ fi
 web_cfg=
 convert_now() {
     if ! legacy_web_config "$conv_from/config.php"; then
-        # (one that connects as 1.05 does already is kept as it is)
+        # (one that connects as this version does already is kept as it is)
         cp "$conv_from/config.php" "$tmp/config.php.new"
         echo "its config.php connects as this version does already: it is kept as it is" >"$tmp/convert.log"
         web_cfg=$tmp/config.php.new
@@ -1879,7 +1881,7 @@ fi
 write_rollback
 
 if [ "$from_legacy" = 1 ]; then
-    echo "Maia's files are in the 1.05 places now; links are left at the old ones."
+    echo "Maia's files are in this version's places now; links are left at the old ones."
     if [ -n "$lg_service" ] && [ "$lg_service" != maiad.service ] && [ "$has_scanner" = 1 ]; then
         [ "$role_scan" = 1 ] && echo "maiad.service starts maiad; $lg_service is disabled." \
             || echo "$lg_service is disabled, and maiad.service is not enabled."

@@ -13,11 +13,12 @@
  *
  * - $maia_sql_dsn, a PEAR DB string before 1.05
  *   ("mysqli://user:password@tcp(host:port)/database"), becomes the PDO one
- *   1.05 connects with ("mysql:host=host;port=port;dbname=database"), and its
- *   account and password become $maia_dbuser and $maia_dbuser_pass. The
- *   string is read as PEAR DB read it: a socket (unix(...)), the account and
- *   password encoded as in a URL (%40 for @), PostgreSQL (pgsql://). No
- *   charset is added: the old connection had none.
+ *   this version connects with
+ *   ("mysql:host=host;port=port;dbname=database"), and its account and
+ *   password become $maia_dbuser and $maia_dbuser_pass. The string is read
+ *   as PEAR DB read it: a socket (unix(...)), the account and password
+ *   encoded as in a URL (%40 for @), PostgreSQL (pgsql://). No charset is
+ *   added: the old connection had none.
  * - Every other setting OLD-CONFIG has (a variable it assigns, or a call such
  *   as date_default_timezone_set()) replaces the template's, as it was
  *   written there, over several lines if it took several.
@@ -258,7 +259,7 @@ function parse_pear_dsn($dsn)
 
 /*
  * The PDO connection string for a PEAR one's parts; false for a database
- * 1.05 does not connect to.
+ * this version does not connect to.
  */
 function pdo_dsn($p)
 {

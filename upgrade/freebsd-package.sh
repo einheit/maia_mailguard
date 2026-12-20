@@ -2,14 +2,15 @@
 # from the FreeBSD package (security/maia, maia-1.0.4_*). maia-upgrade.sh reads
 # it when it finds that package; see docs/upgrade.txt.
 #
-# The package keeps Maia in other places than 1.05 does:
+# The package keeps Maia in other places than this version does:
 #
 #   /usr/local/etc/maia           configuration and mail templates
 #   /usr/local/share/maia/scripts the scripts
 #   /usr/local/www/maia           the web interface
 #
 # maiad (/usr/local/sbin/maiad), its rc script (/usr/local/etc/rc.d/maiad),
-# maiad_enable, the vscan account and /var/maiad are where 1.05 has them.
+# maiad_enable, the vscan account and /var/maiad are where this version has
+# them.
 #
 # Before anything is installed, the upgrade saves the package with pkg
 # create, copies its folders to the backup folder, and marks the packages it
@@ -21,7 +22,7 @@
 # package instead. The upgrade unlocks it to remove it (pkg delete) once the
 # packages are installed; rollback.sh puts the lock back as it was. It moves
 # the configuration to /usr/local/etc/maia-mailguard, leaves links at the
-# old places, and installs 1.05 for what the host uses.
+# old places, and installs this version for what the host uses.
 #
 # When pkg has removed the package already, before the upgrade (pkg_gone),
 # the upgrade carries on from what the package left in its folders: there is
@@ -96,7 +97,7 @@ package_announce() {
     echo "  - The packages this version of maiad and its scripts need are installed"
     echo "    with pkg install (freebsd/scripts/scanner-packages.sh); that can upgrade"
     echo "    packages already installed. No database server is installed."
-    echo "  - Its files move to where 1.05 has them, and a link is left at each old place:"
+    echo "  - Its files move to this version's places; a link is left at each old place:"
     echo "      $pkg_old_conf -> $conf_dir"
     echo "      $pkg_old_share -> /usr/local/share/maia-mailguard"
     echo "    The configuration files keep what they say. The .bak and .dist files"
@@ -171,7 +172,7 @@ package_save() {
 }
 
 # package_remove: removes the package, unless pkg install has, and moves its
-# configuration to the 1.05 places, leaving links.
+# configuration to this version's places, leaving links.
 package_remove() {
     if pkg info -e maia; then
         stage "Removing $pkg_label"
