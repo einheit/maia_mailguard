@@ -122,8 +122,11 @@ if ($row = $sth->fetch()) {
     $enable_banned_files_checking = ($row["enable_banned_files_checking"] == 'Y');
 }
 
-    update_mail_stats($id, "suspected_ham");
-    update_mail_stats($id, "suspected_spam");
+    // (No update_mail_stats() here: for $id 0 it counted the waiting mail
+    // of a recipient 0, which has none, and wrote an empty maia_stats row
+    // for an account that does not exist. The figures for all users are
+    // the sum of every account's row, which process-quarantine.pl and the
+    // accounts' own pages keep up to date. The page only reads.)
 
 if ($id > 0) {
     $header = sprintf($lang['header_user'], get_user_name($id));
