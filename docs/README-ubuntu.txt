@@ -125,7 +125,11 @@ SpamAssassin itself.
   maiad's tmp folder, change them too, or clamd can not read the mail
   maiad asks it to scan.
 - MariaDB, when installed here: the database maia, utf8mb4, and the
-  account maia, with the tables from files/maia-mysql-linux.sql.
+  account maia, with the tables from files/maia-mysql-linux.sql. On a host
+  with MySQL's server (Ubuntu's mysql-server) or Percona's, which apt-get
+  would remove to install MariaDB's, the installer stops before it changes
+  anything; --fresh can replace it, once you type "erase all databases"
+  ("Starting over" in docs/upgrade.txt).
 - Message size: Postfix takes messages of up to 25 MB (message_size_limit
   in /etc/postfix/main.cf, where main.cf sets none of its own), as maiad
   does (maia_config.size_limit, on the web interface's System

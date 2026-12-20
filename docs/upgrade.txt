@@ -617,7 +617,9 @@ it with its size. Nothing changes until "fresh" is typed (not y). Then:
   removed.
 - Maia's database and its account are dropped from the database server on
   this host, when root can log in to it as the installers do: without a
-  password, through the Unix socket or with root's /root/.my.cnf. The other
+  password, through the Unix socket or with root's /root/.my.cnf, or with
+  installer.tmpl's ROOTPASS (which the OpenBSD and NetBSD installers use).
+  The other
   databases there stay, and so does the server. A dump of Maia's database
   to the backup folder is offered first; the default is no.
 - A database on another host, or a PostgreSQL one, is left as it is.
@@ -633,17 +635,24 @@ for "erase all databases":
 - its data folder is here but no server is installed;
 - on FreeBSD, a MariaDB, Percona or other MySQL client is installed: Maia's
   Perl driver from the packages (p5-DBD-mysql) is built against MySQL 8.4's
-  client, mysql84-client, which pkg cannot install beside another, so the
-  installer stops on such a host before it changes anything, without
-  --fresh too.
+  client, mysql84-client, which pkg cannot install beside another;
+- on Debian and Ubuntu, MySQL's or Percona's server is installed and Maia's
+  database is to be here: the installers make it on MariaDB's server,
+  which apt-get cannot install beside them.
+
+On a host with such packages the installer stops before it changes
+anything, without --fresh too (on Debian and Ubuntu once "install a local
+maia db server?" is answered y, or installer.tmpl has DB_INSTALL), and says
+what pkg or apt-get would remove.
 
 Its data folder (/var/lib/mysql; FreeBSD /var/db/mysql) is renamed beside
 itself, to mysql.maia-fresh-DATE, with every database in it, and an empty one
 made in its place; the server, or the installer, makes its system tables
-when it starts. On FreeBSD the conflicting packages are removed, with what
-depends on them (they are listed first), and what they left in
-/usr/local/etc/mysql goes to the backup folder; the installer then installs
-mysql84-server. To have the old data back: stop the server, move the new
+when it starts. The conflicting packages are removed, with what depends on
+them (they are listed first): on FreeBSD with pkg delete, and what they left
+in /usr/local/etc/mysql goes to the backup folder, and the installer then
+installs mysql84-server; on Debian and Ubuntu with apt-get purge, and the
+installer then installs mariadb-server. To have the old data back: stop the server, move the new
 data folder away and rename the old one back.
 
 Unattended, --fresh or MAIA_INSTALL_FRESH=1 stands for typing "fresh",

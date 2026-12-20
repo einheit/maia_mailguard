@@ -16,13 +16,16 @@
 #                        root can log in to it (a dump first, if asked for).
 #   erase all databases  only when that server cannot be used as it is: it
 #                        does not start, root cannot log in to it, its data is
-#                        here without a server, or (FreeBSD) its client cannot
-#                        be installed beside the MySQL client that Maia's Perl
-#                        driver needs. Its data folder is renamed beside
-#                        itself, every database in it with it (they are
-#                        listed first), and on FreeBSD the conflicting
-#                        packages are removed. The installer then installs or
-#                        starts a server with an empty data folder.
+#                        here without a server, or its packages are in the way
+#                        of what the installer installs (db_conflict, in
+#                        installer-lib.sh: on FreeBSD a MariaDB or other
+#                        MySQL client, beside the one Maia's Perl driver
+#                        needs; on Debian and Ubuntu MySQL's or Percona's
+#                        server, beside MariaDB's). Its data folder is renamed
+#                        beside itself, every database in it with it (they are
+#                        listed first), and those packages are removed. The
+#                        installer then installs or starts a server with an
+#                        empty data folder.
 #
 # A database on another host, or a PostgreSQL one, is left as it is.
 #
@@ -41,9 +44,25 @@ fresh_word() {
     [ "$_answer" = "$1" ]
 }
 # fresh_sql SQL: SQL as the database server's root, on this host, the way the
-# installers reach it (no password: the Unix socket, or root's ~/.my.cnf)
+# installers reach it: without a password (the Unix socket, or root's
+# ~/.my.cnf), or with installer.tmpl's ROOTPASS, which the OpenBSD and
+# NetBSD installers use (given here in an option file, not on the command
+# line, where ps shows it)
+fresh_cnf=
+_rp=$(sed -n 's/^ROOTPASS=//p' installer.tmpl 2>/dev/null | tail -n 1)
+if [ -n "$_rp" ]; then
+    fresh_cnf=$tmp/fresh-root.cnf
+    ( umask 077
+      printf '[client]\nuser=root\npassword="%s"\n' "$(printf '%s' "$_rp" | sed 's/\\/\\\\/g; s/"/\\"/g')" >"$fresh_cnf" )
+fi
+# fresh_root PROGRAM ARG...: runs a client program as root, in the same way
+fresh_root() {
+    _p=$1
+    shift
+    if [ -n "$fresh_cnf" ]; then "$_p" --defaults-extra-file="$fresh_cnf" "$@"; else "$_p" -u root "$@"; fi
+}
 fresh_sql() {
-    db_client -u root -N -B -e "$1" </dev/null 2>/dev/null
+    fresh_root db_client -N -B -e "$1" </dev/null 2>/dev/null
 }
 fresh_login() {
     [ "$(fresh_sql 'SELECT 1')" = 1 ]
@@ -159,7 +178,7 @@ esac
 # The database server on this host: its program, whether root can log in to
 # it (it is started for that if it is not running), its data folder, and on
 # FreeBSD the client packages that cannot stay beside the one Maia's Perl
-# driver needs (db_clients_conflict, in installer-lib.sh)
+# driver needs (db_conflict, in installer-lib.sh)
 server_bin=
 for _d in /usr/sbin /usr/libexec /usr/local/libexec /usr/local/sbin /usr/local/bin /usr/bin \
           /usr/pkg/sbin /usr/pkg/libexec /usr/pkg/bin; do
@@ -202,8 +221,12 @@ fi
 datadir=${datadir%/}
 datadir_full=0
 [ -d "$datadir" ] && [ -n "$(ls -A "$datadir" 2>/dev/null)" ] && datadir_full=1
-conflict=
-[ "$OS" = freebsd ] && conflict=$(db_clients_conflict)
+# (on Debian and Ubuntu, MySQL's server is in the way only of a database
+# here: MariaDB's server is installed for no other)
+conflict=$(db_conflict)
+if [ "$OS" != freebsd ] && { [ "$db_local" != 1 ] || [ "$db_driver" != mysql ]; }; then
+    conflict=
+fi
 
 if [ -n "$server_bin" ]; then
     echo "The database server here: $("$server_bin" --version 2>/dev/null | head -n 1)"
@@ -216,7 +239,8 @@ if [ -n "$server_bin" ]; then
             GROUP BY s.SCHEMA_NAME ORDER BY s.SCHEMA_NAME" | awk '{ printf "    %-30s %s\n", $1, $2 }' >"$tmp/fresh-dbs"
         [ -s "$tmp/fresh-dbs" ] && cat "$tmp/fresh-dbs" || echo "    (none)"
     else
-        echo "  root does not log in to it as the installers do (without a password),"
+        echo "  root does not log in to it as the installers do (without a password, or"
+        echo "  with installer.tmpl's ROOTPASS),"
         echo "  or it does not start."
     fi
 elif [ "$datadir_full" = 1 ]; then
@@ -234,8 +258,13 @@ if [ "$server_login" != 1 ] && [ "$datadir_full" = 1 ]; then
     [ -s "$tmp/fresh-dbs" ] && cat "$tmp/fresh-dbs" || echo "    (none)"
 fi
 if [ -n "$conflict" ]; then
-    echo "Packages in the way of $(db_client_wanted), which Maia's Perl"
-    echo "database driver (p5-DBD-mysql) needs: $(echo $conflict)"
+    if [ "$OS" = freebsd ]; then
+        echo "Packages in the way of $(db_conflict_wanted), which Maia's Perl"
+        echo "database driver (p5-DBD-mysql) needs: $(echo $conflict)"
+    else
+        echo "Packages in the way of $(db_conflict_wanted), the database server the"
+        echo "installer makes Maia's database on: $(echo $conflict)"
+    fi
 fi
 
 # --------------------------------------------------------- what will be done
@@ -319,8 +348,8 @@ if [ "$erase" = 1 ]; then
     fi
     if [ -n "$conflict" ]; then
         echo "and these packages are removed, with what depends on them:"
-        db_clients_removal $conflict | sed 's/^/    /'
-        echo "Then the installer installs $(db_client_wanted | sed 's/-client$/-server/') if a local server is asked for."
+        db_conflict_removal $conflict | sed 's/^/    /'
+        echo "Then the installer installs $(db_conflict_wanted | sed 's/-client$/-server/') if a local server is asked for."
     else
         echo "Then the installer starts it with an empty data folder, when a local server"
         echo "is asked for."
@@ -367,7 +396,7 @@ fresh_note() { echo "$*" >>"$fresh_dir/README.txt"; }
 if [ "$dump" = 1 ]; then
     _tool=
     for _t in mariadb-dump mysqldump; do command -v "$_t" >/dev/null 2>&1 && { _tool=$_t; break; }; done
-    if [ -n "$_tool" ] && "$_tool" -u root --single-transaction --routines "$db_db" >"$fresh_dir/database.sql"; then
+    if [ -n "$_tool" ] && fresh_root "$_tool" --single-transaction --routines "$db_db" >"$fresh_dir/database.sql"; then
         chmod 600 "$fresh_dir/database.sql"
         ok "dumped the database $db_db to $fresh_dir/database.sql"
         fresh_note "database.sql: a dump of the database $db_db, before it was dropped."
@@ -464,18 +493,18 @@ if [ "$erase" = 1 ]; then
         command -v restorecon >/dev/null 2>&1 && restorecon "$datadir" 2>/dev/null
     fi
     if [ -n "$conflict" ]; then
-        _rm=$(db_clients_removal $conflict)
+        _rm=$(db_conflict_removal $conflict)
         # shellcheck disable=SC2086
-        if pkg delete -y -R $conflict >/dev/null; then
+        if db_conflict_remove $conflict; then
             ok "removed $(echo $_rm)"
-            fresh_note "These packages were removed, for $(db_client_wanted): $(echo $_rm)"
+            fresh_note "These packages were removed, for $(db_conflict_wanted): $(echo $_rm)"
         else
             fail "could not remove $(echo $conflict)"
             exit 1
         fi
         # their settings that pkg left, as changed here: the server that
         # comes next has its own, and may not know their options
-        if [ -d /usr/local/etc/mysql ]; then
+        if [ "$OS" = freebsd ] && [ -d /usr/local/etc/mysql ]; then
             mkdir -p "$fresh_dir/moved/usr/local/etc"
             mv /usr/local/etc/mysql "$fresh_dir/moved/usr/local/etc/mysql" \
                 && ok "moved their settings left in /usr/local/etc/mysql to $fresh_dir/moved" \
