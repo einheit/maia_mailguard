@@ -126,7 +126,7 @@ function display_parts($structure)
                // a sane width.
         case "plain":
 
-            $messagepart = "<pre>" . sanitize_html(wordwrap(iconv($message_charset, 'utf-8',  $structure->body), 70)) . "</pre>";
+            $messagepart = "<pre>" . sanitize_html(wordwrap(to_utf8($structure->body, $message_charset), 70)) . "</pre>";
             $smarty->assign("messagepart", $messagepart);
             $smarty->assign("contenttype", $ctype);
 
@@ -136,7 +136,7 @@ function display_parts($structure)
                // HTML content, clean it up a bit and display it.
         case "html":
 
-            $messagepart  = sanitize_html(iconv($message_charset, 'utf-8',  $structure->body));
+            $messagepart  = sanitize_html(to_utf8($structure->body, $message_charset));
             $smarty->assign("messagepart", $messagepart);
             $smarty->assign("contenttype", $ctype);
 
@@ -291,7 +291,24 @@ function last_ditch_mime_decode($str, $encoding = "ISO-8859-1")
             $str = str_replace($matches[1], quoted_printable_decode(str_replace('_', ' ', $matches[3])), $str);
         }
     }
-        return $found_encoding ? iconv($encoding, 'utf-8', $str) : $str;
+        return $found_encoding ? to_utf8($str, $encoding) : $str;
+}
+
+    /*
+      to_utf8($str, $charset): $str, which is in $charset, as UTF-8.  When
+      iconv does not know the charset (spam names ones like "unknown-8bit"),
+      or $str is not valid in it, iconv() warns and gives nothing.  Then $str
+      is kept as it is if it is valid UTF-8, and otherwise read as
+      ISO-8859-1, in which any byte is a character: the text is shown,
+      without a PHP warning.
+    */
+function to_utf8($str, $charset)
+{
+    $out = @iconv($charset, 'utf-8', $str);
+    if ($out === false) {
+        $out = preg_match('//u', $str) ? $str : iconv('ISO-8859-1', 'utf-8', $str);
+    }
+    return $out;
 }
 
 
