@@ -60,9 +60,20 @@ PEAR's release 1.5.6 of Mail_mimeDecode stops PHP 8 on quoted-printable
 mail (it calls create_function). mail-mimedecode/Mail/mimeDecode.php is the
 fixed file the installers used to fetch at install time: mimeDecode.php of
 github.com/jdimeglio/mimeDecode-fix-PHP8 at commit
-3e24106ae86486191b93f601b12b44b47b72efe8, unchanged:
+3e24106ae86486191b93f601b12b44b47b72efe8
 
   SHA-256 1e7f2b16e9fe03ba71dcb2278029b83bd3499573f6b8cfde57bdbb379ea64bed
+
+with two fixes to _parseHeaders(), as maia/mail-mimedecode 1.5.6.1:
+
+- A header with nothing after its colon ("Subject:"), and some malformed
+  header blocks (one of only spaces, a one-letter line), logged a PHP
+  warning, "Uninitialized string offset 0": it read the first character
+  of an empty string.
+- A message whose first line is an mbox ">From " line was a fatal error:
+  it called substring(), which PHP does not have, for substr().
+
+  SHA-256 4c0964f35efc007811884d00a376c9c839e1886a416b1f3295ce0ef0fab89f56
 
 Its licence (BSD, three clauses) is in its header. When it is changed, it
 needs a new "version" in mail-mimedecode/composer.json and in composer.json,

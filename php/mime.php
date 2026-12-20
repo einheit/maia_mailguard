@@ -126,7 +126,7 @@ function display_parts($structure)
                // a sane width.
         case "plain":
 
-            $messagepart = "<pre>" . sanitize_html(wordwrap(iconv($message_charset, 'utf-8',  $structure->body), 70)) . "</pre>";
+            $messagepart = "<pre>" . sanitize_html(wordwrap(to_utf8($structure->body, $message_charset), 70)) . "</pre>";
             $smarty->assign("messagepart", $messagepart);
             $smarty->assign("contenttype", $ctype);
 
@@ -136,7 +136,7 @@ function display_parts($structure)
                // HTML content, clean it up a bit and display it.
         case "html":
 
-            $messagepart  = sanitize_html(iconv($message_charset, 'utf-8',  $structure->body));
+            $messagepart  = sanitize_html(to_utf8($structure->body, $message_charset));
             $smarty->assign("messagepart", $messagepart);
             $smarty->assign("contenttype", $ctype);
 
@@ -274,19 +274,41 @@ function sanitize_html($body)
       default encoding from the email is provided, we'll try it.  Only do
       any changes, though, if a mime patern was found, otherwise there are no
       changes needed.
+
+      Each encoded word, "=?charset?B?text?=" or "=?charset?Q?text?=", is
+      matched on its own (neither its charset nor its text has a "?" in it)
+      and replaced by its decoded text, which is always shorter, so the loop
+      ends.  In Q encoding "_" stands for a space (RFC 2047).
     */
 function last_ditch_mime_decode($str, $encoding = "ISO-8859-1")
 {
     $found_encoding = false;
-    while (preg_match("/(=\?.*\?([BQ])\?(.+)\?=)/", $str, $matches)) {
+    while (preg_match("/(=\?[^?]*\?([BQ])\?([^?]*)\?=)/", $str, $matches)) {
         $found_encoding = true;
         if ($matches[2] == 'B') {
             $str = str_replace($matches[1], base64_decode($matches[3]), $str);
-        } elseif($matches[1] == 'Q') {
-            $str = str_replace($matches[1], quoted_printable_decode($matches[3]), $str);
+        } else {
+            $str = str_replace($matches[1], quoted_printable_decode(str_replace('_', ' ', $matches[3])), $str);
         }
     }
-        return $found_encoding ? iconv($encoding, 'utf-8', $str) : $str;
+        return $found_encoding ? to_utf8($str, $encoding) : $str;
+}
+
+    /*
+      to_utf8($str, $charset): $str, which is in $charset, as UTF-8.  When
+      iconv does not know the charset (spam names ones like "unknown-8bit"),
+      or $str is not valid in it, iconv() warns and gives nothing.  Then $str
+      is kept as it is if it is valid UTF-8, and otherwise read as
+      ISO-8859-1, in which any byte is a character: the text is shown,
+      without a PHP warning.
+    */
+function to_utf8($str, $charset)
+{
+    $out = @iconv($charset, 'utf-8', $str);
+    if ($out === false) {
+        $out = preg_match('//u', $str) ? $str : iconv('ISO-8859-1', 'utf-8', $str);
+    }
+    return $out;
 }
 
 
@@ -295,7 +317,9 @@ function last_ditch_mime_decode($str, $encoding = "ISO-8859-1")
     */
 function get_charset($structure)
 {
-    if ($structure->ctype_parameters && array_key_exists('charset', $structure->ctype_parameters)) {
+    // (a part whose Content-Type has no parameters, such as a bare
+    // "application/octet-stream", has no ctype_parameters at all)
+    if (isset($structure->ctype_parameters['charset'])) {
         return $structure->ctype_parameters['charset'];
     } else {
         return "iso-8859-1"; //arbitrary default charset...
