@@ -4,15 +4,15 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "32c66d00bd902b77d65c724def1205f3",
+    "content-hash": "12101ca2c9753140709a5a96f3b70e64",
     "packages": [
         {
             "name": "maia/mail-mimedecode",
-            "version": "1.5.6",
+            "version": "1.5.6.1",
             "dist": {
                 "type": "path",
                 "url": "mail-mimedecode",
-                "reference": "d356eec457cd743cc6be7e78fff457b31a11df07"
+                "reference": "5f7b6b53472e99c97fe43586e76e06b62eb4c5b9"
             },
             "require": {
                 "pear/pear-core-minimal": "*"
@@ -29,7 +29,7 @@
             "license": [
                 "BSD-3-Clause"
             ],
-            "description": "PEAR's Mail_mimeDecode 1.5.6 as PHP 8 needs it. Mail/mimeDecode.php is mimeDecode.php of github.com/jdimeglio/mimeDecode-fix-PHP8 at commit 3e24106ae86486191b93f601b12b44b47b72efe8, SHA-256 1e7f2b16e9fe03ba71dcb2278029b83bd3499573f6b8cfde57bdbb379ea64bed.",
+            "description": "PEAR's Mail_mimeDecode 1.5.6 as PHP 8 needs it. Mail/mimeDecode.php is mimeDecode.php of github.com/jdimeglio/mimeDecode-fix-PHP8 at commit 3e24106ae86486191b93f601b12b44b47b72efe8, SHA-256 1e7f2b16e9fe03ba71dcb2278029b83bd3499573f6b8cfde57bdbb379ea64bed, with two fixes to _parseHeaders(): an empty header gives no PHP warning, and an mbox \">From\" first line no fatal error (README.txt).",
             "transport-options": {
                 "symlink": false,
                 "relative": true
