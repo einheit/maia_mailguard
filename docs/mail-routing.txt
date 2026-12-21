@@ -115,6 +115,11 @@ host is the whole mail server:
 
   Mail for an address with no account is refused ("User unknown in local
   recipient table"), as is mail for any domain that is not Maia's.
+- Mail programs log in with the account's name, or with its address at
+  the mail domain asked at the install (NAME or NAME@domain, in any
+  case). Dovecot drops the domain only for that domain: a login at any
+  other domain is refused. To take logins at more domains, add them to
+  auth_username_format in dovecot.conf, as the comment above it shows.
 - Dovecot serves the mailboxes over IMAP (143 with STARTTLS, 993) and POP3
   (110 with STLS, 995). It takes passwords only over TLS, or from this host
   itself. Its configuration is written whole: one that was there before is
