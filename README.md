@@ -32,6 +32,8 @@ To install Maia as superuser:
 
 The installer can install a MariaDB server on the same host, or use a MariaDB, MySQL or PostgreSQL database on another server. With a database on another server, it checks that it can reach the database, and offers to load Maia's tables into it when it has none.
 
+It asks where mail goes once it is filtered: on to another mail server, which has the mailboxes, or wherever Postfix's own settings send it. For another mail server, Postfix takes the domains it receives mail for, and each one's transport, from Maia's database, so that further domains are added in the web interface, with nothing to change in Postfix (see [docs/mail-routing.txt](docs/mail-routing.txt)).
+
 To upgrade a host that has Maia 1.05 or later already, Maia 1.0.4 from the FreeBSD package, or a Linux install from before 1.05, run ./install from the newer source tree in the same way: its installer finds the install and upgrades it, keeping configuration files and the templates and themes changed on the host. See docs/upgrade.txt. To install as on a new host instead, with what Maia has there moved aside and its database dropped, run ./install --fresh (see "Starting over" in docs/upgrade.txt).
 
 ![maia login page](https://github.com/einheit/maia-screenshots/blob/master/maia_105_login.png "maia login page")

@@ -127,6 +127,11 @@ SpamAssassin itself.
   between begin_maia_config and end_maia_config in /etc/postfix/master.cf.
   The installer keeps main.cf and master.cf as they were beside them, as
   main.cf-save-<number> and master.cf-save-<number>.
+- Where filtered mail goes: with the answer "s" to the installer's
+  question (DELIVERY=server), on to another mail server, and Postfix
+  takes the domains it receives mail for, and each one's transport, from
+  Maia's database, through postfix-mysql or postfix-pgsql. Further
+  domains are added in the web interface. See mail-routing.txt.
 - clamd listens on /run/clamav/clamd.ctl, Debian's own setting, which
   maiad.conf names.
 - AppArmor confines clamd on Debian. Its profile lets it read amavisd-new's

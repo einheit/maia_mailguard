@@ -52,7 +52,9 @@ stage "Installing the base packages"
 # install stage 1 packages
 pkg update
 pkg install -y git
-pkg install -y postfix
+# Postfix with lookups in Maia's database, of its type: postfix-mysql or
+# postfix-pgsql, each in place of the plain postfix package
+pkg install -y "postfix-$(db_type)"
 pkg install -y wget
 
 # find out what we need to change
@@ -313,6 +315,9 @@ ok "stage 2 complete"
 host=$(tmpl HOST)
 
 stage "The install is done. What to do next:"
+
+# where filtered mail goes, and how a domain is added (installer-lib.sh)
+maia_routing_summary
 
 echo    "any other site specific MTA configuration can be applied now - "
 echo

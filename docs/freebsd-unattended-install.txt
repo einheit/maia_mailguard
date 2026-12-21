@@ -22,7 +22,9 @@ How
      MAIAPASS=the-database-password
      WEBSRV=mx.example.com
      DB_INSTALL
-     RELAY=smtp.example.com
+     MAILDOMAIN=example.com
+     DELIVERY=server
+     NEXTHOP=mail.example.com
 
    HOST      the short host name
    FQDN      the fully qualified host name
@@ -62,8 +64,20 @@ How
    of them stops the install: nothing is loaded over them. When the
    install stops there, nothing has been changed in the database.
 
-   RELAY names a relay host for outgoing mail. Leave the line out when
-   this server sends its mail directly.
+   Where filtered mail goes:
+
+   MAILDOMAIN  the domain this server takes mail for; DOMAIN when the
+               line is left out
+   DELIVERY    server: on to another mail server, which has the
+               mailboxes (NEXTHOP); none: Postfix's routing is left as it
+               is, for you to set (also when the line is left out)
+   NEXTHOP     that mail server: its name or address, with :PORT when it
+               is not 25
+
+   With DELIVERY=server, Postfix reads the domains it takes mail for,
+   and where each one's mail goes, from Maia's database, and the
+   installer adds MAILDOMAIN there with NEXTHOP as its transport. Further
+   domains are added in the web interface. See mail-routing.txt.
 
    The first eight are required.
 

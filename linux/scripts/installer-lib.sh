@@ -275,7 +275,8 @@ db_schema() {
 }
 
 # tmpl_check: the settings in installer.tmpl that take one of a few values
-# have one, and go together. What is wrong is said, and it returns 1.
+# have one, and go together (with delivery_check, for where mail goes). What
+# is wrong is said, and it returns 1.
 tmpl_check() {
   _bad=0
   _t=$(tmpl DBTYPE)
@@ -311,7 +312,9 @@ tmpl_check() {
   ""|yes) ;;
   *) fail "installer.tmpl: DB_LOAD_TABLES=$_l, where it can only be yes"; _bad=1 ;;
   esac
-  return $_bad
+  _dbbad=$_bad
+  delivery_check || _dbbad=1
+  return $_dbbad
 }
 
 # db_dsn_set FILE...: the database connection in the working copies of
@@ -462,6 +465,271 @@ db_tables_ready() {
     fail "stopped: nothing of Maia's configuration is installed yet"
     exit 1
   fi
+}
+
+# delivery: where filtered mail goes, from DELIVERY in installer.tmpl:
+# server (another mail server), local (mailboxes on this host), or none
+# (Postfix's routing is left as it is; also when there is no DELIVERY)
+delivery() {
+  case "$(tmpl DELIVERY)" in
+  server) echo server ;;
+  local) echo local ;;
+  *) echo none ;;
+  esac
+}
+
+# mail_domain: the domain this server takes mail for: MAILDOMAIN in
+# installer.tmpl, or else DOMAIN; in lower case
+mail_domain() {
+  _md=$(tmpl MAILDOMAIN)
+  [ -n "$_md" ] || _md=$(tmpl DOMAIN)
+  echo "$_md" | tr '[:upper:]' '[:lower:]'
+}
+
+# next_hop_transport: the transport to the mail server that filtered mail
+# goes on to (NEXTHOP in installer.tmpl, a name or address, with :PORT when
+# not 25), as Postfix writes one: smtp:[mail.example.com]:25. The brackets
+# stop Postfix from looking up an MX for the name.
+next_hop_transport() {
+  _nh=$(tmpl NEXTHOP)
+  case "$_nh" in
+  *:*) echo "smtp:[${_nh%:*}]:${_nh##*:}" ;;
+  *) echo "smtp:[$_nh]:25" ;;
+  esac
+}
+
+# delivery_check: DELIVERY, MAILDOMAIN and NEXTHOP in installer.tmpl have
+# values they can have, and go together. What is wrong is said, and it
+# returns 1. (tmpl_check calls it.)
+delivery_check() {
+  _bad=0
+  _dl=$(tmpl DELIVERY)
+  case "$_dl" in
+  ""|none|server) ;;
+  local)
+    fail "installer.tmpl: DELIVERY=local, mailboxes on this host, is not in this"
+    fail "version of the installer yet: server or none"
+    _bad=1
+    ;;
+  *) fail "installer.tmpl: DELIVERY=$_dl, where it can be server or none"; _bad=1 ;;
+  esac
+  _md=$(tmpl MAILDOMAIN)
+  case "$_md" in
+  "") ;;
+  *[!A-Za-z0-9.-]*|.*|*.|*..*) fail "installer.tmpl: MAILDOMAIN=$_md is not a domain name"; _bad=1 ;;
+  *.*) ;;
+  *) fail "installer.tmpl: MAILDOMAIN=$_md is not a domain name"; _bad=1 ;;
+  esac
+  _nh=$(tmpl NEXTHOP)
+  if [ "$_dl" = server ] && [ -z "$_nh" ]; then
+    fail "installer.tmpl: DELIVERY=server needs NEXTHOP, the mail server that"
+    fail "filtered mail goes on to (a name or address, with :PORT when not 25)"
+    _bad=1
+  fi
+  case "$_nh" in
+  "") ;;
+  *[!A-Za-z0-9.:-]*|:*|*:|*:*:*)
+    fail "installer.tmpl: NEXTHOP=$_nh is not a name or address with an optional :PORT"
+    _bad=1
+    ;;
+  *:*)
+    _np=${_nh##*:}
+    case "$_np" in
+    *[!0-9]*) fail "installer.tmpl: NEXTHOP=$_nh: $_np is not a port number"; _bad=1 ;;
+    *)
+      if [ "$_np" -lt 1 ] || [ "$_np" -gt 65535 ]; then
+        fail "installer.tmpl: NEXTHOP=$_nh: $_np is not a port number"
+        _bad=1
+      fi
+      ;;
+    esac
+    ;;
+  esac
+  return $_bad
+}
+
+# pf_db_hosts: Maia's database server as Postfix's lookups name it: a
+# MariaDB or MySQL server on this host by its socket (the one maiad uses,
+# from the server itself), any other by inet:HOST:PORT
+pf_db_hosts() {
+  _host=$(tmpl DBSERVER)
+  if [ "$(db_type)" = mysql ] && [ "$_host" = localhost ]; then
+    _sock=$(perl -MDBI -e '
+      our ($dsn, $username, $password);
+      do($ARGV[0] =~ m{^\.?/} ? $ARGV[0] : "./$ARGV[0]");
+      my $dbh = DBI->connect($dsn, $username, $password, {PrintError => 0, RaiseError => 0}) or exit 1;
+      my ($s) = $dbh->selectrow_array("SELECT \@\@socket");
+      print $s if defined $s;' maia.conf 2>/dev/null)
+    if [ -n "$_sock" ]; then
+      echo "unix:$_sock"
+      return 0
+    fi
+    _host=127.0.0.1
+  fi
+  echo "inet:$_host:$(db_port)"
+}
+
+# pf_maia_routing POSTCONF DIR: Postfix (its postconf command, and its
+# configuration folder) takes the domains it receives mail for, and where
+# each one's filtered mail goes, from Maia's maia_domains table, by its
+# transport column:
+#
+#   local:                   mailboxes on this host: added to mydestination
+#   smtp:[mail.example.com]  any other: the domain is in relay_domains
+#   :                        (the default) none: not in either
+#
+# and transport_maps gives each domain's transport. The three lookup files,
+# maia-local-domains.cf, maia-relay-domains.cf and maia-transport.cf in DIR,
+# hold the database password: root's, in Postfix's group, mode 640. The
+# lookups go through proxymap (proxy:), which also serves Postfix's
+# chrooted processes. relay_domains is taken out of
+# parent_domain_matches_subdomains, so that a domain's subdomains are not
+# relayed with it. Running it again changes nothing.
+pf_maia_routing() {
+  _pc=$1
+  _dir=$2
+  _lt=$(db_type)
+  _types=$($_pc -m 2>/dev/null)
+  for _need in "$_lt" proxy; do
+    if ! echo "$_types" | grep -q -x "$_need"; then
+      fail "Postfix has no $_need lookups (postconf -m): it can not read Maia's domains"
+      return 1
+    fi
+  done
+  _grp=$(id -gn "$($_pc -h mail_owner)" 2>/dev/null)
+  [ -n "$_grp" ] || _grp=postfix
+  _hosts=$(pf_db_hosts)
+  for _f in local-domains relay-domains transport; do
+    case "$_f" in
+    local-domains) _q="SELECT 1 FROM maia_domains WHERE domain = '@%s' AND transport = 'local:'" ;;
+    relay-domains) _q="SELECT 1 FROM maia_domains WHERE domain = '@%s' AND transport NOT IN (':', '', 'local:')" ;;
+    transport) _q="SELECT transport FROM maia_domains WHERE domain = '@%s' AND transport NOT IN (':', '')" ;;
+    esac
+    _new="$_dir/maia-$_f.cf.maia-new"
+    (
+      umask 077
+      {
+        echo "# Maia's domains, from its database: written by Maia's installer"
+        echo "# (pf_maia_routing, installer-lib.sh)"
+        echo "hosts = $_hosts"
+        echo "user = $(tmpl DBUSER)"
+        echo "password = $(tmpl MAIAPASS)"
+        echo "dbname = $(tmpl DBNAME)"
+        echo "query = $_q"
+      } >"$_new"
+    )
+    chown "root:$_grp" "$_new" && chmod 640 "$_new" && mv -f "$_new" "$_dir/maia-$_f.cf" \
+      || { fail "could not write $_dir/maia-$_f.cf"; rm -f "$_new"; return 1; }
+  done
+  _map="proxy:$_lt:$_dir/maia"
+  pf_append "$_pc" mydestination "$_map-local-domains.cf" default
+  pf_append "$_pc" relay_domains "$_map-relay-domains.cf"
+  pf_append "$_pc" transport_maps "$_map-transport.cf"
+  _pm=$($_pc -h parent_domain_matches_subdomains | awk '{
+    gsub(/[ ,]+/, " "); n = split($0, a, " "); s = ""
+    for (i = 1; i <= n; i++) if (a[i] != "relay_domains") s = s (s == "" ? "" : ",") a[i]
+    print s }')
+  $_pc -e "parent_domain_matches_subdomains = $_pm"
+  # a lookup as Postfix makes it: anything said is an error (a domain that
+  # is not there is no answer)
+  _err=$("$($_pc -h command_directory)/postmap" -q maia.invalid "$_lt:$_dir/maia-transport.cf" 2>&1)
+  [ -n "$_err" ] && warn "a lookup in Maia's database, as Postfix makes it, failed: $_err"
+  ok "Postfix takes Maia's domains from its database ($_lt, $_hosts)"
+}
+
+# pf_append POSTCONF PARAMETER VALUE [default]: VALUE added to the end of
+# PARAMETER's value in main.cf, once. With "default", a PARAMETER that
+# main.cf does not set keeps Postfix's default before VALUE (mydestination's
+# $myhostname, localhost.$mydomain, localhost); without it, VALUE alone is
+# set (relay_domains' default is an expression of compatibility_level).
+pf_append() {
+  _cur=$($1 -n -h "$2")
+  [ -z "$_cur" ] && [ "${4:-}" = default ] && _cur=$($1 -h "$2")
+  case "$_cur" in
+  *"$3"*) ;;
+  "") $1 -e "$2 = $3" ;;
+  *) $1 -e "$2 = $_cur, $3" ;;
+  esac
+}
+
+# maia_domain_route TOOL: the mail domain (mail_domain) is in Maia's
+# maia_domains table, with the transport for DELIVERY: local: for mailboxes
+# on this host, smtp:[NEXTHOP] for another mail server. A domain that is
+# not there is added with TOOL (maiadbtool.pl --add-domain, which adds it as
+# the web interface does: with its policy and its domain default user) and
+# given that transport. One that is there is left exactly as it is.
+maia_domain_route() {
+  _tool=$1
+  _dl=$(delivery)
+  [ "$_dl" = none ] && return 0
+  _dom=$(mail_domain)
+  case "$_dl" in
+  local) _tr=local: ;;
+  *) _tr=$(next_hop_transport) ;;
+  esac
+  _have=$(perl -MDBI -e '
+    our ($dsn, $username, $password);
+    do($ARGV[0] =~ m{^\.?/} ? $ARGV[0] : "./$ARGV[0]");
+    my $dbh = DBI->connect($dsn, $username, $password, {PrintError => 0, RaiseError => 0})
+      or do { print STDERR "$DBI::errstr\n"; exit 1 };
+    my $row = $dbh->selectrow_arrayref("SELECT transport FROM maia_domains WHERE domain = ?", undef, "\@$ARGV[1]");
+    defined $row or do { print STDERR ($dbh->errstr // ""), "\n"; exit 2 if !$dbh->err; exit 1 };
+    print "=", ($row->[0] // ""), "\n";' maia.conf "$_dom" 2>&1)
+  case "$?:$_have" in
+  0:=*)
+    _have=${_have#=}
+    case "$_have" in
+    ""|:)
+      warn "the domain $_dom is in Maia's table already, with no transport. It is left as"
+      warn "it is: Postfix takes no mail for it until one is set, on the domain's page in"
+      warn "the web interface (Administration, Domains: $_tr)."
+      ;;
+    *) ok "the domain $_dom is in Maia's table already, with the transport $_have: left as it is" ;;
+    esac
+    return 0
+    ;;
+  2:*) ;;
+  *)
+    fail "Maia's table of domains could not be read: $_have"
+    return 1
+    ;;
+  esac
+  if ! _out=$("$_tool" --add-domain "$_dom" 2>&1); then
+    fail "$_tool --add-domain $_dom: $_out"
+    return 1
+  fi
+  if _err=$(perl -MDBI -e '
+      our ($dsn, $username, $password);
+      do($ARGV[0] =~ m{^\.?/} ? $ARGV[0] : "./$ARGV[0]");
+      my $dbh = DBI->connect($dsn, $username, $password, {PrintError => 0, RaiseError => 0})
+        or do { print "$DBI::errstr\n"; exit 1 };
+      my $n = $dbh->do("UPDATE maia_domains SET transport = ? WHERE domain = ?", undef, $ARGV[2], "\@$ARGV[1]");
+      defined $n && $n == 1 or do { print(($dbh->errstr // "no such domain"), "\n"); exit 1 };' maia.conf "$_dom" "$_tr" 2>&1); then
+    ok "the domain $_dom is in Maia's table, with the transport $_tr"
+  else
+    fail "the transport of $_dom could not be set: $_err"
+    return 1
+  fi
+}
+
+# maia_routing_summary: where filtered mail goes, for the end of the install
+maia_routing_summary() {
+  case "$(delivery)" in
+  server)
+    echo "Mail for $(mail_domain) is filtered here and sent on to $(tmpl NEXTHOP)"
+    echo "(its transport in Maia's database: $(next_hop_transport))."
+    ;;
+  local)
+    echo "Mail for $(mail_domain) is filtered here and delivered to mailboxes on this host."
+    ;;
+  *) return 0 ;;
+  esac
+  echo "Postfix reads the domains it takes mail for, and where each one's mail goes,"
+  echo "from Maia's database. Another domain is added, or a domain's transport changed,"
+  echo "on its page in the web interface (Administration, Domains), with nothing to"
+  echo "change in Postfix. A transport of local: delivers to this host's mailboxes;"
+  echo "smtp:[mail.example.com]:25 sends the mail on to that server."
+  echo
 }
 
 # db_reachable: an install whose database is on another server (no

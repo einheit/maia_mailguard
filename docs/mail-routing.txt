@@ -1,0 +1,125 @@
+Mail routing: Maia's table of domains
+=====================================
+
+Postfix on a host that Maia's installer set up can take its domains from
+Maia's database: which domains it receives mail for, and where each one's
+mail goes once maiad has filtered it. Adding a domain is then done in the
+web interface, with nothing to change in Postfix.
+
+The installer sets this up when filtered mail goes on to another mail
+server: the answer "s" to its question "Where does mail go once it is
+filtered?", or DELIVERY=server in installer.tmpl. With the answer "n"
+(DELIVERY=none, or no DELIVERY line) Postfix's routing is left as it is,
+for you to set.
+
+
+The way of a message
+--------------------
+
+1. Mail comes in on port 25. Postfix takes it when its recipient's domain
+   is one of Maia's, by the table below.
+2. Postfix hands it to maiad (content_filter, 127.0.0.1:10024).
+3. maiad hands clean mail back to Postfix (127.0.0.1:10025), and keeps
+   spam and viruses in its quarantine.
+4. Postfix sends it where the domain's transport says.
+
+Mail for a domain that is not Maia's is outgoing mail, sent through DNS as
+usual (or through a relayhost, if main.cf names one).
+
+
+The table: maia_domains
+-----------------------
+
+Each domain is a row, its name with an "@" before it (@example.com), and
+its transport column says where its mail goes:
+
+  local:                      delivered on this host, to the system
+                              account of the same name
+  smtp:[mail.example.com]:25  on to that mail server. The brackets keep
+                              Postfix from looking up an MX for the name.
+  :                           (the default) nowhere: Postfix takes no mail
+                              for the domain
+
+The row "@." holds the defaults for the domains added after it, its
+transport too. Leave that at ":", unless every domain added from then on
+is to go to the same place.
+
+A domain's subdomains are not taken with it: each is a domain of its own.
+
+
+Adding a domain
+---------------
+
+In the web interface, as the super administrator: Administration,
+Domains, to add it; then, on its page, its transport ("Transport Host").
+
+Or with maiadbtool.pl, which adds a domain as the web interface does, and
+the transport afterwards in the web interface, or in the database:
+
+  maiadbtool.pl --add-domain example.org
+  UPDATE maia_domains SET transport = 'smtp:[mail.example.org]:25'
+    WHERE domain = '@example.org';
+
+Postfix takes the domain from then on. One of Postfix's smtpd processes
+keeps its answer for the last address it looked at, though: one that
+refused an address of the domain just before can refuse that same address
+again until it looks at another, or ends (smtpd processes end after 100
+seconds with nothing to do). The refusal is temporary ("454 Relay access
+denied"), so the sending server tries again.
+
+maiadbtool.pl is in /var/lib/maia/scripts (FreeBSD:
+/usr/local/share/maia-mailguard/scripts).
+
+
+What Postfix is given
+---------------------
+
+Three lookups in Maia's database, through proxymap (proxy:), which also
+serves Postfix's processes that run chrooted:
+
+  mydestination   + maia-local-domains.cf   the domains with local:
+  relay_domains   maia-relay-domains.cf     the domains with any other
+                                            transport
+  transport_maps  + maia-transport.cf       each domain's transport
+
+and relay_domains is taken out of parent_domain_matches_subdomains, so that
+a domain's subdomains are not relayed with it. The files are in Postfix's
+folder: /etc/postfix (Linux, OpenBSD), /usr/local/etc/postfix (FreeBSD),
+/usr/pkg/etc/postfix (NetBSD). They hold the database account's password:
+they are root's, in Postfix's group, mode 640. Running the installer again
+writes them again.
+
+Postfix needs its lookups for MariaDB and MySQL, or for PostgreSQL. The
+installer installs them, for the database Maia uses: postfix-mysql or
+postfix-pgsql on Linux, FreeBSD and NetBSD, and Postfix's mysql or pgsql
+flavour on OpenBSD. "postconf -m" lists the lookups a Postfix has.
+
+
+When the database does not answer
+---------------------------------
+
+Postfix then defers the mail, with "451 4.3.0 Temporary lookup failure":
+the sending server tries again later, and nothing is bounced. Postfix
+tries a database host that failed again a minute later, so mail is taken
+again within about a minute of the database coming back.
+
+
+Things to know
+--------------
+
+- Recipients in a domain that goes on to another server are not checked
+  here: Postfix takes mail for any address in the domain, and the next
+  server refuses the ones it does not have. Postfix's relay_recipient_maps
+  can list the addresses, if the next server's refusals are a problem.
+- Several Maia hosts can share one database. A domain's transport is then
+  the same for all of them: a domain with local: is delivered on each.
+- An install upgraded from an earlier version keeps its Postfix settings.
+  To have it read Maia's table, write the three files as above (each has
+  hosts, user, password, dbname and a query: see one written by the
+  installer, or the function pf_maia_routing in
+  linux/scripts/installer-lib.sh) and add them to main.cf:
+
+    postconf -e "relay_domains = proxy:mysql:/etc/postfix/maia-relay-domains.cf"
+    postconf -e "transport_maps = proxy:mysql:/etc/postfix/maia-transport.cf"
+
+  and maia-local-domains.cf to the end of mydestination.

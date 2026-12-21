@@ -152,6 +152,11 @@ disabled: maiad runs SpamAssassin itself.
   main.cf-save-<number> and master.cf-save-<number>. Arch's package does
   not build the aliases database, without which Postfix refuses every
   local recipient: the installer runs newaliases.
+- Where filtered mail goes: with the answer "s" to the installer's
+  question (DELIVERY=server), on to another mail server, and Postfix
+  takes the domains it receives mail for, and each one's transport, from
+  Maia's database, through postfix-mysql or postfix-pgsql. Further
+  domains are added in the web interface. See mail-routing.txt.
 - clamd: Arch's /etc/clamav/clamd.conf sets no socket. The installer adds
   one, /run/clamav/clamd.ctl, for the clamav group, which maiad.conf
   names.

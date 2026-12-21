@@ -142,12 +142,18 @@ names it already; it keeps rc.conf as it was, as rc.conf-save-<number>:
   php_fpm_enable           runs its PHP pages
   mysql_enable             when the database was installed here
 
-- Postfix is the package, with its configuration in
-  /usr/local/etc/postfix. It hands mail to maiad on 127.0.0.1:10024 and
-  takes it back on 127.0.0.1:10025: content_filter in main.cf, and the
-  lines between begin_maia_config and end_maia_config in master.cf. The
-  installer keeps both files as they were beside them, as
-  main.cf-save-<number> and master.cf-save-<number>.
+- Postfix is the package with lookups in Maia's database, postfix-mysql
+  or postfix-pgsql, with its configuration in /usr/local/etc/postfix. It
+  hands mail to maiad on 127.0.0.1:10024 and takes it back on
+  127.0.0.1:10025: content_filter in main.cf, and the lines between
+  begin_maia_config and end_maia_config in master.cf. The installer keeps
+  both files as they were beside them, as main.cf-save-<number> and
+  master.cf-save-<number>.
+- Where filtered mail goes: with the answer "s" to the installer's
+  question (DELIVERY=server), on to another mail server, and Postfix
+  takes the domains it receives mail for, and each one's transport, from
+  Maia's database. Further domains are added in the web interface. See
+  mail-routing.txt.
 - The installer does not make Postfix the system's mailer: the sendmail
   command still runs the base system's. The postfix package's message
   says how to change that, with its mailer.conf in
