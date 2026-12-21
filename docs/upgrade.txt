@@ -614,8 +614,13 @@ it with its size. Nothing changes until "fresh" is typed (not y). Then:
 
 - Maia's configuration, scripts, templates and web interface move to
   /var/backups/maia-fresh-DATE, with a README.txt that says what came from
-  where. maiad stops. The maia package from before 1.05, on FreeBSD, is
+  where. The TLS certificate and key in the configuration folder's tls/,
+  which Postfix and Dovecot use with mailboxes on this host, stay where
+  they are. maiad stops. The maia package from before 1.05, on FreeBSD, is
   removed.
+- Postfix and Dovecot are not moved aside. The new install sets up
+  Maia's parts of them again, and asks before it changes a mail setup of
+  the host's own ("An existing mail setup" in mail-routing.txt).
 - Maia's database and its account are dropped from the database server on
   this host, when root can log in to it as the installers do: without a
   password, through the Unix socket or with root's /root/.my.cnf, or with

@@ -17,6 +17,8 @@
 #                         is)
 #   NEXTHOP               that mail server: a name or address, with :PORT
 #                         when not 25
+#   MAIL_SETUP            with DELIVERY=local, where this host has a mail
+#                         setup of its own: keep (the default) or replace
 #
 # Unattended (MAIA_INSTALL_UNATTENDED=1), nothing is asked: installer.tmpl
 # has to be there with them (docs/README-netbsd.txt).
@@ -139,6 +141,10 @@ while [ -z "$delivery" ]; do
     esac
   fi
 done
+# mailboxes here: a mail setup this host has of its own is kept, unless
+# asked otherwise (MAIL_SETUP; mail_setup_question, installer-lib.sh)
+mail_setup=
+[ "$delivery" = local ] && mail_setup_question
 nexthop=
 while [ "$delivery" = server ] && [ -z "$nexthop" ]; do
   ask "That mail server's name or address (with :PORT when not 25):"
@@ -158,6 +164,7 @@ done
   [ "$localdb" = 1 ] && echo "DB_INSTALL"
   echo "DELIVERY=$delivery"
   [ -n "$nexthop" ] && echo "NEXTHOP=$nexthop"
+  [ -n "$mail_setup" ] && echo "MAIL_SETUP=$mail_setup"
 } >installer.tmpl
 chmod 600 installer.tmpl
 

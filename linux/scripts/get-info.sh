@@ -120,6 +120,10 @@ while [ -z "$delivery" ]; do
     esac
   fi
 done
+# mailboxes here: a mail setup this host has of its own is kept, unless
+# asked otherwise (MAIL_SETUP; mail_setup_question, installer-lib.sh)
+mail_setup=
+[ "$delivery" = local ] && mail_setup_question
 nexthop=
 if [ "$delivery" = server ]; then
   while [ -z "$nexthop" ]; do
@@ -161,6 +165,10 @@ local) echo "filtered mail goes: to mailboxes on this host" ;;
 server) echo "filtered mail goes on to: $nexthop" ;;
 *) echo "filtered mail goes: where Postfix's own settings send it" ;;
 esac
+case "$mail_setup" in
+keep) echo "this host's own mail setup: kept as it is" ;;
+replace) echo "this host's own mail setup: moved aside, for Maia's" ;;
+esac
 
 echo
 
@@ -180,6 +188,7 @@ echo "DBTYPE=$dbtype" >> installer.tmpl
 echo "MAILDOMAIN=$maildomain" >> installer.tmpl
 echo "DELIVERY=$delivery" >> installer.tmpl
 [ -n "$nexthop" ] && echo "NEXTHOP=$nexthop" >> installer.tmpl
+[ -n "$mail_setup" ] && echo "MAIL_SETUP=$mail_setup" >> installer.tmpl
 
 [ $localdb == 1 ] && echo "DB_INSTALL" >> installer.tmpl
 

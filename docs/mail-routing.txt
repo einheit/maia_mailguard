@@ -155,9 +155,51 @@ ssl_server_cert_file and ssl_server_key_file). Restart Postfix and Dovecot
 afterwards. The certificate file holds the host's certificate followed by
 the intermediate certificates. The key is root's, mode 600.
 
-A certificate that is there already is kept. TLS_CERT and TLS_KEY in
-installer.tmpl name a certificate and key elsewhere, both or neither, which
-then have to be there before the install.
+A certificate that is there already is kept, also by --fresh, which moves
+the rest of Maia's configuration folder aside (docs/upgrade.txt). TLS_CERT
+and TLS_KEY in installer.tmpl name a certificate and key elsewhere, both or
+neither, which then have to be there before the install.
+
+An existing mail setup
+----------------------
+
+A host may have a mail setup of its own already, which mailboxes on this
+host would change. The installer looks for these, before it installs or
+changes anything:
+
+- a dovecot.conf that Maia's installer did not write;
+- a TLS certificate of Postfix's own in main.cf (smtpd_tls_cert_file, or
+  smtpd_tls_chain_files), other than Maia's and than a package's own
+  (Debian's snakeoil, the RHEL family's postfix.pem);
+- Postfix's own delivery to the accounts: mailbox_command,
+  mailbox_transport, or home_mailbox other than Maildir/;
+- a submission service (port 587) of its own in master.cf.
+
+The interactive install lists them and asks whether to keep them (the
+default) or move them aside. In installer.tmpl that is MAIL_SETUP: keep,
+also when the line is left out, or replace.
+
+- keep: each of them stays as it is, and Maia sets up only what they leave
+  to it. Dovecot, with a configuration of its own, is not installed, set up
+  or restarted; for port 587, which checks logins with Dovecot, the end of
+  the install shows what dovecot.conf needs, where it has no login service
+  for Postfix. Postfix's own certificate is kept, and Dovecot set up by Maia
+  uses it too (but for smtpd_tls_chain_files, which Dovecot does not read).
+  The end of the install lists what was kept.
+- replace: each of them is moved aside, and Maia's set up in its place.
+  dovecot.conf, main.cf and master.cf are kept beside themselves as
+  -save-<number> first, and the submission service of the host's own is
+  commented out in master.cf.
+
+To have Maia's set up in their place after an install that kept them, put
+MAIL_SETUP=replace in installer.tmpl and run the installer's Postfix step
+again, from the top of the source tree:
+
+  bash linux/scripts/postfix-setup.sh       (FreeBSD: sh freebsd/scripts/
+                                             postfix-setup.sh)
+
+On OpenBSD and NetBSD, which have no such step by itself, move them aside
+by hand: the settings Maia's installer makes are those described above.
 
 When the database does not answer
 ---------------------------------
