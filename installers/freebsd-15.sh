@@ -26,9 +26,9 @@ upgrade_if_installed "$@"
 # (installer-lib.sh)
 db_conflict_check
 
-echo "This install script is for FreeBSD 15 and a mysql DB"
-echo "if using postgresql or other DB, you'll need to manually"
-echo "edit the maia/maiad config files & the php config file"
+echo "This install script is for FreeBSD 15"
+echo "It installs a MariaDB server here, or uses a MariaDB, MySQL or"
+echo "PostgreSQL database on another server."
 echo
 
 # set path for the install
@@ -113,7 +113,7 @@ install -o root -g vscan -m 640 maia.conf maiad.conf /usr/local/etc/maia-mailgua
 cp ${OS}/etc/maiad.rc /usr/local/etc/rc.d/maiad
 
 # install mysql server if called for -
-DBINST=`grep DB_INSTALL installer.tmpl | wc -l`
+DBINST=`grep -x DB_INSTALL installer.tmpl | wc -l`
 DB_INST=`expr $DBINST`
 
 ### work needed ###
@@ -237,8 +237,10 @@ php_fpm_enable
 maiad_enable
 clamav_clamd_enable
 clamav_freshclam_enable
-mysql_enable
 postfix_enable"
+# the database server, when it was installed here
+[ "$DB_INST" -eq 1 ] && ITEMS="$ITEMS
+mysql_enable"
 
 for item in $ITEMS
 do
@@ -309,7 +311,7 @@ done
 ok "stage 2 complete"
 
 
-host=`grep HOST installer.tmpl | awk -F\= '{ print $2 }'`
+host=$(tmpl HOST)
 
 stage "The install is done. What to do next:"
 

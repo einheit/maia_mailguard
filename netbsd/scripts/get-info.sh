@@ -9,6 +9,8 @@
 #   WEBSRV                the name the web interface is reached at
 #   DB_INSTALL            (a line by itself) a database server is installed
 #                         here, and the database created
+#   DBTYPE                mysql (MariaDB or MySQL) or pgsql (PostgreSQL, on
+#                         another server only)
 #   RELAY                 a relay host for outgoing mail, if one is needed
 #
 # Unattended (MAIA_INSTALL_UNATTENDED=1), nothing is asked: installer.tmpl
@@ -28,6 +30,8 @@ if [ "$UNATTENDED" = "1" ]; then
       exit 1
     fi
   done
+  # DBTYPE, DBPORT, DB_LOAD_TABLES: values they can have (installer-lib.sh)
+  tmpl_check || exit 1
   stage "Unattended install, with these parameters:"
   grep -v '^MAIAPASS=' installer.tmpl
   echo "MAIAPASS=(not shown)"
@@ -48,6 +52,7 @@ echo "Is the database server to be installed on this machine? Say no when"
 echo "Maia's database is on another server already."
 ask "Install a database server here? (y/N)"
 localdb=$(answer n)
+dbtype=mysql
 case "$localdb" in
 [yY]*) localdb=1; dbserver=localhost ;;
 *)
@@ -55,6 +60,11 @@ case "$localdb" in
   ask "The database server's address or name:"
   dbserver=$(answer "")
   [ -n "$dbserver" ] || { fail "no database server given"; exit 1; }
+  echo "Is that a MariaDB or MySQL server, or a PostgreSQL server?"
+  ask "m for MariaDB or MySQL, p for PostgreSQL (M/p):"
+  case "$(answer m)" in
+  [pP]*) dbtype=pgsql ;;
+  esac
   ;;
 esac
 
@@ -109,6 +119,7 @@ relay=$(answer "")
   echo "DBNAME=$dbname"
   echo "MAIAPASS=$pass1"
   echo "WEBSRV=$fqdn"
+  echo "DBTYPE=$dbtype"
   [ "$localdb" = 1 ] && echo "DB_INSTALL"
   [ -n "$relay" ] && echo "RELAY=$relay"
 } >installer.tmpl

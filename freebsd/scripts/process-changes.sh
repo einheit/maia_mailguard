@@ -1,44 +1,43 @@
 #!/bin/sh
+# process-changes.sh: writes maia.conf, maiad.conf and config.php in the
+# directory the installer runs in, from freebsd/cfg_template and the parameters in
+# installer.tmpl. The installer puts them in place afterwards.
+#
+# The values go through the environment to perl, so that a password with
+# "#", "/", "@", "$" or "&" in it is written as it is. A database other
+# than MySQL on 3306 gets its own connection lines (db_dsn_set,
+# installer-lib.sh).
 
-OS=`uname | tr [A-Z] [a-z]`
+. "$(dirname "$0")/installer-lib.sh"
 
-/bin/rm -f maia.conf maiad.conf config.php
+# DBTYPE, DBPORT, DB_LOAD_TABLES: values they can have
+tmpl_check || exit 1
 
-cp ${OS}/cfg_template/maia.conf.tmpl maia.conf 
-cp ${OS}/cfg_template/maiad.conf.tmpl maiad.conf 
-cp ${OS}/cfg_template/config.php.tmpl config.php
+MAIA_HOST=$(tmpl HOST)
+MAIA_DOMAIN=$(tmpl DOMAIN)
+MAIA_DBHOST=$(tmpl DBSERVER)
+MAIA_DBUSER=$(tmpl DBUSER)
+MAIA_DBNAME=$(tmpl DBNAME)
+MAIA_PASSWORD=$(tmpl MAIAPASS)
+MAIA_WEBSRV=$(tmpl WEBSRV)
+export MAIA_HOST MAIA_DOMAIN MAIA_DBHOST MAIA_DBUSER MAIA_DBNAME MAIA_PASSWORD MAIA_WEBSRV
 
-# modify the working copies of the config files in place
-HOST=`grep HOST installer.tmpl | awk -F\= '{ print $2 }'`
-FQDN=`grep FQDN installer.tmpl | awk -F\= '{ print $2 }'`
-DOMAIN=`grep DOMA installer.tmpl | awk -F\= '{ print $2 }'`
-dbhost=`grep DBSERVER installer.tmpl | awk -F\= '{ print $2 }'`
-dbuser=`grep DBUSER installer.tmpl | awk -F\= '{ print $2 }'`
-dbname=`grep DBNAME installer.tmpl | awk -F\= '{ print $2 }'`
-passwd=`grep MAIAPASS installer.tmpl | awk -F\= '{ print $2 }'`
-websrv=`grep WEBSRV installer.tmpl | awk -F\= '{ print $2 }'`
-
-export HOST FQDN DOMAIN dbhost passwd websrv
-
- echo "modifying maia base_url"
- inline-edit.sh example.com ${websrv}/maia maia.conf
-
- echo "editing HOST"
- inline-edit.sh __HOST__ $HOST maiad.conf
- echo "editing DOMAIN"
- inline-edit.sh __DOMAIN__  $DOMAIN maiad.conf
-
-for i in config.php maia.conf maiad.conf
-do
- echo "editing DBHOST"
- inline-edit.sh __DBHOST__  $dbhost $i
- echo "editing DBUSER"
- inline-edit.sh __DBUSER__  $dbuser $i
- echo "editing DBNAME"
- inline-edit.sh __DBNAME__  $dbname $i
- echo "editing PASSWORD/${passwd}"
- inline-edit.sh '__PASSWORD__'  $passwd $i
- echo "editing Cache Directory"
- inline-edit.sh '_OS_PURIFIER_CACHE_DIR_' '/var/www/cache' $i
+for f in maia.conf maiad.conf config.php; do
+  rm -f "$f"
+  if ! MAIA_FILE=$f perl -p -e '
+        s/__HOST__/$ENV{MAIA_HOST}/g;
+        s/__DOMAIN__/$ENV{MAIA_DOMAIN}/g;
+        s/__DBHOST__/$ENV{MAIA_DBHOST}/g;
+        s/__DBUSER__/$ENV{MAIA_DBUSER}/g;
+        s/__DBNAME__/$ENV{MAIA_DBNAME}/g;
+        s/__PASSWORD__/$ENV{MAIA_PASSWORD}/g;
+        s{_OS_PURIFIER_CACHE_DIR_}{/var/www/cache}g;
+        s{http://example\.com/}{http://$ENV{MAIA_WEBSRV}/maia/}g if $ENV{MAIA_FILE} eq "maia.conf";
+      ' "freebsd/cfg_template/$f.tmpl" >"$f"; then
+    fail "could not write $f"
+    exit 1
+  fi
+  chmod 600 "$f"
 done
-
+db_dsn_set maia.conf maiad.conf config.php || { fail "could not write the database connection"; exit 1; }
+ok "maia.conf, maiad.conf and config.php are written"
