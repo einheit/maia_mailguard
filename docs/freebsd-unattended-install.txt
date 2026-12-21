@@ -68,16 +68,29 @@ How
 
    MAILDOMAIN  the domain this server takes mail for; DOMAIN when the
                line is left out
-   DELIVERY    server: on to another mail server, which has the
-               mailboxes (NEXTHOP); none: Postfix's routing is left as it
-               is, for you to set (also when the line is left out)
+   DELIVERY    local: to mailboxes on this host, its system accounts,
+               with Dovecot for IMAP and POP3 and Postfix's port 587;
+               server: on to another mail server, which has the mailboxes
+               (NEXTHOP); none: Postfix's routing is left as it is, for you
+               to set (also when the line is left out)
    NEXTHOP     that mail server: its name or address, with :PORT when it
                is not 25
+   TLS_CERT    with DELIVERY=local, the certificate and its key for
+   TLS_KEY     Postfix and Dovecot, both or neither, which have to be there
+               already. Without them, the installer makes a certificate
+               signed by itself, at tls/mail.crt and tls/mail.key in Maia's
+               configuration folder, for you to replace with a real one.
 
-   With DELIVERY=server, Postfix reads the domains it takes mail for,
-   and where each one's mail goes, from Maia's database, and the
-   installer adds MAILDOMAIN there with NEXTHOP as its transport. Further
-   domains are added in the web interface. See mail-routing.txt.
+   With DELIVERY=local or server, Postfix reads the domains it takes mail
+   for, and where each one's mail goes, from Maia's database, and the
+   installer adds MAILDOMAIN there with its transport: local:, or
+   NEXTHOP. Further domains are added in the web interface. See
+   mail-routing.txt.
+
+   DELIVERY=local with the database on another server (no DB_INSTALL) is
+   done as asked, with a warning: the hosts that share the database then
+   all deliver the domain to their own accounts. (The interactive install
+   asks first.)
 
    The first eight are required.
 

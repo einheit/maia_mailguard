@@ -43,5 +43,10 @@ if [ "$(delivery)" != none ]; then
   { pf_maia_routing postconf /usr/local/etc/postfix \
       && maia_domain_route /usr/local/share/maia-mailguard/scripts/maiadbtool.pl; } || needs_attention
 fi
+# mailboxes on this host (DELIVERY=local): the certificate, Postfix's
+# delivery to ~/Maildir and its submission port, and Dovecot
+if [ "$(delivery)" = local ]; then
+  mailboxes_setup postconf /usr/local/etc/postfix/master.cf || needs_attention
+fi
 
 # the calling script needs to restart postfix after this returns

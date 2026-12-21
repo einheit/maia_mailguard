@@ -122,6 +122,12 @@ SpamAssassin itself.
   takes the domains it receives mail for, and each one's transport, from
   Maia's database, through postfix-mysql or postfix-pgsql. Further
   domains are added in the web interface. See mail-routing.txt.
+- With the answer "l" (DELIVERY=local), mail for the domain is delivered
+  to mailboxes on this host: its system accounts, each one's mail in
+  ~/Maildir. The installer installs Dovecot (dovecot-imapd and
+  dovecot-pop3d) for IMAP and POP3, and sets up Postfix's port 587 for
+  mail programs, with a TLS certificate signed by itself in /etc/maia/tls,
+  for you to replace with a real one. See mail-routing.txt.
 - clamd listens on /run/clamav/clamd.ctl, Ubuntu's own setting, which
   maiad.conf names.
 - AppArmor confines clamd on Ubuntu. Its profile lets it read amavisd-new's

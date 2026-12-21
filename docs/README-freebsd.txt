@@ -154,6 +154,12 @@ names it already; it keeps rc.conf as it was, as rc.conf-save-<number>:
   takes the domains it receives mail for, and each one's transport, from
   Maia's database. Further domains are added in the web interface. See
   mail-routing.txt.
+- With the answer "l" (DELIVERY=local), mail for the domain is delivered
+  to mailboxes on this host: its system accounts, each one's mail in
+  ~/Maildir. The installer installs Dovecot (dovecot) for IMAP and POP3,
+  and sets up Postfix's port 587 for mail programs, with a TLS certificate
+  signed by itself in /usr/local/etc/maia-mailguard/tls, for you to
+  replace with a real one. See mail-routing.txt.
 - The installer does not make Postfix the system's mailer: the sendmail
   command still runs the base system's. The postfix package's message
   says how to change that, with its mailer.conf in

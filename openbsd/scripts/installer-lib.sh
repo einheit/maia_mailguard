@@ -498,20 +498,15 @@ next_hop_transport() {
   esac
 }
 
-# delivery_check: DELIVERY, MAILDOMAIN and NEXTHOP in installer.tmpl have
+# delivery_check: DELIVERY, MAILDOMAIN, NEXTHOP, TLS_CERT and TLS_KEY in installer.tmpl have
 # values they can have, and go together. What is wrong is said, and it
 # returns 1. (tmpl_check calls it.)
 delivery_check() {
   _bad=0
   _dl=$(tmpl DELIVERY)
   case "$_dl" in
-  ""|none|server) ;;
-  local)
-    fail "installer.tmpl: DELIVERY=local, mailboxes on this host, is not in this"
-    fail "version of the installer yet: server or none"
-    _bad=1
-    ;;
-  *) fail "installer.tmpl: DELIVERY=$_dl, where it can be server or none"; _bad=1 ;;
+  ""|none|server|local) ;;
+  *) fail "installer.tmpl: DELIVERY=$_dl, where it can be local, server or none"; _bad=1 ;;
   esac
   _md=$(tmpl MAILDOMAIN)
   case "$_md" in
@@ -520,6 +515,12 @@ delivery_check() {
   *.*) ;;
   *) fail "installer.tmpl: MAILDOMAIN=$_md is not a domain name"; _bad=1 ;;
   esac
+  _tc=$(tmpl TLS_CERT)
+  _tk=$(tmpl TLS_KEY)
+  if { [ -n "$_tc" ] && [ -z "$_tk" ]; } || { [ -z "$_tc" ] && [ -n "$_tk" ]; }; then
+    fail "installer.tmpl: TLS_CERT and TLS_KEY go together: the certificate and its key"
+    _bad=1
+  fi
   _nh=$(tmpl NEXTHOP)
   if [ "$_dl" = server ] && [ -z "$_nh" ]; then
     fail "installer.tmpl: DELIVERY=server needs NEXTHOP, the mail server that"
@@ -667,6 +668,11 @@ maia_domain_route() {
   local) _tr=local: ;;
   *) _tr=$(next_hop_transport) ;;
   esac
+  if [ "$_dl" = local ] && ! grep -q -x DB_INSTALL installer.tmpl; then
+    warn "Maia's database is on another server, and the domain's transport, local:,"
+    warn "is kept there: every Maia host that uses this database delivers $_dom to"
+    warn "mailboxes of its own."
+  fi
   _have=$(perl -MDBI -e '
     our ($dsn, $username, $password);
     do($ARGV[0] =~ m{^\.?/} ? $ARGV[0] : "./$ARGV[0]");
@@ -712,6 +718,44 @@ maia_domain_route() {
   fi
 }
 
+# mailboxes_summary: for the end of an install with mailboxes on this host:
+# the certificate, which to replace when it signs itself, and where; how a
+# mailbox is added; and the web interface's logins
+mailboxes_summary() {
+  _ver=$(dovecot --version 2>/dev/null | sed 's/^\([0-9]*\.[0-9]*\).*/\1/')
+  case "$_ver" in
+  2.3|2.2) _dvs="ssl_cert and ssl_key" ;;
+  *) _dvs="ssl_server_cert_file and ssl_server_key_file" ;;
+  esac
+  stage "The TLS certificate for mail programs and other mail servers"
+  if tls_self_signed; then
+    warn "The certificate is signed by itself: mail programs warn about it, and ask"
+    warn "whether to trust it. Arrange a certificate for $(tmpl FQDN) from a"
+    warn "certificate authority (Let's Encrypt, for one), and put it and its key here:"
+  else
+    echo "The certificate and its key:"
+  fi
+  echo "  certificate: $(tls_cert)"
+  echo "  key:         $(tls_key)"
+  echo "Postfix and Dovecot read them at these paths. To keep them elsewhere instead,"
+  echo "change the paths: smtpd_tls_cert_file and smtpd_tls_key_file in"
+  echo "$(postconf -h config_directory)/main.cf, and $_dvs in"
+  echo "$(dovecot_conf_dir)/dovecot.conf. Restart Postfix and Dovecot afterwards."
+  echo
+  echo "A mailbox is a system account. To add one, with its password:"
+  if [ "$(uname -s)" = FreeBSD ]; then
+    echo "  pw useradd NAME -m -s /usr/sbin/nologin && passwd NAME"
+  else
+    echo "  useradd -m -s /sbin/nologin NAME && passwd NAME"
+  fi
+  echo "Its address is NAME@$(mail_domain)."
+  echo
+  echo "Maia's web interface takes the same logins, checked by Dovecot: the"
+  echo "mailbox's address and password. The first administrator registers at its"
+  echo "login.php?super=register, once logged in."
+  echo
+}
+
 # maia_routing_summary: where filtered mail goes, for the end of the install
 maia_routing_summary() {
   case "$(delivery)" in
@@ -720,7 +764,12 @@ maia_routing_summary() {
     echo "(its transport in Maia's database: $(next_hop_transport))."
     ;;
   local)
-    echo "Mail for $(mail_domain) is filtered here and delivered to mailboxes on this host."
+    echo "Mail for $(mail_domain) is filtered here and delivered to mailboxes on this host:"
+    echo "each system account's ~/Maildir. Mail programs read it over IMAP (ports 143"
+    echo "and 993) or POP3 (110 and 995), and send mail through port 587, logged in"
+    echo "with the account's name and password. Port 25 takes mail from other servers."
+    echo
+    mailboxes_summary
     ;;
   *) return 0 ;;
   esac
@@ -730,6 +779,344 @@ maia_routing_summary() {
   echo "change in Postfix. A transport of local: delivers to this host's mailboxes;"
   echo "smtp:[mail.example.com]:25 sends the mail on to that server."
   echo
+}
+
+# maia_conf_dir: the folder of Maia's configuration on this system
+maia_conf_dir() {
+  if [ "$(uname -s)" = FreeBSD ]; then
+    echo /usr/local/etc/maia-mailguard
+  else
+    echo /etc/maia
+  fi
+}
+
+# tls_cert, tls_key: the certificate and key that Postfix and Dovecot use
+# for mailboxes on this host (DELIVERY=local): TLS_CERT and TLS_KEY in
+# installer.tmpl, or else tls/mail.crt and tls/mail.key in Maia's
+# configuration folder, which tls_setup makes
+tls_cert() {
+  _tc=$(tmpl TLS_CERT)
+  [ -n "$_tc" ] || _tc=$(maia_conf_dir)/tls/mail.crt
+  echo "$_tc"
+}
+tls_key() {
+  _tk=$(tmpl TLS_KEY)
+  [ -n "$_tk" ] || _tk=$(maia_conf_dir)/tls/mail.key
+  echo "$_tk"
+}
+
+# tls_self_signed: whether the certificate is one that signs itself
+tls_self_signed() {
+  [ "$(openssl x509 -noout -subject -in "$(tls_cert)" 2>/dev/null | sed 's/^subject= *//')" = \
+    "$(openssl x509 -noout -issuer -in "$(tls_cert)" 2>/dev/null | sed 's/^issuer= *//')" ]
+}
+
+# tls_setup: the certificate and key are there. Those that installer.tmpl
+# names (TLS_CERT, TLS_KEY) are used as they are. Otherwise a certificate
+# for this host's full name, signed by itself, is made, unless there is one
+# already: one that is there is never replaced. The key is root's, mode
+# 600.
+tls_setup() {
+  _crt=$(tls_cert)
+  _key=$(tls_key)
+  if [ -n "$(tmpl TLS_CERT)" ]; then
+    if [ -r "$_crt" ] && [ -r "$_key" ]; then
+      ok "the certificate is $_crt, its key $_key (installer.tmpl)"
+      return 0
+    fi
+    fail "installer.tmpl names a certificate and key that are not there: $_crt, $_key"
+    return 1
+  fi
+  if [ -s "$_crt" ] && [ -s "$_key" ]; then
+    ok "the certificate $_crt is there already: kept"
+    return 0
+  fi
+  _fqdn=$(tmpl FQDN)
+  install -d -m 755 "$(dirname "$_crt")" || return 1
+  rm -f "$_crt" "$_key"
+  # openssl's own configuration file is not on every system (NetBSD has
+  # none), and LibreSSL's openssl has no -addext: this one has all it needs
+  _cnf=$(mktemp) || return 1
+  cat >"$_cnf" <<CNF
+[req]
+prompt = no
+distinguished_name = dn
+x509_extensions = ext
+[dn]
+CN = $_fqdn
+[ext]
+subjectAltName = DNS:$_fqdn
+CNF
+  (
+    umask 077
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$_cnf" \
+      -keyout "$_key" -out "$_crt" >"$_cnf.log" 2>&1
+  ) || { fail "the certificate could not be made: $(tail -n 3 "$_cnf.log")"; rm -f "$_cnf" "$_cnf.log"; return 1; }
+  rm -f "$_cnf" "$_cnf.log"
+  chmod 600 "$_key"
+  chmod 644 "$_crt"
+  ok "a certificate for $_fqdn, signed by itself, is in $_crt"
+}
+
+# dovecot_conf_dir: the folder of Dovecot's configuration on this system
+dovecot_conf_dir() {
+  case "$(uname -s)" in
+  FreeBSD) echo /usr/local/etc/dovecot ;;
+  NetBSD) echo /usr/pkg/etc/dovecot ;;
+  *) echo /etc/dovecot ;;
+  esac
+}
+
+# ipv6_here: whether this host has IPv6 (some containers and jails do not,
+# and a server that listens on :: then does not start)
+ipv6_here() {
+  if [ -e /proc/net/if_inet6 ]; then
+    [ -s /proc/net/if_inet6 ]
+  elif [ "$(uname -s)" = Linux ]; then
+    return 1
+  else
+    ifconfig -a 2>/dev/null | grep -q 'inet6 '
+  fi
+}
+
+# dovecot_install: Dovecot, for IMAP and POP3, from the system's packages
+dovecot_install() {
+  case "$(uname -s)" in
+  FreeBSD) pkg install -y dovecot ;;
+  OpenBSD) pkg_add -I dovecot-- ;;
+  NetBSD) pkgin_all dovecot ;;
+  *)
+    if command -v apt-get >/dev/null 2>&1; then
+      apt-get install -y dovecot-imapd dovecot-pop3d
+    elif command -v dnf >/dev/null 2>&1; then
+      dnf install -y dovecot
+    elif command -v yum >/dev/null 2>&1; then
+      yum install -y dovecot
+    elif command -v pacman >/dev/null 2>&1; then
+      pacman -S --noconfirm --needed dovecot
+    fi
+    ;;
+  esac
+  command -v dovecot >/dev/null 2>&1 || { fail "Dovecot could not be installed"; return 1; }
+}
+
+# dovecot_setup POSTCONF: Dovecot's configuration, written whole: IMAP and
+# POP3 for this host's system accounts, their mail in ~/Maildir, logins
+# checked as the system checks them (PAM; BSD authentication on OpenBSD),
+# TLS with tls_cert and tls_key, and a login service for Postfix's
+# submission port, in Postfix's queue folder (private/auth). Dovecot 2.3
+# and 2.4 write their settings differently: the one installed is asked. The
+# package's own dovecot.conf is kept beside it, as
+# dovecot.conf-save-<number>; its conf.d is no longer read.
+dovecot_setup() {
+  _pc=$1
+  _dir=$(dovecot_conf_dir)
+  _ver=$(dovecot --version 2>/dev/null | sed 's/^\([0-9]*\.[0-9]*\).*/\1/')
+  _owner=$($_pc -h mail_owner)
+  _grp=$(id -gn "$_owner" 2>/dev/null)
+  _sock="$($_pc -h queue_directory)/private/auth"
+  _os=$(uname -s)
+  install -d -m 755 "$_dir" || return 1
+  if [ -f "$_dir/dovecot.conf" ] && ! grep -q "^# Written by Maia's installer" "$_dir/dovecot.conf"; then
+    cp -p "$_dir/dovecot.conf" "$_dir/dovecot.conf-save-$$"
+  fi
+  {
+    echo "# Written by Maia's installer (dovecot_setup, installer-lib.sh): IMAP"
+    echo "# and POP3 for this host's system accounts, their mail in ~/Maildir,"
+    echo "# where Postfix delivers it, and the login service for Postfix's"
+    echo "# submission port (587). The certificate and key are those of"
+    echo "# Postfix: put the host's own at those paths, or change the paths."
+    case "$_ver" in
+    2.3|2.2) ;;
+    *)
+      # Dovecot 2.4 takes these two first, before any other setting
+      echo "dovecot_config_version = 2.4.0"
+      echo "dovecot_storage_version = 2.4.0"
+      ;;
+    esac
+    if ipv6_here; then
+      echo "listen = *, ::"
+    else
+      echo "listen = *"
+    fi
+    case "$_ver" in
+    2.3|2.2)
+      echo "protocols = imap pop3"
+      echo "mail_location = maildir:~/Maildir"
+      case "$_os" in
+      OpenBSD)
+        echo "mmap_disable = yes"
+        echo "passdb {"
+        echo "  driver = bsdauth"
+        echo "}"
+        ;;
+      Linux)
+        echo "passdb {"
+        echo "  driver = pam"
+        echo "}"
+        ;;
+      *)
+        # FreeBSD and NetBSD have no PAM service named dovecot: imap's,
+        # for every login (IMAP, POP3, and Postfix's on port 587)
+        echo "passdb {"
+        echo "  driver = pam"
+        echo "  args = imap"
+        echo "}"
+        ;;
+      esac
+      echo "userdb {"
+      echo "  driver = passwd"
+      echo "}"
+      echo "ssl = yes"
+      echo "ssl_cert = <$(tls_cert)"
+      echo "ssl_key = <$(tls_key)"
+      echo "disable_plaintext_auth = yes"
+      ;;
+    *)
+      echo "protocols = imap pop3"
+      echo "mail_driver = maildir"
+      echo "mail_path = ~/Maildir"
+      echo "passdb pam {"
+      echo "}"
+      echo "userdb passwd {"
+      echo "}"
+      echo "ssl = yes"
+      echo "ssl_server_cert_file = $(tls_cert)"
+      echo "ssl_server_key_file = $(tls_key)"
+      echo "auth_allow_cleartext = no"
+      ;;
+    esac
+    echo "auth_mechanisms = plain login"
+    echo "service auth {"
+    echo "  unix_listener $_sock {"
+    echo "    mode = 0660"
+    echo "    user = $_owner"
+    echo "    group = $_grp"
+    echo "  }"
+    echo "}"
+  } >"$_dir/dovecot.conf.maia-new" || return 1
+  mv -f "$_dir/dovecot.conf.maia-new" "$_dir/dovecot.conf"
+  if ! _err=$(doveconf -n 2>&1 >/dev/null) || [ -n "$_err" ]; then
+    fail "Dovecot's configuration, $_dir/dovecot.conf, is not right: $_err"
+    return 1
+  fi
+  ok "Dovecot $_ver: IMAP and POP3 for this host's accounts, their mail in ~/Maildir"
+}
+
+# dovecot_start: Dovecot set to start at boot, and started (or restarted).
+# What starting it says goes through a file: started by an rc script,
+# Dovecot keeps the output it was started with open (NetBSD's), and a pipe
+# that the installer's output goes into (./install | tee) would never end.
+dovecot_start() {
+  _log=$(mktemp) || return 1
+  case "$(uname -s)" in
+  FreeBSD)
+    sysrc dovecot_enable=YES >/dev/null
+    if service dovecot status >/dev/null 2>&1; then
+      service dovecot restart </dev/null >"$_log" 2>&1
+    else
+      service dovecot start </dev/null >"$_log" 2>&1
+    fi
+    ;;
+  OpenBSD)
+    rcctl enable dovecot
+    rcctl restart dovecot </dev/null >"$_log" 2>&1 || rcctl start dovecot </dev/null >"$_log" 2>&1
+    ;;
+  NetBSD)
+    if [ ! -f /etc/rc.d/dovecot ]; then
+      install -o root -g wheel -m 555 /usr/pkg/share/examples/rc.d/dovecot /etc/rc.d/dovecot || { rm -f "$_log"; return 1; }
+    fi
+    grep -v '^dovecot=' /etc/rc.conf >/etc/rc.conf.maia-new
+    echo "dovecot=YES" >>/etc/rc.conf.maia-new
+    cat /etc/rc.conf.maia-new >/etc/rc.conf
+    rm -f /etc/rc.conf.maia-new
+    if /etc/rc.d/dovecot status >/dev/null 2>&1; then
+      /etc/rc.d/dovecot restart </dev/null >"$_log" 2>&1
+    else
+      /etc/rc.d/dovecot start </dev/null >"$_log" 2>&1
+    fi
+    ;;
+  *)
+    systemctl enable dovecot >/dev/null 2>&1
+    systemctl restart dovecot </dev/null >"$_log" 2>&1
+    ;;
+  esac
+  _st=$?
+  cat "$_log"
+  rm -f "$_log"
+  return $_st
+}
+
+# pf_mailboxes POSTCONF MASTERCF: Postfix delivers the local domains' mail
+# to ~/Maildir, offers TLS with tls_cert and tls_key on port 25, and takes
+# mail from mail programs on port 587 (submission): TLS first, then a login
+# (checked by Dovecot), with no mail taken without one. The submission
+# service is added to master.cf once, between "begin maia submission" and
+# "end maia submission".
+pf_mailboxes() {
+  _pc=$1
+  _mcf=$2
+  $_pc -e "home_mailbox = Maildir/"
+  $_pc -e "mailbox_command ="
+  $_pc -e "smtpd_tls_cert_file = $(tls_cert)"
+  $_pc -e "smtpd_tls_key_file = $(tls_key)"
+  $_pc -e "smtpd_tls_security_level = may"
+  if ! grep -q '^# begin maia submission' "$_mcf"; then
+    cp -p "$_mcf" "$_mcf-save-$$"
+    cat >>"$_mcf" <<'SUBMISSION'
+#
+# begin maia submission
+#
+submission inet n       -       n       -       -       smtpd
+    -o syslog_name=postfix/submission
+    -o smtpd_tls_security_level=encrypt
+    -o smtpd_sasl_auth_enable=yes
+    -o smtpd_sasl_type=dovecot
+    -o smtpd_sasl_path=private/auth
+    -o smtpd_tls_auth_only=yes
+    -o smtpd_client_restrictions=permit_sasl_authenticated,reject
+    -o smtpd_relay_restrictions=permit_sasl_authenticated,reject
+#
+# end maia submission
+#
+SUBMISSION
+  fi
+  ok "Postfix delivers to ~/Maildir, and takes mail from mail programs on port 587"
+}
+
+# maia_auth_imap FILE: the web interface's logins (config.php, FILE) checked
+# by Dovecot on this host, over IMAP: a mailbox's address and password log
+# in to Maia, which makes its account on the first login
+maia_auth_imap() {
+  perl -i -p -e '
+    s/^(\s*\$auth_method\s*=\s*)"internal";/$1"imap";/;
+    s/^(\s*\$auth_imap_host\s*=\s*)"localhost";/$1"127.0.0.1";/;' "$1"
+  grep -q '^[[:space:]]*\$auth_method[[:space:]]*=[[:space:]]*"imap";' "$1"
+}
+
+# mailboxes_setup POSTCONF MASTERCF: mailboxes on this host (DELIVERY=local):
+# the certificate, Postfix's delivery and submission port, and Dovecot
+mailboxes_setup() {
+  stage "Mailboxes on this host: Postfix delivers, Dovecot serves IMAP and POP3"
+  tls_setup || return 1
+  pf_mailboxes "$1" "$2" || return 1
+  dovecot_install || return 1
+  dovecot_setup "$1" || return 1
+  # Dovecot's login service for Postfix is a socket in Postfix's queue
+  # folder, in private/: Postfix makes that folder when it first starts or is
+  # checked, and some of its packages leave it to then (Debian 13's)
+  if [ ! -d "$($1 -h queue_directory)/private" ]; then
+    "$($1 -h command_directory)/postfix" check || return 1
+  fi
+  dovecot_start || { fail "Dovecot did not start"; return 1; }
+  # firewalld, where it runs (the RHEL family): the mail programs' ports
+  if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+    for _s in submission imap imaps pop3 pop3s; do
+      firewall-cmd --permanent --add-service "$_s" >/dev/null
+    done
+    firewall-cmd --reload >/dev/null
+    ok "firewalld lets the mail programs' ports through (submission, imap, imaps, pop3, pop3s)"
+  fi
 }
 
 # db_reachable: an install whose database is on another server (no

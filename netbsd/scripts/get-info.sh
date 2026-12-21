@@ -11,9 +11,10 @@
 #                         here, and the database created
 #   DBTYPE                mysql (MariaDB or MySQL) or pgsql (PostgreSQL, on
 #                         another server only)
-#   DELIVERY              where filtered mail goes: server (on to another
-#                         mail server, NEXTHOP), or none (Postfix's routing
-#                         is left as it is)
+#   DELIVERY              where filtered mail goes: local (to mailboxes on
+#                         this host), server (on to another mail server,
+#                         NEXTHOP), or none (Postfix's routing is left as it
+#                         is)
 #   NEXTHOP               that mail server: a name or address, with :PORT
 #                         when not 25
 #
@@ -112,16 +113,31 @@ domain=$(answer "$domain")
 # where filtered mail goes (DELIVERY): no default, one has to be picked
 echo
 echo "Where does mail for $domain go once it is filtered?"
+echo "  l  to mailboxes on this host: its system accounts, which mail programs"
+echo "     read with IMAP or POP3 (Dovecot), and send through port 587"
 echo "  s  on to another mail server, which has the mailboxes"
 echo "  n  nowhere that the installer sets: Postfix's routing is left as it is"
 delivery=
 while [ -z "$delivery" ]; do
-  ask "s or n:"
+  ask "l, s or n:"
   case "$(answer "")" in
+  [lL]*) delivery=local ;;
   [sS]*) delivery=server ;;
   [nN]*) delivery=none ;;
-  *) echo "type s or n" ;;
+  *) echo "type l, s or n" ;;
   esac
+  # mailboxes here, with the database elsewhere: the transport, local:, is
+  # kept in the database, for every Maia host that uses it
+  if [ "$delivery" = local ] && [ "$localdb" = 0 ]; then
+    warn "Maia's database is on another server, and the domain's transport, local:,"
+    warn "is kept there: every Maia host that uses this database delivers"
+    warn "$domain to mailboxes of its own."
+    ask "Mailboxes on this host all the same? (y/N)"
+    case "$(answer n)" in
+    [yY]*) ;;
+    *) delivery= ;;
+    esac
+  fi
 done
 nexthop=
 while [ "$delivery" = server ] && [ -z "$nexthop" ]; do
