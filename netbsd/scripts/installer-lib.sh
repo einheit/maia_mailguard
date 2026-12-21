@@ -748,7 +748,8 @@ mailboxes_summary() {
   else
     echo "  useradd -m -s /sbin/nologin NAME && passwd NAME"
   fi
-  echo "Its address is NAME@$(mail_domain)."
+  echo "Its address is NAME@$(mail_domain). Mail programs log in with NAME, or"
+  echo "with the address: NAME@$(mail_domain)."
   echo
   echo "Maia's web interface takes the same logins, checked by Dovecot: the"
   echo "mailbox's address and password. The first administrator registers at its"
@@ -987,6 +988,22 @@ dovecot_setup() {
       ;;
     esac
     echo "auth_mechanisms = plain login"
+    # logins as the account's name, or its address at the mail domain, in
+    # any case: Dovecot drops the domain only when it is the mail domain
+    _md=$(mail_domain | tr 'A-Z' 'a-z')
+    _re=$(printf '%s' "$_md" | sed 's/[.]/[.]/g')
+    echo "# Logins: an account's name, or its address at $_md, in any case"
+    echo "# (NAME or NAME@$_md). An address at any other domain is refused."
+    case "$_ver" in
+    2.3|2.2)
+      echo "# For more domains: %{if;%Ld;~;^($_re|other[.]example)\$;%Ln;%Lu}"
+      echo "auth_username_format = %{if;%Ld;eq;$_md;%Ln;%Lu}"
+      ;;
+    *)
+      echo "# For more domains: ^(.*)@($_re|other[.]example)\$ in the expression"
+      echo "auth_username_format = %{user | lower | regexp(\"^(.*)@$_re\$\", \"\\\\1\")}"
+      ;;
+    esac
     echo "service auth {"
     echo "  unix_listener $_sock {"
     echo "    mode = 0660"
