@@ -270,6 +270,9 @@ host=$(tmpl HOST)
 
 stage "The install is done. What to do next:"
 
+# where filtered mail goes, and how a domain is added (installer-lib.sh)
+maia_routing_summary
+
 echo	"any other site specific MTA configuration can be applied now - "
 echo
 echo

@@ -5,7 +5,6 @@
 . "$(dirname "$0")/installer-lib.sh"
 
 mydbpass=""
-needsmarthost=0
 localdb=0
 
 # Unattended install: with MAIA_INSTALL_UNATTENDED=1 nothing is asked, and
@@ -80,17 +79,40 @@ echo
 echo
 
 #
-# get short hostname, domain name, and relayhost
+# get short hostname, domain name, the mail domain and where its mail goes
 #
 
 shost=`hostname -s`
 fqdn=`hostname -f`
 domain=`echo $fqdn | sed s/${shost}\.//g`
   
-echo "does this server require an smtp relayhost/smarthost?"
-ask "enter relayhost if required, otherwise just press enter:"
-read smarthost
-[ "${smarthost}X" == "X" ] || needsmarthost=1
+echo "The mail domain: the domain this server takes mail for (user@$domain)."
+ask "mail domain (Enter for $domain):"
+read maildomain
+[ -n "$maildomain" ] || maildomain=$domain
+echo
+
+# where filtered mail goes (DELIVERY): no default, one has to be picked
+echo "Where does mail for $maildomain go once it is filtered?"
+echo "  s  on to another mail server, which has the mailboxes"
+echo "  n  nowhere that the installer sets: Postfix's routing is left as it is"
+delivery=
+while [ -z "$delivery" ]; do
+  ask "s or n:"
+  read junk
+  case "$junk" in
+  [sS]*) delivery=server ;;
+  [nN]*) delivery=none ;;
+  *) echo "type s or n" ;;
+  esac
+done
+nexthop=
+if [ "$delivery" = server ]; then
+  while [ -z "$nexthop" ]; do
+    ask "that mail server's name or address (with :PORT when not 25):"
+    read nexthop
+  done
+fi
 echo
 
 #
@@ -118,11 +140,12 @@ echo
 echo "password for maia db: $mydbpass"
 echo
 
-if [ $needsmarthost == 1 ]; then
-  echo "SMTP smarthost: $smarthost"
-else
-  echo "no SMTP smarthost set"
-fi
+echo "mail domain: $maildomain"
+echo
+case "$delivery" in
+server) echo "filtered mail goes on to: $nexthop" ;;
+*) echo "filtered mail goes: where Postfix's own settings send it" ;;
+esac
 
 #
 # final confirmation -
@@ -137,9 +160,11 @@ echo "DBNAME=$dbname" >> installer.tmpl
 echo "MAIAPASS=$mydbpass" >> installer.tmpl
 echo "WEBSRV=$fqdn" >> installer.tmpl
 echo "DBTYPE=$dbtype" >> installer.tmpl
+echo "MAILDOMAIN=$maildomain" >> installer.tmpl
+echo "DELIVERY=$delivery" >> installer.tmpl
+[ -n "$nexthop" ] && echo "NEXTHOP=$nexthop" >> installer.tmpl
 
 [ $localdb == 1 ] && echo "DB_INSTALL" >> installer.tmpl
-[ $needsmarthost == 1 ] && echo "RELAY=$smarthost" >> installer.tmpl
 
 stage "Installation parameters"
 cat installer.tmpl

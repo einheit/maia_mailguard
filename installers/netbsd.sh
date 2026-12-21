@@ -229,7 +229,9 @@ stage "Setting up Postfix"
 # pkgsrc's, as its package's notes say. The two share the queue,
 # /var/spool/postfix. pkgsrc's configuration is in /usr/pkg/etc/postfix:
 # what was set in /etc/postfix is not carried over.
-pkgin_all postfix || { fail "Postfix could not be installed from pkgsrc"; needs_attention; }
+# with its module for lookups in Maia's database, of its type: postfix-mysql
+# or postfix-pgsql
+pkgin_all postfix "postfix-$(db_type)" || { fail "Postfix could not be installed from pkgsrc"; needs_attention; }
 pf_dir=/usr/pkg/etc/postfix
 pf_conf() { /usr/pkg/sbin/postconf -c "$pf_dir" "$@"; }
 if /usr/sbin/postfix status >/dev/null 2>&1; then
@@ -312,6 +314,14 @@ if ! grep -q '^smtp[[:space:]][[:space:]]*inet' $pf_dir/master.cf; then
   ok "Postfix's smtpd listens on port 25"
 fi
 /usr/pkg/bin/newaliases || warn "newaliases failed: $(pf_conf -h alias_database) may need a look"
+# where filtered mail goes (DELIVERY in installer.tmpl): the domains Postfix
+# takes mail for, and each one's transport, from Maia's maia_domains table,
+# with this host's mail domain in it
+if [ "$(delivery)" != none ]; then
+  stage "Mail for $(mail_domain): Postfix takes it from Maia's database"
+  { pf_maia_routing pf_conf $pf_dir \
+      && maia_domain_route /var/lib/maia/scripts/maiadbtool.pl; } || needs_attention
+fi
 # what Postfix will run with
 cf=$(pf_conf -h content_filter)
 if [ "$cf" = "maia:[127.0.0.1]:10024" ]; then
@@ -374,6 +384,9 @@ fi || fail "Postfix did not start"
 /etc/rc.d/apache restart || fail "Apache did not start: httpd -t checks its configuration"
 
 stage "The install is done. What to do next:"
+
+# where filtered mail goes, and how a domain is added (installer-lib.sh)
+maia_routing_summary
 echo "configtest.pl checks what maiad and the scripts need:"
 echo "  su -m _maia -c /var/lib/maia/scripts/configtest.pl"
 echo

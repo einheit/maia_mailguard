@@ -25,6 +25,9 @@ echo
 
 OS='linux'
 
+# the messages, installer.tmpl's settings, and Postfix's part of them
+. ./linux/scripts/installer-lib.sh
+
 cp /etc/postfix/main.cf /etc/postfix/main.cf-save-$$
 cp /etc/postfix/master.cf /etc/postfix/master.cf-save-$$
 
@@ -44,10 +47,7 @@ else
   postconf -e inet_interfaces=all
   postconf -e content_filter=maia:[127.0.0.1]:10024
   # messages of up to 25 MB, as maiad takes (installer-lib.sh)
-  if [ -f ./linux/scripts/installer-lib.sh ]; then
-    . ./linux/scripts/installer-lib.sh
-    pf_message_size postconf
-  fi
+  pf_message_size postconf
 fi
 
 # need to add headers to the emails from maia
@@ -59,8 +59,32 @@ domain=$(sed -n 's/^DOMAIN=//p' installer.tmpl | head -n 1)
 postconf -e myhostname=${hostname}
 postconf -e mydomain=${domain}
 
-# do we need to add a relayhost?
-relayhost=$(sed -n 's/^RELAY=//p' installer.tmpl | head -n 1)
+# a relayhost for outgoing mail, if installer.tmpl names one (RELAY)
+relayhost=$(tmpl RELAY)
 [ -n "$relayhost" ] && postconf -e "relayhost=$relayhost"
+
+if [ $web_only = 0 ]; then
+  # Postfix's lookups in Maia's database, of its type: postfix-mysql or
+  # postfix-pgsql, by the same names on Debian, Ubuntu, the RHEL family
+  # and Arch
+  pf_lookups=postfix-$(db_type)
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get install -y "$pf_lookups"
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y "$pf_lookups"
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y "$pf_lookups"
+  elif command -v pacman >/dev/null 2>&1; then
+    pacman -S --noconfirm --needed "$pf_lookups"
+  fi
+  # where filtered mail goes (DELIVERY in installer.tmpl): the domains
+  # Postfix takes mail for, and each one's transport, from Maia's
+  # maia_domains table, with this host's mail domain in it
+  if [ "$(delivery)" != none ]; then
+    stage "Mail for $(mail_domain): Postfix takes it from Maia's database"
+    { pf_maia_routing postconf /etc/postfix \
+        && maia_domain_route /var/lib/maia/scripts/maiadbtool.pl; } || needs_attention
+  fi
+fi
 
 # the calling script needs to restart postfix after this returns

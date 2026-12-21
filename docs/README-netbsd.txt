@@ -194,7 +194,13 @@ After a pkgsrc upgrade of one of those packages, compare its script in
   /etc/postfix is not carried over: set it again in /usr/pkg/etc/postfix.
   Postfix hands mail to maiad on 127.0.0.1:10024 and takes it back on
   127.0.0.1:10025, as on the other platforms (the maia_config lines in
-  /usr/pkg/etc/postfix/master.cf).
+  /usr/pkg/etc/postfix/master.cf). Its module for lookups in Maia's
+  database, postfix-mysql or postfix-pgsql, is installed with it.
+- Where filtered mail goes: with the answer "s" to the installer's
+  question (DELIVERY=server), on to another mail server, and Postfix
+  takes the domains it receives mail for, and each one's transport, from
+  Maia's database. Further domains are added in the web interface. See
+  mail-routing.txt.
 
   Mind root's PATH: NetBSD's /root/.profile puts the base system first
   (/sbin:/usr/sbin:/bin:/usr/bin:/usr/pkg/sbin:/usr/pkg/bin), so postconf,
@@ -277,7 +283,8 @@ itself after asking its questions:
   MAIAPASS=the-database-password
   WEBSRV=mx.example.com
   DB_INSTALL
-  RELAY=smtp.example.com
+  DELIVERY=server
+  NEXTHOP=mail.example.com
 
   HOST      the short host name
   FQDN      the fully qualified host name
@@ -289,9 +296,17 @@ itself after asking its questions:
   WEBSRV    the name the web interface is reached at
 
 DB_INSTALL, a line by itself, installs MariaDB here and creates the
-database. Leave it out when the database is on another server. RELAY
-names a relay host for outgoing mail; leave it out when none is needed.
+database. Leave it out when the database is on another server.
 ROOTPASS, if MariaDB's root account has a password, gives it.
+
+DELIVERY says where filtered mail goes: server, on to another mail server
+that has the mailboxes, NEXTHOP (its name or address, with :PORT when it
+is not 25); or none, Postfix's routing left as it is, for you to set (also
+when the line is left out). With DELIVERY=server, Postfix reads the
+domains it takes mail for, and where each one's mail goes, from Maia's
+database, and the installer adds DOMAIN there with NEXTHOP as its
+transport. Further domains are added in the web interface. See
+mail-routing.txt.
 
 For a database on another server, DBTYPE is mysql for MariaDB or MySQL
 (also when the line is left out) or pgsql for PostgreSQL, and DBPORT the

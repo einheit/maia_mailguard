@@ -190,9 +190,10 @@ fi
 /var/lib/maia/scripts/load-sa-rules.pl || warn "load-sa-rules.pl could not load the rules into the database"
 
 stage "Setting up Postfix"
-# Postfix 3.11 ("stable"), without a flavour. postfix-enable points the
-# mail programs (/etc/mailer.conf) at it; OpenBSD's own smtpd is stopped.
-pkg_add -I postfix--%stable
+# Postfix 3.11 ("stable"), in the flavour with lookups in Maia's database,
+# mysql or pgsql. postfix-enable points the mail programs (/etc/mailer.conf)
+# at it; OpenBSD's own smtpd is stopped.
+pkg_add -I "postfix--$(db_type)%stable"
 pkg_info -e 'postfix-*' >/dev/null 2>&1 || { fail "Postfix could not be installed"; needs_attention; }
 /usr/local/sbin/postfix-enable >/dev/null
 rcctl stop smtpd >/dev/null 2>&1
@@ -245,6 +246,14 @@ maia    unix    -       -       n       -       2       lmtp
 MASTER
 fi
 newaliases
+# where filtered mail goes (DELIVERY in installer.tmpl): the domains Postfix
+# takes mail for, and each one's transport, from Maia's maia_domains table,
+# with this host's mail domain in it
+if [ "$(delivery)" != none ]; then
+  stage "Mail for $(mail_domain): Postfix takes it from Maia's database"
+  { pf_maia_routing postconf /etc/postfix \
+      && maia_domain_route /var/lib/maia/scripts/maiadbtool.pl; } || needs_attention
+fi
 rcctl enable postfix
 
 . ./openbsd/scripts/web-packages.sh
@@ -284,6 +293,9 @@ rcctl restart php83_fpm || fail "php-fpm did not start"
 rcctl restart httpd || fail "httpd did not start: httpd -n checks /etc/httpd.conf"
 
 stage "The install is done. What to do next:"
+
+# where filtered mail goes, and how a domain is added (installer-lib.sh)
+maia_routing_summary
 echo "configtest.pl checks what maiad and the scripts need:"
 echo "  su -s /bin/sh _maia -c /var/lib/maia/scripts/configtest.pl"
 echo

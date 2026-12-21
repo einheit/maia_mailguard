@@ -181,6 +181,11 @@ All are enabled at boot.
   between begin_maia_config and end_maia_config in /etc/postfix/master.cf.
   The installer keeps main.cf and master.cf as they were beside them, as
   main.cf-save-<number> and master.cf-save-<number>.
+- Where filtered mail goes: with the answer "s" to the installer's
+  question (DELIVERY=server), on to another mail server, and Postfix
+  takes the domains it receives mail for, and each one's transport, from
+  Maia's database, through postfix-mysql or postfix-pgsql. Further
+  domains are added in the web interface. See mail-routing.txt.
 - clamd: the installer replaces /etc/clamd.d/scan.conf with its own
   (linux/extras/scan.conf-rocky-9), keeping the old one beside it as
   scan.conf-<date>. clamd runs as clamscan and listens on

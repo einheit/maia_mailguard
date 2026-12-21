@@ -111,11 +111,18 @@ The services
 
 They start at boot: rcctl enable has been run for each.
 
-- Postfix 3.11 from packages (postfix--%stable) takes over mail from
-  OpenBSD's own smtpd, which is stopped and disabled: postfix-enable,
-  from the package, points /etc/mailer.conf at it. Postfix hands mail to
-  maiad on 127.0.0.1:10024 and takes it back on 127.0.0.1:10025, as on
-  the other platforms (the maia_config lines in /etc/postfix/master.cf).
+- Postfix 3.11 from packages, in its flavour with lookups in Maia's
+  database (postfix--mysql%stable or postfix--pgsql%stable), takes over
+  mail from OpenBSD's own smtpd, which is stopped and disabled:
+  postfix-enable, from the package, points /etc/mailer.conf at it. Postfix
+  hands mail to maiad on 127.0.0.1:10024 and takes it back on
+  127.0.0.1:10025, as on the other platforms (the maia_config lines in
+  /etc/postfix/master.cf).
+- Where filtered mail goes: with the answer "s" to the installer's
+  question (DELIVERY=server), on to another mail server, and Postfix
+  takes the domains it receives mail for, and each one's transport, from
+  Maia's database. Further domains are added in the web interface. See
+  mail-routing.txt.
 - clamd listens on /var/db/clamav/clamd.sock, set in /etc/clamd.conf, in
   the _clamav group, mode 660 (LocalSocketGroup, LocalSocketMode). maiad
   is started as root and keeps only the groups maiad.conf's $daemon_group
@@ -204,7 +211,8 @@ itself after asking its questions:
   MAIAPASS=the-database-password
   WEBSRV=mx.example.com
   DB_INSTALL
-  RELAY=smtp.example.com
+  DELIVERY=server
+  NEXTHOP=mail.example.com
 
   HOST      the short host name
   FQDN      the fully qualified host name
@@ -216,9 +224,17 @@ itself after asking its questions:
   WEBSRV    the name the web interface is reached at
 
 DB_INSTALL, a line by itself, installs MariaDB here and creates the
-database. Leave it out when the database is on another server. RELAY
-names a relay host for outgoing mail; leave it out when none is needed.
+database. Leave it out when the database is on another server.
 ROOTPASS, if MariaDB's root account has a password, gives it.
+
+DELIVERY says where filtered mail goes: server, on to another mail server
+that has the mailboxes, NEXTHOP (its name or address, with :PORT when it
+is not 25); or none, Postfix's routing left as it is, for you to set (also
+when the line is left out). With DELIVERY=server, Postfix reads the
+domains it takes mail for, and where each one's mail goes, from Maia's
+database, and the installer adds DOMAIN there with NEXTHOP as its
+transport. Further domains are added in the web interface. See
+mail-routing.txt.
 
 For a database on another server, DBTYPE is mysql for MariaDB or MySQL
 (also when the line is left out) or pgsql for PostgreSQL, and DBPORT the

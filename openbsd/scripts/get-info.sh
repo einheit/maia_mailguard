@@ -11,7 +11,11 @@
 #                         here, and the database created
 #   DBTYPE                mysql (MariaDB or MySQL) or pgsql (PostgreSQL, on
 #                         another server only)
-#   RELAY                 a relay host for outgoing mail, if one is needed
+#   DELIVERY              where filtered mail goes: server (on to another
+#                         mail server, NEXTHOP), or none (Postfix's routing
+#                         is left as it is)
+#   NEXTHOP               that mail server: a name or address, with :PORT
+#                         when not 25
 #
 # Unattended (MAIA_INSTALL_UNATTENDED=1), nothing is asked: installer.tmpl
 # has to be there with them (docs/README-openbsd.txt).
@@ -105,10 +109,25 @@ ask "The mail domain (Enter for ${domain:-none}):"
 domain=$(answer "$domain")
 [ -n "$domain" ] || { fail "no mail domain given"; exit 1; }
 
+# where filtered mail goes (DELIVERY): no default, one has to be picked
 echo
-echo "Does outgoing mail have to go through a relay host (a smarthost)?"
-ask "The relay host, or Enter for none:"
-relay=$(answer "")
+echo "Where does mail for $domain go once it is filtered?"
+echo "  s  on to another mail server, which has the mailboxes"
+echo "  n  nowhere that the installer sets: Postfix's routing is left as it is"
+delivery=
+while [ -z "$delivery" ]; do
+  ask "s or n:"
+  case "$(answer "")" in
+  [sS]*) delivery=server ;;
+  [nN]*) delivery=none ;;
+  *) echo "type s or n" ;;
+  esac
+done
+nexthop=
+while [ "$delivery" = server ] && [ -z "$nexthop" ]; do
+  ask "That mail server's name or address (with :PORT when not 25):"
+  nexthop=$(answer "")
+done
 
 {
   echo "HOST=$shost"
@@ -121,7 +140,8 @@ relay=$(answer "")
   echo "WEBSRV=$fqdn"
   echo "DBTYPE=$dbtype"
   [ "$localdb" = 1 ] && echo "DB_INSTALL"
-  [ -n "$relay" ] && echo "RELAY=$relay"
+  echo "DELIVERY=$delivery"
+  [ -n "$nexthop" ] && echo "NEXTHOP=$nexthop"
 } >installer.tmpl
 chmod 600 installer.tmpl
 
