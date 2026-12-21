@@ -9,7 +9,10 @@
 # a word, not y:
 #
 #   fresh                Maia's configuration, scripts, templates and web
-#                        interface move to /var/backups/maia-fresh-DATE;
+#                        interface move to /var/backups/maia-fresh-DATE
+#                        (but for the TLS certificate and key in its
+#                        configuration folder's tls/, which Postfix and
+#                        Dovecot use: they stay where they are);
 #                        maiad stops; the FreeBSD package from before 1.05 is
 #                        removed; and Maia's database and its account are
 #                        dropped from the database server on this host, when
@@ -128,6 +131,11 @@ if [ -s "$tmp/fresh-move" ]; then
 else
     echo "Maia's folders: none"
 fi
+# the TLS certificate and key that Postfix and Dovecot use (mailboxes on this
+# host), perhaps a real one put there: they stay where they are
+fresh_tls=0
+[ -d "$conf_dir/tls" ] && grep -q -x -F "$conf_dir" "$tmp/fresh-move" && fresh_tls=1 \
+    && echo "The TLS certificate and key in $conf_dir/tls stay where they are: Postfix and Dovecot use them."
 [ "$old_package" = 1 ] && echo "The maia package from before 1.05 ($(pkg query '%n-%v' maia 2>/dev/null))"
 fresh_maiad=0
 maiad_running && fresh_maiad=1 && echo "maiad runs"
@@ -433,6 +441,15 @@ while read -r _d; do
         exit 1
     fi
 done <"$tmp/fresh-move"
+if [ "$fresh_tls" = 1 ]; then
+    if install -d -m 755 "$conf_dir" && mv "$fresh_dir/moved$conf_dir/tls" "$conf_dir/tls"; then
+        ok "kept the TLS certificate and key in $conf_dir/tls"
+        fresh_note "$conf_dir/tls, the TLS certificate and key, stayed where it was."
+    else
+        fail "could not put the TLS certificate and key back in $conf_dir/tls: they are in $fresh_dir/moved$conf_dir/tls"
+        exit 1
+    fi
+fi
 if [ "$old_package" = 1 ]; then
     pkg unlock -y maia >/dev/null 2>&1
     if pkg delete -y maia >/dev/null; then

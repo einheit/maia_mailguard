@@ -515,6 +515,11 @@ delivery_check() {
   *.*) ;;
   *) fail "installer.tmpl: MAILDOMAIN=$_md is not a domain name"; _bad=1 ;;
   esac
+  _ms=$(tmpl MAIL_SETUP)
+  case "$_ms" in
+  ""|keep|replace) ;;
+  *) fail "installer.tmpl: MAIL_SETUP=$_ms, where it can be keep or replace"; _bad=1 ;;
+  esac
   _tc=$(tmpl TLS_CERT)
   _tk=$(tmpl TLS_KEY)
   if { [ -n "$_tc" ] && [ -z "$_tk" ]; } || { [ -z "$_tc" ] && [ -n "$_tk" ]; }; then
@@ -727,6 +732,26 @@ mailboxes_summary() {
   2.3|2.2) _dvs="ssl_cert and ssl_key" ;;
   *) _dvs="ssl_server_cert_file and ssl_server_key_file" ;;
   esac
+  _pp=$(pf_postconf_path)
+  # what was kept of the host's own mail setup (mailboxes_setup): its
+  # certificate is the one used
+  _kept=$(mail_setup_found "$_pp")
+  if [ -n "$_pp" ]; then
+    _own_cert=$(pf_own_cert "$_pp")
+    case "$_own_cert" in
+    ""|chain\ *) ;;
+    *)
+      maia_tls_cert=$(echo "$_own_cert" | sed -n 1p)
+      maia_tls_key=$(echo "$_own_cert" | sed -n 2p)
+      ;;
+    esac
+  fi
+  if [ -n "$_kept" ]; then
+    stage "This host's own mail setup, kept as it was"
+    echo "$_kept" | sed 's/^/  /'
+    echo "Maia set up only what these leave to it. To have the installer set up"
+    echo "Maia's in their place, see \"An existing mail setup\" in docs/mail-routing.txt."
+  fi
   stage "The TLS certificate for mail programs and other mail servers"
   if tls_self_signed; then
     warn "The certificate is signed by itself: mail programs warn about it, and ask"
@@ -739,7 +764,7 @@ mailboxes_summary() {
   echo "  key:         $(tls_key)"
   echo "Postfix and Dovecot read them at these paths. To keep them elsewhere instead,"
   echo "change the paths: smtpd_tls_cert_file and smtpd_tls_key_file in"
-  echo "$(postconf -h config_directory)/main.cf, and $_dvs in"
+  echo "$($_pp -h config_directory)/main.cf, and $_dvs in"
   echo "$(dovecot_conf_dir)/dovecot.conf. Restart Postfix and Dovecot afterwards."
   echo
   echo "A mailbox is a system account. To add one, with its password:"
@@ -796,11 +821,14 @@ maia_conf_dir() {
 # installer.tmpl, or else tls/mail.crt and tls/mail.key in Maia's
 # configuration folder, which tls_setup makes
 tls_cert() {
+  # Postfix's own certificate, where it is kept (mailboxes_setup)
+  [ -n "${maia_tls_cert:-}" ] && { echo "$maia_tls_cert"; return 0; }
   _tc=$(tmpl TLS_CERT)
   [ -n "$_tc" ] || _tc=$(maia_conf_dir)/tls/mail.crt
   echo "$_tc"
 }
 tls_key() {
+  [ -n "${maia_tls_key:-}" ] && { echo "$maia_tls_key"; return 0; }
   _tk=$(tmpl TLS_KEY)
   [ -n "$_tk" ] || _tk=$(maia_conf_dir)/tls/mail.key
   echo "$_tk"
@@ -820,6 +848,14 @@ tls_self_signed() {
 tls_setup() {
   _crt=$(tls_cert)
   _key=$(tls_key)
+  if [ -n "${maia_tls_cert:-}" ]; then
+    if [ -r "$_crt" ] && [ -r "$_key" ]; then
+      ok "the certificate is Postfix's own, $_crt, its key $_key: kept"
+      return 0
+    fi
+    fail "Postfix's own certificate and key are not there: $_crt, $_key"
+    return 1
+  fi
   if [ -n "$(tmpl TLS_CERT)" ]; then
     if [ -r "$_crt" ] && [ -r "$_key" ]; then
       ok "the certificate is $_crt, its key $_key (installer.tmpl)"
@@ -1070,15 +1106,143 @@ dovecot_start() {
 # (checked by Dovecot), with no mail taken without one. The submission
 # service is added to master.cf once, between "begin maia submission" and
 # "end maia submission".
+# ------------------------------------------- a mail setup this host has already
+#
+# Mailboxes on this host (DELIVERY=local) set up Postfix's delivery, its TLS
+# certificate and port 587, and Dovecot. A host may have its own setup of
+# these already: the installer asks before it changes them, and keeps them
+# unless it is told otherwise (MAIL_SETUP in installer.tmpl: keep, the
+# default, or replace, which moves them aside and sets up Maia's).
+# What Maia's installer wrote itself, and what a package comes with, are not
+# the host's own.
+
+# pf_postconf_path: the postconf of the Postfix that the installer sets up,
+# or nothing where it is not installed (yet)
+pf_postconf_path() {
+  case "$(uname -s)" in
+  FreeBSD|OpenBSD) _pp=/usr/local/sbin/postconf ;;
+  NetBSD) _pp=/usr/pkg/sbin/postconf ;;
+  *) _pp=$(command -v postconf 2>/dev/null) ;;
+  esac
+  [ -n "$_pp" ] && [ -x "$_pp" ] && echo "$_pp"
+  return 0
+}
+# dovecot_own_conf: Dovecot's configuration file, where the host has one that
+# Maia's installer did not write
+dovecot_own_conf() {
+  _oc="$(dovecot_conf_dir)/dovecot.conf"
+  if [ -f "$_oc" ] && ! grep -q "^# Written by Maia's installer" "$_oc"; then
+    echo "$_oc"
+  fi
+  return 0
+}
+# pf_own_cert POSTCONF: Postfix's own TLS certificate and key, as two lines,
+# where they are neither Maia's (tls_cert) nor a package's own (Debian's
+# snakeoil, the RHEL family's postfix.pem); or "chain FILES" for
+# smtpd_tls_chain_files
+pf_own_cert() {
+  _ch=$($1 -n -h smtpd_tls_chain_files 2>/dev/null)
+  if [ -n "$_ch" ]; then
+    echo "chain $_ch"
+    return 0
+  fi
+  _cf=$($1 -n -h smtpd_tls_cert_file 2>/dev/null)
+  case "$_cf" in
+  ""|"$(maia_conf_dir)/tls/mail.crt"|"$(tmpl TLS_CERT)"|/etc/ssl/certs/ssl-cert-snakeoil.pem|/etc/pki/tls/certs/postfix.pem) ;;
+  *)
+    echo "$_cf"
+    $1 -n -h smtpd_tls_key_file 2>/dev/null
+    ;;
+  esac
+  return 0
+}
+# pf_own_delivery POSTCONF: Postfix's own settings for delivery to the
+# system accounts, one "name = value" a line
+pf_own_delivery() {
+  for _s in mailbox_command mailbox_transport home_mailbox; do
+    _v=$($1 -n -h "$_s" 2>/dev/null)
+    [ -n "$_v" ] || continue
+    [ "$_s" = home_mailbox ] && [ "$_v" = Maildir/ ] && continue
+    echo "$_s = $_v"
+  done
+  return 0
+}
+# pf_own_submission MASTERCF: whether master.cf has a submission service
+# (port 587) of its own, outside Maia's
+pf_own_submission() {
+  [ -f "$1" ] || return 1
+  awk '/^# begin maia submission/ { m = 1 }
+       /^# end maia submission/ { m = 0; next }
+       !m && $1 !~ /^#/ && $2 == "inet" && $1 ~ /(^|:)(submission|587)$/ { f = 1 }
+       END { exit !f }' "$1"
+}
+# pf_comment_submission MASTERCF: the host's own submission service in
+# master.cf commented out, with its -o lines
+pf_comment_submission() {
+  awk '/^# begin maia submission/ { m = 1 }
+       /^# end maia submission/ { m = 0; print; next }
+       !m && $1 !~ /^#/ && $2 == "inet" && $1 ~ /(^|:)(submission|587)$/ { c = 1; print "#" $0; next }
+       c && /^[ \t]/ { print "#" $0; next }
+       { c = 0; print }' "$1" >"$1.maia-new" && cat "$1.maia-new" >"$1" && rm -f "$1.maia-new"
+}
+# mail_setup_found POSTCONF: the host's own mail setup, one item a line,
+# nothing when it has none (POSTCONF empty: no Postfix yet)
+mail_setup_found() {
+  _dc=$(dovecot_own_conf)
+  [ -n "$_dc" ] && echo "Dovecot's configuration, $_dc"
+  [ -n "$1" ] || return 0
+  _cert=$(pf_own_cert "$1" | head -n 1)
+  case "$_cert" in
+  "") ;;
+  chain\ *) echo "Postfix's TLS certificate: smtpd_tls_chain_files = ${_cert#chain }" ;;
+  *) echo "Postfix's TLS certificate, $_cert (smtpd_tls_cert_file)" ;;
+  esac
+  pf_own_delivery "$1" | sed "s/^/Postfix's delivery to the accounts: /"
+  _mcf="$($1 -h config_directory 2>/dev/null)/master.cf"
+  pf_own_submission "$_mcf" && echo "a submission service (port 587) in $_mcf"
+  return 0
+}
+# mail_setup_replace: whether the host's own mail setup is moved aside for
+# Maia's (MAIL_SETUP=replace), rather than kept
+mail_setup_replace() {
+  [ "$(tmpl MAIL_SETUP)" = replace ]
+}
+# mail_setup_question: for the interactive install, with mailboxes on this
+# host: what this host has of its own, and whether to keep it; sets
+# mail_setup to keep or replace, or to nothing when there is nothing to ask
+mail_setup_question() {
+  mail_setup=
+  _found=$(mail_setup_found "$(pf_postconf_path)")
+  [ -n "$_found" ] || return 0
+  warn "This host has a mail setup of its own, which mailboxes here would change:"
+  echo "$_found" | sed 's/^/  /'
+  echo "  k  keep them as they are: Maia sets up only what they leave to it"
+  echo "  m  move them aside (each one kept beside itself as -save-<number>,"
+  echo "     a service in master.cf commented out), and set up Maia's"
+  ask "keep them (K), or move them aside (m)?"
+  read -r _ans || _ans=
+  case "$_ans" in
+  [mM]*) mail_setup=replace ;;
+  *) mail_setup=keep ;;
+  esac
+}
 pf_mailboxes() {
   _pc=$1
   _mcf=$2
-  $_pc -e "home_mailbox = Maildir/"
-  $_pc -e "mailbox_command ="
-  $_pc -e "smtpd_tls_cert_file = $(tls_cert)"
-  $_pc -e "smtpd_tls_key_file = $(tls_key)"
-  $_pc -e "smtpd_tls_security_level = may"
-  if ! grep -q '^# begin maia submission' "$_mcf"; then
+  # (pf_keep_delivery, pf_keep_tls, pf_keep_submission: the host's own,
+  # which mailboxes_setup keeps)
+  if [ "${pf_keep_delivery:-0}" != 1 ]; then
+    $_pc -e "home_mailbox = Maildir/"
+    $_pc -e "mailbox_command ="
+    [ -n "$($_pc -n -h mailbox_transport)" ] && $_pc -X mailbox_transport
+  fi
+  if [ "${pf_keep_tls:-0}" != 1 ]; then
+    [ -n "$($_pc -n -h smtpd_tls_chain_files)" ] && $_pc -X smtpd_tls_chain_files
+    $_pc -e "smtpd_tls_cert_file = $(tls_cert)"
+    $_pc -e "smtpd_tls_key_file = $(tls_key)"
+    $_pc -e "smtpd_tls_security_level = may"
+  fi
+  if [ "${pf_keep_submission:-0}" != 1 ] && ! grep -q '^# begin maia submission' "$_mcf"; then
     cp -p "$_mcf" "$_mcf-save-$$"
     cat >>"$_mcf" <<'SUBMISSION'
 #
@@ -1098,7 +1262,12 @@ submission inet n       -       n       -       -       smtpd
 #
 SUBMISSION
   fi
-  ok "Postfix delivers to ~/Maildir, and takes mail from mail programs on port 587"
+  if [ "${pf_keep_delivery:-0}" != 1 ]; then
+    ok "Postfix delivers to ~/Maildir"
+  fi
+  if [ "${pf_keep_submission:-0}" != 1 ]; then
+    ok "Postfix takes mail from mail programs on port 587, with a login"
+  fi
 }
 
 # maia_auth_imap FILE: the web interface's logins (config.php, FILE) checked
@@ -1115,17 +1284,86 @@ maia_auth_imap() {
 # the certificate, Postfix's delivery and submission port, and Dovecot
 mailboxes_setup() {
   stage "Mailboxes on this host: Postfix delivers, Dovecot serves IMAP and POP3"
-  tls_setup || return 1
-  pf_mailboxes "$1" "$2" || return 1
-  dovecot_install || return 1
-  dovecot_setup "$1" || return 1
-  # Dovecot's login service for Postfix is a socket in Postfix's queue
-  # folder, in private/: Postfix makes that folder when it first starts or is
-  # checked, and some of its packages leave it to then (Debian 13's)
-  if [ ! -d "$($1 -h queue_directory)/private" ]; then
-    "$($1 -h command_directory)/postfix" check || return 1
+  _mcf=$2
+  _cfd=$($1 -h config_directory)
+  # the host's own mail setup, found before anything is installed or changed:
+  # kept (MAIL_SETUP=keep, the default), or moved aside (replace)
+  _own_dc=$(dovecot_own_conf)
+  _own_cert=$(pf_own_cert "$1")
+  _own_dl=$(pf_own_delivery "$1")
+  _own_sub=0
+  pf_own_submission "$_mcf" && _own_sub=1
+  pf_keep_tls=0
+  pf_keep_delivery=0
+  pf_keep_submission=0
+  _keep_dc=0
+  if [ -n "$_own_dc$_own_cert$_own_dl" ] || [ $_own_sub = 1 ]; then
+    if mail_setup_replace; then
+      warn "This host's own mail setup is moved aside (MAIL_SETUP=replace):"
+      mail_setup_found "$1" | sed 's/^/  /'
+      if [ -n "$_own_cert$_own_dl" ] || [ $_own_sub = 1 ]; then
+        cp -p "$_cfd/main.cf" "$_cfd/main.cf-save-$$"
+        cp -p "$_mcf" "$_mcf-save-$$"
+        ok "Postfix's settings as they were: $_cfd/main.cf-save-$$ and master.cf-save-$$"
+      fi
+      if [ $_own_sub = 1 ]; then
+        pf_comment_submission "$_mcf" && ok "its own submission service in master.cf is commented out"
+      fi
+      [ -n "$_own_dc" ] && ok "Dovecot's configuration as it was: $_own_dc-save-$$"
+    else
+      warn "This host's own mail setup is kept (MAIL_SETUP=keep, the default):"
+      mail_setup_found "$1" | sed 's/^/  /'
+      [ -n "$_own_cert" ] && pf_keep_tls=1
+      [ -n "$_own_dl" ] && pf_keep_delivery=1
+      [ $_own_sub = 1 ] && pf_keep_submission=1
+      [ -n "$_own_dc" ] && _keep_dc=1
+    fi
   fi
-  dovecot_start || { fail "Dovecot did not start"; return 1; }
+  # Postfix's own certificate, kept: Dovecot uses it too (but for
+  # smtpd_tls_chain_files, which Dovecot does not read: Maia's own then)
+  if [ $pf_keep_tls = 1 ]; then
+    case "$_own_cert" in
+    chain\ *) ;;
+    *)
+      maia_tls_cert=$(echo "$_own_cert" | sed -n 1p)
+      maia_tls_key=$(echo "$_own_cert" | sed -n 2p)
+      ;;
+    esac
+  fi
+  tls_setup || return 1
+  pf_mailboxes "$1" "$_mcf" || return 1
+  if [ $_keep_dc = 1 ]; then
+    ok "Dovecot's own configuration is kept as it is: $_own_dc"
+    # port 587 checks its logins with Dovecot, by a socket in Postfix's
+    # queue folder
+    _qa="$($1 -h queue_directory)/private/auth"
+    if ! doveconf -n 2>/dev/null | grep -q "unix_listener $_qa "; then
+      warn "Dovecot's configuration has no login service for Postfix, which port 587"
+      warn "checks logins with: to have one, add this to $_own_dc, and restart Dovecot:"
+      echo "  service auth {"
+      echo "    unix_listener $_qa {"
+      echo "      mode = 0660"
+      echo "      user = $($1 -h mail_owner)"
+      echo "      group = $(id -gn "$($1 -h mail_owner)" 2>/dev/null)"
+      echo "    }"
+      echo "  }"
+    fi
+  else
+    dovecot_install || return 1
+    dovecot_setup "$1" || return 1
+    # Dovecot's login service for Postfix is a socket in Postfix's queue
+    # folder, in private/: Postfix makes that folder when it first starts or is
+    # checked, and some of its packages leave it to then (Debian 13's)
+    if [ ! -d "$($1 -h queue_directory)/private" ]; then
+      "$($1 -h command_directory)/postfix" check || return 1
+    fi
+    dovecot_start || { fail "Dovecot did not start"; return 1; }
+    if [ $pf_keep_delivery = 1 ]; then
+      warn "Postfix's own delivery is kept, while Dovecot, as set up here, reads the"
+      warn "mail in ~/Maildir:"
+      echo "$_own_dl" | sed 's/^/  /'
+    fi
+  fi
   # firewalld, where it runs (the RHEL family): the mail programs' ports
   if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
     for _s in submission imap imaps pop3 pop3s; do

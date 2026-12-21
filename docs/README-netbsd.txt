@@ -317,7 +317,10 @@ installer adds DOMAIN there with its transport: local:, or NEXTHOP.
 Further domains are added in the web interface. With DELIVERY=local,
 TLS_CERT and TLS_KEY can name a certificate and its key that are there
 already; without them the installer makes one signed by itself, in
-/etc/maia/tls, for you to replace with a real one. See mail-routing.txt.
+/etc/maia/tls, for you to replace with a real one. Where this host has a
+mail setup of its own (its own dovecot.conf, TLS certificate, delivery or
+submission service), MAIL_SETUP=keep, the default, leaves it as it is, and
+MAIL_SETUP=replace moves it aside for Maia's. See mail-routing.txt.
 
 For a database on another server, DBTYPE is mysql for MariaDB or MySQL
 (also when the line is left out) or pgsql for PostgreSQL, and DBPORT the

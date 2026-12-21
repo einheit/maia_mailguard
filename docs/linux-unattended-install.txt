@@ -87,6 +87,11 @@ How
                already. Without them, the installer makes a certificate
                signed by itself, at tls/mail.crt and tls/mail.key in Maia's
                configuration folder, for you to replace with a real one.
+   MAIL_SETUP  with DELIVERY=local, where this host has a mail setup of its
+               own (its own dovecot.conf, TLS certificate, delivery or
+               submission service): keep, the default, which leaves them
+               as they are, or replace, which moves them aside for Maia's.
+               See "An existing mail setup" in mail-routing.txt.
 
    With DELIVERY=local or server, Postfix reads the domains it takes mail
    for, and where each one's mail goes, from Maia's database, and the
