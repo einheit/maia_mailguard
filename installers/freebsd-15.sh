@@ -332,6 +332,13 @@ echo    "If configtest.pl passes, make sure the http service has been"
 echo	"started, and then check the maia mailguard configuration at"
 echo    " http://$host/maia-mailguard/admin/configtest.php"
 echo
+# with mailboxes on this host, the web interface takes their logins
+# (checked by Dovecot), and internal-init.php, for its own, refuses
+if [ "$(delivery)" = local ]; then
+echo    "if everything passes, register the first administrator by logging in at"
+echo    " http://${host}/maia-mailguard/login.php?super=register"
+echo    "with a mailbox's address and password: an account on this host."
+else
 echo    "if everything passes, and you have just created a new maia"
 echo	"mailguard database, create the initial maia user"
 echo    "by visiting http://$host/maia-mailguard/internal-init.php"
@@ -340,6 +347,7 @@ echo    "maia will send your login credentials to the email addess you"
 echo    "supplied in the internal-init form. Use those credentials to"
 echo    "log into the url below (note the "super=register" arg)"
 echo    " http://${host}/maia-mailguard/login.php?super=register"
+fi
 echo
 echo    "You will also need to set up cron jobs to maintain your system"
 echo    "See docs/cronjob.txt for more info"

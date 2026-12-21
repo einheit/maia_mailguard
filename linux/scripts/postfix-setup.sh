@@ -85,6 +85,11 @@ if [ $web_only = 0 ]; then
     { pf_maia_routing postconf /etc/postfix \
         && maia_domain_route /var/lib/maia/scripts/maiadbtool.pl; } || needs_attention
   fi
+  # mailboxes on this host (DELIVERY=local): the certificate, Postfix's
+  # delivery to ~/Maildir and its submission port, and Dovecot
+  if [ "$(delivery)" = local ]; then
+    mailboxes_setup postconf /etc/postfix/master.cf || needs_attention
+  fi
 fi
 
 # the calling script needs to restart postfix after this returns

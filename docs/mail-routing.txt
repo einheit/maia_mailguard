@@ -6,11 +6,17 @@ Maia's database: which domains it receives mail for, and where each one's
 mail goes once maiad has filtered it. Adding a domain is then done in the
 web interface, with nothing to change in Postfix.
 
-The installer sets this up when filtered mail goes on to another mail
-server: the answer "s" to its question "Where does mail go once it is
-filtered?", or DELIVERY=server in installer.tmpl. With the answer "n"
-(DELIVERY=none, or no DELIVERY line) Postfix's routing is left as it is,
-for you to set.
+The installer sets this up by its question "Where does mail go once it is
+filtered?" (DELIVERY in installer.tmpl):
+
+  l  (DELIVERY=local)   to mailboxes on this host, its system accounts:
+                        the installer sets up Dovecot for IMAP and POP3,
+                        and Postfix's port 587 for mail programs. See
+                        "Mailboxes on this host", below.
+  s  (DELIVERY=server)  on to another mail server, which has the
+                        mailboxes (NEXTHOP).
+  n  (DELIVERY=none, or no DELIVERY line)  Postfix's routing is left as it
+                        is, for you to set.
 
 
 The way of a message
@@ -95,6 +101,59 @@ postfix-pgsql on Linux, FreeBSD and NetBSD, and Postfix's mysql or pgsql
 flavour on OpenBSD. "postconf -m" lists the lookups a Postfix has.
 
 
+Mailboxes on this host
+----------------------
+
+With DELIVERY=local, the mail domain's transport is local:, and Maia's
+host is the whole mail server:
+
+- A mailbox is a system account, its address NAME@domain, its mail in
+  ~NAME/Maildir. To add one, with its password:
+
+    useradd -m -s /sbin/nologin NAME && passwd NAME
+    (FreeBSD: pw useradd NAME -m -s /usr/sbin/nologin && passwd NAME)
+
+  Mail for an address with no account is refused ("User unknown in local
+  recipient table"), as is mail for any domain that is not Maia's.
+- Dovecot serves the mailboxes over IMAP (143 with STARTTLS, 993) and POP3
+  (110 with STLS, 995). It takes passwords only over TLS, or from this host
+  itself. Its configuration is written whole: one that was there before is
+  kept beside it as dovecot.conf-save-<number>. It is in /etc/dovecot
+  (Linux, OpenBSD), /usr/local/etc/dovecot (FreeBSD) or
+  /usr/pkg/etc/dovecot (NetBSD).
+- Mail programs send through Postfix's submission port, 587: STARTTLS
+  first, then a login with the account's name and password, which Dovecot
+  checks. Port 25 takes no logins. The submission service is in master.cf,
+  between "# begin maia submission" and "# end maia submission".
+- Maia's web interface takes the same logins, checked by Dovecot over IMAP
+  ($auth_method "imap" in config.php): the mailbox's address and password.
+  The first login makes the account in Maia. The first administrator
+  registers at login.php?super=register.
+- Where firewalld runs (the RHEL family), the installer lets the mail
+  programs' ports through: submission, imap, imaps, pop3 and pop3s. Other
+  firewalls are yours to open.
+
+The TLS certificate
+-------------------
+
+Postfix (ports 25 and 587) and Dovecot use one certificate and its key:
+
+  /etc/maia/tls/mail.crt and mail.key
+  (FreeBSD: /usr/local/etc/maia-mailguard/tls/mail.crt and mail.key)
+
+A new install makes one signed by itself, for the host's FQDN, which mail
+programs warn about: arrange a certificate for the host from a certificate
+authority (Let's Encrypt, for one) and put it and its key at those paths,
+or change the paths: smtpd_tls_cert_file and smtpd_tls_key_file in
+main.cf, and ssl_cert and ssl_key in dovecot.conf (Dovecot 2.4:
+ssl_server_cert_file and ssl_server_key_file). Restart Postfix and Dovecot
+afterwards. The certificate file holds the host's certificate followed by
+the intermediate certificates. The key is root's, mode 600.
+
+A certificate that is there already is kept. TLS_CERT and TLS_KEY in
+installer.tmpl name a certificate and key elsewhere, both or neither, which
+then have to be there before the install.
+
 When the database does not answer
 ---------------------------------
 
@@ -112,7 +171,9 @@ Things to know
   server refuses the ones it does not have. Postfix's relay_recipient_maps
   can list the addresses, if the next server's refusals are a problem.
 - Several Maia hosts can share one database. A domain's transport is then
-  the same for all of them: a domain with local: is delivered on each.
+  the same for all of them: a domain with local: is delivered on each, to
+  that host's own accounts. The installer warns of this when mailboxes on
+  this host are asked for with the database on another server.
 - An install upgraded from an earlier version keeps its Postfix settings.
   To have it read Maia's table, write the three files as above (each has
   hosts, user, password, dbname and a query: see one written by the

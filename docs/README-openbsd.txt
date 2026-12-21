@@ -123,6 +123,12 @@ They start at boot: rcctl enable has been run for each.
   takes the domains it receives mail for, and each one's transport, from
   Maia's database. Further domains are added in the web interface. See
   mail-routing.txt.
+- With the answer "l" (DELIVERY=local), mail for the domain is delivered
+  to mailboxes on this host: its system accounts, each one's mail in
+  ~/Maildir. The installer installs Dovecot (dovecot) for IMAP and POP3,
+  and sets up Postfix's port 587 for mail programs, with a TLS certificate
+  signed by itself in /etc/maia/tls, for you to replace with a real one.
+  See mail-routing.txt.
 - clamd listens on /var/db/clamav/clamd.sock, set in /etc/clamd.conf, in
   the _clamav group, mode 660 (LocalSocketGroup, LocalSocketMode). maiad
   is started as root and keeps only the groups maiad.conf's $daemon_group
@@ -227,14 +233,18 @@ DB_INSTALL, a line by itself, installs MariaDB here and creates the
 database. Leave it out when the database is on another server.
 ROOTPASS, if MariaDB's root account has a password, gives it.
 
-DELIVERY says where filtered mail goes: server, on to another mail server
-that has the mailboxes, NEXTHOP (its name or address, with :PORT when it
-is not 25); or none, Postfix's routing left as it is, for you to set (also
-when the line is left out). With DELIVERY=server, Postfix reads the
-domains it takes mail for, and where each one's mail goes, from Maia's
-database, and the installer adds DOMAIN there with NEXTHOP as its
-transport. Further domains are added in the web interface. See
-mail-routing.txt.
+DELIVERY says where filtered mail goes: local, to mailboxes on this host,
+its system accounts, with Dovecot for IMAP and POP3 and Postfix's port
+587; server, on to another mail server that has the mailboxes, NEXTHOP
+(its name or address, with :PORT when it is not 25); or none, Postfix's
+routing left as it is, for you to set (also when the line is left out).
+With DELIVERY=local or server, Postfix reads the domains it takes mail
+for, and where each one's mail goes, from Maia's database, and the
+installer adds DOMAIN there with its transport: local:, or NEXTHOP.
+Further domains are added in the web interface. With DELIVERY=local,
+TLS_CERT and TLS_KEY can name a certificate and its key that are there
+already; without them the installer makes one signed by itself, in
+/etc/maia/tls, for you to replace with a real one. See mail-routing.txt.
 
 For a database on another server, DBTYPE is mysql for MariaDB or MySQL
 (also when the line is left out) or pgsql for PostgreSQL, and DBPORT the

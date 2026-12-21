@@ -40,4 +40,9 @@ for f in maia.conf maiad.conf config.php; do
   chmod 600 "$f"
 done
 db_dsn_set maia.conf maiad.conf config.php || { fail "could not write the database connection"; exit 1; }
+# mailboxes on this host (DELIVERY=local): the web interface's logins are
+# theirs, checked by Dovecot over IMAP
+if [ "$(delivery)" = local ]; then
+  maia_auth_imap config.php || { fail "could not set the web interface's logins to IMAP"; exit 1; }
+fi
 ok "maia.conf, maiad.conf and config.php are written"

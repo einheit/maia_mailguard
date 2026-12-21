@@ -317,6 +317,13 @@ echo
 echo    "If configtest.pl passes, check the web configuration at"
 echo    " http://$host/maia/admin/configtest.php"
 echo
+# with mailboxes on this host, the web interface takes their logins
+# (checked by Dovecot), and internal-init.php, for its own, refuses
+if [ "$(delivery)" = local ]; then
+echo    "if everything passes, register the first administrator by logging in at"
+echo    " http://${host}/maia/login.php?super=register"
+echo    "with a mailbox's address and password: an account on this host."
+else
 echo    "if everything passes, and you are creating a database for the"
 echo    "first time, i.e. no existing database, create the initial maia user"
 echo    "by visiting http://$host/maia/internal-init.php"
@@ -325,6 +332,7 @@ echo    "maia will send your login credentials to the email addess you"
 echo    "supplied in the internal-init form. Use those credentials to"
 echo    "log into the url below (note the super=register arg)"
 echo    " http://${host}/maia/login.php?super=register"
+fi
 echo
 echo	"There have been reports of the admin having to log in with"
 echo 	"super=register more than once before the admin option appears"

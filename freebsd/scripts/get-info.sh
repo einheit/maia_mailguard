@@ -94,17 +94,33 @@ echo
 
 # where filtered mail goes (DELIVERY): no default, one has to be picked
 echo "Where does mail for $maildomain go once it is filtered?"
+echo "  l  to mailboxes on this host: its system accounts, which mail programs"
+echo "     read with IMAP or POP3 (Dovecot), and send through port 587"
 echo "  s  on to another mail server, which has the mailboxes"
 echo "  n  nowhere that the installer sets: Postfix's routing is left as it is"
 delivery=
 while [ -z "$delivery" ]; do
-  ask "s or n:"
+  ask "l, s or n:"
   read junk
   case "$junk" in
+  [lL]*) delivery=local ;;
   [sS]*) delivery=server ;;
   [nN]*) delivery=none ;;
-  *) echo "type s or n" ;;
+  *) echo "type l, s or n" ;;
   esac
+  # mailboxes here, with the database elsewhere: the transport, local:, is
+  # kept in the database, for every Maia host that uses it
+  if [ "$delivery" = local ] && [ $localdb -eq 0 ]; then
+    warn "Maia's database is on another server, and the domain's transport, local:,"
+    warn "is kept there: every Maia host that uses this database delivers"
+    warn "$maildomain to mailboxes of its own."
+    ask "Mailboxes on this host all the same? (y/N)"
+    read junk
+    case "$junk" in
+    [yY]*) ;;
+    *) delivery= ;;
+    esac
+  fi
 done
 nexthop=
 if [ "$delivery" = server ]; then
@@ -143,6 +159,7 @@ echo
 echo "mail domain: $maildomain"
 echo
 case "$delivery" in
+local) echo "filtered mail goes: to mailboxes on this host" ;;
 server) echo "filtered mail goes on to: $nexthop" ;;
 *) echo "filtered mail goes: where Postfix's own settings send it" ;;
 esac
