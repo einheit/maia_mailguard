@@ -4,11 +4,13 @@
 # in installer.tmpl. The installer puts them in place afterwards.
 #
 # The values go through the environment to perl, so that a password with
-# "#", "/" or "&" in it is written as it is.
+# "#", "/" or "&" in it is written as it is. A database other than MySQL
+# on 3306 gets its own connection lines (db_dsn_set, installer-lib.sh).
 
 . "$(dirname "$0")/installer-lib.sh"
 
-tmpl() { sed -n "s/^$1=//p" installer.tmpl | head -n 1; }
+# DBTYPE, DBPORT, DB_LOAD_TABLES: values they can have
+tmpl_check || exit 1
 
 MAIA_HOST=$(tmpl HOST)
 MAIA_DOMAIN=$(tmpl DOMAIN)
@@ -35,4 +37,5 @@ for f in maia.conf maiad.conf config.php; do
   fi
   chmod 600 "$f"
 done
+db_dsn_set maia.conf maiad.conf config.php || { fail "could not write the database connection"; exit 1; }
 ok "maia.conf, maiad.conf and config.php are written"

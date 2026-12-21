@@ -216,7 +216,7 @@ db_why() {
     echo "The host name $_host is not known here: is it spelled right, and does this"
     echo "host resolve it (or use its address)?"
     ;;
-  *"Access denied"*|*"password authentication failed"*|*"no pg_hba.conf entry"*)
+  *"Access denied"*|*"password authentication failed"*|*"no pg_hba.conf entry"*|*"role \""*"does not exist"*)
     echo "The server answers but refuses the user name and password: are they right,"
     echo "and has that user been granted the database from this host (MySQL and"
     echo "MariaDB grant to user@host; PostgreSQL's pg_hba.conf names the hosts)?"
@@ -234,6 +234,236 @@ db_why() {
   echo "maiad.conf (@lookup_sql_dsn) and the web interface's config.php (\$maia_sql_dsn)."
 }
 
+# tmpl KEY: KEY's value in installer.tmpl (its line KEY=VALUE), or nothing.
+# The line is matched from its start, so that a line MAILDOMAIN= is never
+# read for DOMAIN=.
+tmpl() {
+  sed -n "s/^$1=//p" installer.tmpl 2>/dev/null | head -n 1
+}
+
+# db_type: the database's type, from DBTYPE in installer.tmpl: mysql (MySQL
+# or MariaDB; also when there is no DBTYPE) or pgsql (PostgreSQL)
+db_type() {
+  case "$(tmpl DBTYPE)" in
+  pgsql) echo pgsql ;;
+  *) echo mysql ;;
+  esac
+}
+
+# db_port: the database server's port: DBPORT in installer.tmpl, or the
+# type's own (3306, 5432)
+db_port() {
+  _p=$(tmpl DBPORT)
+  if [ -n "$_p" ]; then
+    echo "$_p"
+  elif [ "$(db_type)" = pgsql ]; then
+    echo 5432
+  else
+    echo 3306
+  fi
+}
+
+# db_schema: the file of Maia's tables for this database and system
+db_schema() {
+  if [ "$(db_type)" = pgsql ]; then
+    echo files/maia-pgsql.sql
+  elif [ "$(uname -s)" = FreeBSD ]; then
+    echo files/maia-mysql-freebsd.sql
+  else
+    echo files/maia-mysql-linux.sql
+  fi
+}
+
+# tmpl_check: the settings in installer.tmpl that take one of a few values
+# have one, and go together. What is wrong is said, and it returns 1.
+tmpl_check() {
+  _bad=0
+  _t=$(tmpl DBTYPE)
+  case "$_t" in
+  ""|mysql|pgsql) ;;
+  *) fail "installer.tmpl: DBTYPE=$_t, where it can be mysql or pgsql"; _bad=1 ;;
+  esac
+  _p=$(tmpl DBPORT)
+  case "$_p" in
+  "") ;;
+  *[!0-9]*) fail "installer.tmpl: DBPORT=$_p is not a port number"; _bad=1 ;;
+  *)
+    if [ "$_p" -lt 1 ] || [ "$_p" -gt 65535 ]; then
+      fail "installer.tmpl: DBPORT=$_p is not a port number"
+      _bad=1
+    fi
+    ;;
+  esac
+  if grep -q -x DB_INSTALL installer.tmpl 2>/dev/null; then
+    if [ "$_t" = pgsql ]; then
+      fail "installer.tmpl: DB_INSTALL with DBTYPE=pgsql. The installer installs a"
+      fail "MariaDB server only: a PostgreSQL database has to be on another server."
+      _bad=1
+    fi
+    if [ -n "$_p" ]; then
+      fail "installer.tmpl: DB_INSTALL with DBPORT. DBPORT is for a database server"
+      fail "elsewhere; the one installed here listens on 3306."
+      _bad=1
+    fi
+  fi
+  _l=$(tmpl DB_LOAD_TABLES)
+  case "$_l" in
+  ""|yes) ;;
+  *) fail "installer.tmpl: DB_LOAD_TABLES=$_l, where it can only be yes"; _bad=1 ;;
+  esac
+  return $_bad
+}
+
+# db_dsn_set FILE...: the database connection in the working copies of
+# maia.conf, maiad.conf and config.php made for the type and port in
+# installer.tmpl. The templates connect to MySQL on 3306, so for that
+# nothing changes. Lines that are comments are left as they are.
+db_dsn_set() {
+  _t=$(db_type)
+  [ "$_t" = mysql ] && [ -z "$(tmpl DBPORT)" ] && return 0
+  MAIA_DBTYPE=$_t MAIA_DBPORT=$(db_port) perl -i -p -e '
+    next if /^\s*(#|\/\/)/;
+    my $p = $ENV{MAIA_DBPORT};
+    if ($ENV{MAIA_DBTYPE} eq "pgsql") {
+      s{DBI:mysql:([^:\x27"]+):([^:\x27"]+):\d+}{DBI:Pg:dbname=$1;host=$2;port=$p};
+      s{mysql:host=([^;\x27"]+);dbname=([^;\x27"]+)(?:;charset=utf8mb4)?}{pgsql:host=$1;port=$p;dbname=$2}
+        if /\$maia_sql_dsn\s*=/;
+    } else {
+      s{DBI:mysql:([^:\x27"]+):([^:\x27"]+):\d+}{DBI:mysql:$1:$2:$p};
+      s{mysql:host=([^;\x27"]+);dbname=}{mysql:host=$1;port=$p;dbname=}
+        if /\$maia_sql_dsn\s*=/;
+    }' "$@"
+}
+
+# db_maia_tables CONF SCHEMA: how many of the tables that SCHEMA makes the
+# database in CONF (a maia.conf) has: "FOUND ALL OTHER", OTHER being its
+# tables that are not Maia's; or why that is not known
+db_maia_tables() {
+  perl -MDBI -e '
+    our ($dsn, $username, $password);
+    my ($conf, $schema) = @ARGV;
+    do($conf =~ m{^\.?/} ? $conf : "./$conf");
+    open(my $s, "<", $schema) or do { print "can not read $schema\n"; exit 1 };
+    my %maia;
+    while (<$s>) { $maia{lc $1} = 1 if /^\s*CREATE\s+TABLE\s+(\w+)/i }
+    close $s;
+    my $dbh = DBI->connect($dsn, $username, $password, {PrintError => 0, RaiseError => 0})
+      or do { print "$DBI::errstr\n"; exit 1 };
+    my $q = $dbh->{Driver}{Name} eq "Pg"
+      ? "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema()"
+      : "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()";
+    my $have = $dbh->selectcol_arrayref($q) or do { print $dbh->errstr, "\n"; exit 1 };
+    my $found = grep { $maia{lc $_} } @$have;
+    printf "%d %d %d\n", $found, scalar(keys %maia), @$have - $found;
+    $dbh->disconnect;' "$1" "$2" 2>&1
+}
+
+# db_load_tables CONF SCHEMA: Maia's tables, from SCHEMA, loaded into the
+# database in CONF (a maia.conf), with the account Maia uses. PostgreSQL's
+# are loaded in one transaction, so that a failure leaves nothing; its file
+# names the e-mail templates without their folder, so they get the one
+# maia.conf has ($template_dir). MySQL's are loaded a statement at a time.
+# The files are UTF-8: their bytes are sent as they are, and the server is
+# told so, whatever the driver's or the client library's own default.
+db_load_tables() {
+  perl -MDBI -e '
+    our ($dsn, $username, $password, $template_dir);
+    my ($conf, $schema) = @ARGV;
+    do($conf =~ m{^\.?/} ? $conf : "./$conf");
+    open(my $s, "<", $schema) or do { print "can not read $schema\n"; exit 1 };
+    my $sql = do { local $/; <$s> };
+    close $s;
+    my $dbh = DBI->connect($dsn, $username, $password,
+                           {PrintError => 0, RaiseError => 0, AutoCommit => 1, pg_enable_utf8 => 0})
+      or do { print "$DBI::errstr\n"; exit 1 };
+    if ($dbh->{Driver}{Name} eq "Pg") {
+      $dbh->do("SET client_encoding TO \x27UTF8\x27") or do { print $dbh->errstr, "\n"; exit 1 };
+      $dbh->do($sql) or do { print $dbh->errstr, "\n"; exit 1 };
+      if (defined $template_dir && $template_dir ne "") {
+        $dbh->do("UPDATE maia_config SET reminder_template_file = ?, newuser_template_file = ? WHERE id = 0",
+                 undef, $template_dir . "reminder.tpl", $template_dir . "newuser.tpl")
+          or do { print $dbh->errstr, "\n"; exit 1 };
+      }
+    } else {
+      $dbh->do("SET NAMES utf8mb4") or do { print $dbh->errstr, "\n"; exit 1 };
+      my $stmt = "";
+      for my $line (split /\n/, $sql) {
+        next if $line =~ /^\s*--/ || ($stmt eq "" && $line =~ /^\s*$/);
+        $stmt .= "$line\n";
+        next unless $line =~ /;\s*$/;
+        $dbh->do($stmt) or do {
+          print $dbh->errstr, "\n";
+          print "in: ", substr($stmt, 0, 300), "\n";
+          exit 1;
+        };
+        $stmt = "";
+      }
+    }
+    $dbh->disconnect;' "$1" "$2" 2>&1
+}
+
+# db_tables_ready: the database on another server has Maia's tables, or
+# gets them. When it has none of them, the installer asks whether to load
+# them (an unattended install loads them only with a line DB_LOAD_TABLES=yes
+# in installer.tmpl), and stops if not. When it has some of them but not
+# all, it stops: nothing is loaded over them.
+db_tables_ready() {
+  _schema=$(db_schema)
+  if ! _r=$(db_maia_tables maia.conf "$_schema"); then
+    fail "the database's tables could not be listed:"
+    echo "  $_r" | head -n 3
+    fail "stopped: nothing of Maia's configuration is installed yet"
+    exit 1
+  fi
+  set -- $_r
+  _found=$1
+  _all=$2
+  _other=$3
+  if [ "$_found" -eq "$_all" ]; then
+    ok "the database has Maia's tables"
+    return 0
+  fi
+  _where="$(tmpl DBNAME) on $(tmpl DBSERVER)"
+  if [ "$_found" -gt 0 ]; then
+    fail "the database $_where has $_found of Maia's $_all tables, not all of"
+    fail "them. Nothing is loaded over them. Load the rest by hand from $_schema,"
+    fail "or start from an empty database, and run the installer again."
+    exit 1
+  fi
+  warn "the database $_where has none of Maia's tables"
+  [ "$_other" -gt 0 ] && warn "(it has $_other other tables, which are left as they are)"
+  if [ "$UNATTENDED" = 1 ]; then
+    if [ "$(tmpl DB_LOAD_TABLES)" != yes ]; then
+      fail "unattended install: with a line DB_LOAD_TABLES=yes in installer.tmpl,"
+      fail "the installer loads Maia's tables into it; or load them by hand from"
+      fail "$_schema. Nothing was changed in the database."
+      exit 1
+    fi
+    echo "installer.tmpl has DB_LOAD_TABLES=yes: loading them"
+  else
+    ask "Load Maia's tables into it now, from $_schema? (y/N)"
+    read -r _a || _a=
+    case "$_a" in
+    [yY]*) ;;
+    *)
+      fail "stopped: nothing was changed in the database, and nothing of Maia's"
+      fail "configuration is installed yet. Load the tables by hand from"
+      fail "$_schema, then run the installer again."
+      exit 1
+      ;;
+    esac
+  fi
+  stage "Loading Maia's tables into the database"
+  if _err=$(db_load_tables maia.conf "$_schema"); then
+    ok "Maia's tables are loaded"
+  else
+    fail "Maia's tables could not be loaded:"
+    echo "$_err" | head -n 5 | sed 's/^/  /'
+    fail "stopped: nothing of Maia's configuration is installed yet"
+    exit 1
+  fi
+}
+
 # db_reachable: an install whose database is on another server (no
 # DB_INSTALL in installer.tmpl) checks that its details reach it, with the
 # working copy of maia.conf that process-changes.sh made from installer.tmpl,
@@ -241,6 +471,7 @@ db_why() {
 # asks for the details again, or to try again, or to go on and set the
 # database up later. An unattended install stops then, unless installer.tmpl
 # has a line DB_LATER (the database is set up after the install).
+# Once they reach it, db_tables_ready checks that it has Maia's tables.
 db_reachable() {
   grep -q '^DB_INSTALL' installer.tmpl 2>/dev/null && return 0
   [ -f maia.conf ] || return 0
@@ -248,6 +479,7 @@ db_reachable() {
     stage "Checking the connection to the database on $(sed -n 's/^DBSERVER=//p' installer.tmpl)"
     if _err=$(db_try maia.conf); then
       ok "the database details reach the database"
+      db_tables_ready
       return 0
     fi
     db_why maia.conf "$_err"

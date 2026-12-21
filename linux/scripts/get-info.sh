@@ -24,6 +24,8 @@ if [ "$UNATTENDED" = "1" ]; then
       exit 1
     fi
   done
+  # DBTYPE, DBPORT, DB_LOAD_TABLES: values they can have (installer-lib.sh)
+  tmpl_check || exit 1
   stage "Unattended install, with these parameters:"
   grep -v '^MAIAPASS=' installer.tmpl
   echo "MAIAPASS=(not shown)"
@@ -44,9 +46,17 @@ if [ $junk == 'y' ] || [ $junk == 'Y' ]; then
   dbserver=localhost
 fi
 
+dbtype=mysql
 if [ $localdb -eq 0 ]; then
   ask "Enter the IP or resolvable name of the maia DB server:"
   read dbserver
+  echo
+  echo "Is that a MariaDB or MySQL server, or a PostgreSQL server?"
+  ask "m for MariaDB or MySQL, p for PostgreSQL (M/p):"
+  read junk
+  case "$junk" in
+  [pP]*) dbtype=pgsql ;;
+  esac
 fi
 
 echo
@@ -93,6 +103,12 @@ echo "the fully qualified hostname is $fqdn"
 echo
 echo "the domain seems to be $domain"
 echo
+if [ "$dbtype" = pgsql ]; then
+  echo "database type: PostgreSQL"
+else
+  echo "database type: MariaDB or MySQL"
+fi
+echo
 echo "database user: $dbuser"
 echo
 echo "database name: $dbname"
@@ -120,6 +136,7 @@ echo "DBUSER=$dbuser" >> installer.tmpl
 echo "DBNAME=$dbname" >> installer.tmpl
 echo "MAIAPASS=$mydbpass" >> installer.tmpl
 echo "WEBSRV=$fqdn" >> installer.tmpl
+echo "DBTYPE=$dbtype" >> installer.tmpl
 
 [ $localdb == 1 ] && echo "DB_INSTALL" >> installer.tmpl
 [ $needsmarthost == 1 ] && echo "RELAY=$smarthost" >> installer.tmpl
@@ -135,4 +152,7 @@ echo
 ask "Continue?"
 read junk
 echo
+
+# installer.tmpl as it may have been edited
+tmpl_check || exit 1
 

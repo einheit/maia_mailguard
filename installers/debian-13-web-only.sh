@@ -129,7 +129,7 @@ chmod 775 /var/www/cache
 stage "Restarting the web server"
 apachectl restart
 
-host=`grep HOST installer.tmpl | awk -F\= '{ print $2 }'`
+host=$(tmpl HOST)
 
 stage "The install is done. What to do next:"
 

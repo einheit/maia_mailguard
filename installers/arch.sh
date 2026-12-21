@@ -22,9 +22,9 @@ stage "Maia Mailguard: the installer for Arch Linux"
 # Maia installed here already: upgraded instead (see docs/upgrade.txt)
 upgrade_if_installed "$@"
 
-echo "This install script is for arch Linux and mysql DB"
-echo "if using postgresql or other DB, you need to manually"
-echo "edit configs in /etc/maia/ and ~www/maia/config.php"
+echo "This install script is for arch Linux"
+echo "It installs a MariaDB server here, or uses a MariaDB, MySQL or"
+echo "PostgreSQL database on another server."
 echo 
 echo "This script installs and configures the postfix MTA"
 echo "If you wish to use something other than postfix,"
@@ -164,7 +164,7 @@ cp -r php/* /var/www/html/maia
 cp ${OS}/extras/maiad.service /etc/systemd/system
 systemctl enable maiad
 
-DBINST=`grep DB_INSTALL installer.tmpl | wc -l`
+DBINST=`grep -x DB_INSTALL installer.tmpl | wc -l`
 DB_INST=`expr $DBINST`
 
 # install mysql server if called for -
@@ -299,7 +299,7 @@ systemctl start postfix
 postfix-setup.sh
 systemctl restart postfix
 
-host=`grep HOST installer.tmpl | awk -F\= '{ print $2 }'`
+host=$(tmpl HOST)
 
 stage "The install is done. What to do next:"
 

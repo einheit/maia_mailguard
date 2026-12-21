@@ -54,15 +54,13 @@ fi
 # due to failure of pear mail to add message-id
 postconf -e always_add_missing_headers=yes
 
-#hostname=`grep HOST installer.tmpl | awk -F\= '{ print $2 }'`
-hostname=`grep FQDN installer.tmpl | awk -F\= '{ print $2 }'`
-domain=`grep DOMAIN installer.tmpl | awk -F\= '{ print $2 }'`
+hostname=$(sed -n 's/^FQDN=//p' installer.tmpl | head -n 1)
+domain=$(sed -n 's/^DOMAIN=//p' installer.tmpl | head -n 1)
 postconf -e myhostname=${hostname}
 postconf -e mydomain=${domain}
 
 # do we need to add a relayhost?
-relayhost=`grep RELAY installer.tmpl | awk -F\= '{ print $2 }'`
-addrelay=`echo $relayhost | wc -l`
-[ $addrelay ] && postconf -e relayhost=$relayhost
+relayhost=$(sed -n 's/^RELAY=//p' installer.tmpl | head -n 1)
+[ -n "$relayhost" ] && postconf -e "relayhost=$relayhost"
 
 # the calling script needs to restart postfix after this returns

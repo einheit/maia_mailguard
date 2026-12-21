@@ -220,6 +220,11 @@ database. Leave it out when the database is on another server. RELAY
 names a relay host for outgoing mail; leave it out when none is needed.
 ROOTPASS, if MariaDB's root account has a password, gives it.
 
+For a database on another server, DBTYPE is mysql for MariaDB or MySQL
+(also when the line is left out) or pgsql for PostgreSQL, and DBPORT the
+server's port when it is not the type's own (3306, 5432). DB_INSTALL
+installs MariaDB only: a PostgreSQL database is always on another server.
+
 Without DB_INSTALL, the installer checks, once Perl's database drivers are
 installed, that the details reach the database on the other server, before
 it installs the configuration. When they do not, it says why (nothing
@@ -227,6 +232,15 @@ answers there, the host name is unknown, the password is refused, no such
 database), and asks for the details again; unattended, it stops, unless
 installer.tmpl has a line DB_LATER, for a database that is set up after
 the install (configtest.pl checks it then).
+
+Once the details reach it, the installer checks that the database has
+Maia's tables. When it has none of them, it asks whether to load them
+(files/maia-mysql-linux.sql or files/maia-pgsql.sql), and stops if the
+answer is no; unattended, it loads them only when installer.tmpl has a
+line DB_LOAD_TABLES=yes, and stops otherwise. A database with some of
+Maia's tables but not all of them stops the install: nothing is loaded
+over them. When the install stops there, nothing has been changed in the
+database.
 
   MAIA_INSTALL_UNATTENDED=1 sh installers/openbsd.sh </dev/null
 
