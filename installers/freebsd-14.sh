@@ -349,6 +349,8 @@ stage "Starting the services"
 # restart would first try to stop it, and say it is not running; Postfix
 # then says "fatal: the Postfix mail system is not running"). The database
 # server's service is mysql-server, its setting mysql_enable.
+# clamd's folder for its socket, its own again where it is not (installer-lib.sh)
+clamd_socket_folder /usr/local/etc/clamd.conf
 for i in apache24 php_fpm postfix maiad clamav_clamd clamav_freshclam mysql-server
 do
     case "$i" in
@@ -362,6 +364,17 @@ do
         service $i start
     fi
 done
+# clamd: said plainly when it did not start, with what to do
+sleep 2
+if grep -q -i '^clamav_clamd_enable="*yes' /etc/rc.conf && ! service clamav_clamd status >/dev/null 2>&1; then
+    warn "clamd did not start. Until it does, maiad scans for viruses with clamscan"
+    warn "alone, which is much slower."
+    if ls /var/db/clamav/main.c[vl]d >/dev/null 2>&1; then
+        warn "Why is at the end of /var/log/clamav/clamd.log; then: service clamav_clamd start"
+    else
+        warn "ClamAV has no signatures yet: run freshclam, then service clamav_clamd start"
+    fi
+fi
 # the web interface, fetched once from here (web-packages.sh)
 apache_answers
 

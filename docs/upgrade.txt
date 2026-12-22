@@ -662,6 +662,60 @@ installs mysql84-server; on Debian and Ubuntu with apt-get purge, and the
 installer then installs mariadb-server. To have the old data back: stop the server, move the new
 data folder away and rename the old one back.
 
+A server that cannot be used may still run, or keep being restarted:
+mysqld_safe restarts one that crashes, as one with damaged data may do
+each time it starts. --fresh stops it whatever it takes: as the system
+stops it; then what restarts it (mysqld_safe, mariadbd-safe); then the
+server by signal, as found by its program and by its files open in the data
+folder (SIGTERM, a clean shutdown; after a minute SIGKILL). It does so
+whether it sees it running or not: a service that keeps restarting it is
+between two starts at times. A server in a FreeBSD jail or a Linux
+container is not touched, nor one started with another data folder
+(--datadir): a second server on the host, or a desktop program's own. Its
+socket files, and MySQL 8's lock files beside them, are removed, but for a
+socket that a server still answers on, which is another's. The new data
+folder is the server's own account's (mysql, _mysql on OpenBSD, mariadb on
+NetBSD), mode 750, whatever the old one was.
+
+The data folder is the one the server's service starts it with: the
+server's own answer when root logs in; else on FreeBSD and NetBSD the
+rc.d script's (rc.conf's mysql_dbdir or mariadb_datadir, or its default),
+which it gives on the command line whatever the option files say; else the
+option files' datadir, or the system's default. To see what the server
+holds, --fresh starts it when it is not running, and waits 3 minutes at
+most.
+
+For the same server again (no packages removed), its settings move aside to
+the backup folder too, with the packages' own put back. On Linux,
+/etc/mysql, /etc/my.cnf and /etc/my.cnf.d, and the packages that have them
+are reinstalled for theirs. On FreeBSD, /usr/local/etc/mysql (or rc.conf's
+mysql_confdir), /etc/my.cnf and /etc/mysql, and the packages' own files and
+folders go back: for MySQL 8.4 my.cnf.sample and the keyring folder, as pkg
+makes no my.cnf for it. On OpenBSD, /etc/my.cnf and /etc/mysql, and
+/etc/my.cnf becomes the package's example. On NetBSD, /usr/pkg/etc/my.cnf,
+/etc/my.cnf and /etc/mysql, and none come back: pkgsrc's MariaDB has no
+settings of its own. A setting that stopped
+the old server would stop the new one, and MariaDB's, left on a host that
+has MySQL 8.4 now, are settings it does not know. They stay where the data
+folder is not the system's own, which only they may give, or (Linux) where
+no package has them; so does an option file rc.conf names (mysql_optfile).
+Then the server is started once on the new, empty data folder, to see now
+that it does (5 minutes at most for the start, which makes its system
+tables first on some systems, and a minute and a half more for it to
+answer), and stopped again. (Not where nothing can make the server's
+system tables at that moment, which --fresh says: on NetBSD, mariadb-
+install-db needs my_print_defaults, which pkgsrc has in MariaDB 11.8's
+client package and in 11.4's server package, and a host with 11.8's
+server and 11.4's client, as the installer's Postfix package leaves it,
+has it in neither. The installer's packages bring it back before it
+starts the server.) A folder its settings put its socket in
+is made first where missing: FreeBSD's MariaDB packages use /var/run/mysql,
+which their rc.d script makes, MySQL's /tmp, and MySQL 8.4's script makes
+none. If it does not start even so, what stops it
+is not its data: the install stops there, with the end of its log. When
+--fresh lists the server, it says too when its program does not run at all
+(a package to reinstall first) or the disk is nearly full.
+
 Unattended, --fresh or MAIA_INSTALL_FRESH=1 stands for typing "fresh",
 MAIA_INSTALL_FRESH_DBSERVER=erase for "erase all databases" (without it,
 that case stops having changed nothing), and MAIA_INSTALL_FRESH_DUMP=1 asks
