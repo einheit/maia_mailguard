@@ -170,16 +170,15 @@ do
     grep $item $TGT || echo "$item=yes" >> $TGT
 done
 
-# point to the maia mailguard directory
-ln -s /usr/local/www/maia-mailguard /usr/local/www/apache24/data/
-
 #
 # set up apache & php for maia
 #
-# PHP through php-fpm, with the proxy modules it needs, and index.php as
-# the index page of Maia's folder: in Includes/, which httpd.conf reads, so
-# httpd.conf is not changed
+# In Includes/, which httpd.conf reads, so httpd.conf is not changed:
+# php.conf, PHP through php-fpm with the proxy modules it needs, and
+# maia.conf, the Alias /maia for the maia mailguard directory
+# (http://HOST/maia/), with index.php as its index page
 cp "$(dirname "$0")/../etc/php.conf" /usr/local/etc/apache24/Includes/php.conf
+cp "$(dirname "$0")/../etc/maia.conf" /usr/local/etc/apache24/Includes/maia.conf
 
 # PHP's settings: a php.ini that is there already is kept
 [ -f /usr/local/etc/php.ini ] || cp -a /usr/local/etc/php.ini-production /usr/local/etc/php.ini

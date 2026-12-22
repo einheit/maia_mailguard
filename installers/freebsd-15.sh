@@ -38,6 +38,43 @@ export PATH
 # get the info, write params to a file
 get-info.sh || exit 1
 
+# The web interface is at http://HOST/maia/, as on the other platforms: an
+# Alias in Apache's Includes/maia.conf, for Maia's directory. Something named
+# maia in Apache's document root would no longer be served then, and could be
+# taken for Maia's own files: the installer asks whether to move it aside, to
+# /usr/local/www/apache24/maia.moved, which Apache does not serve (WEB_MAIA
+# in installer.tmpl, unattended: keep, the default, or move).
+web_data=/usr/local/www/apache24/data
+web_moved=
+case "$(tmpl WEB_MAIA)" in
+""|keep|move) ;;
+*) fail "installer.tmpl: WEB_MAIA=$(tmpl WEB_MAIA), where it can be keep or move"; exit 1 ;;
+esac
+# (the installers' own link from before the Alias is not asked about: it goes)
+web_maia_ours() {
+  [ -L "$web_data/$1" ] && [ "$(readlink "$web_data/$1" | sed 's|/*$||')" = /usr/local/www/maia-mailguard ]
+}
+if { [ -e "$web_data/maia" ] || [ -L "$web_data/maia" ]; } && ! web_maia_ours maia; then
+  web_moved=/usr/local/www/apache24/maia.moved
+  [ -e "$web_moved" ] && web_moved=$web_moved-$(date +%Y%m%d-%H%M%S)
+  if [ "$UNATTENDED" = 1 ]; then
+    [ "$(tmpl WEB_MAIA)" = move ] || web_moved=keep
+  else
+    warn "$web_data/maia is there already, and is not this installer's."
+    echo "Maia's web interface goes at http://HOST/maia/, from its own directory,"
+    echo "/usr/local/www/maia-mailguard: what is in $web_data/maia"
+    echo "is no longer served then, and could be taken for Maia's current files."
+    echo "  m  move it aside, to $web_moved"
+    echo "  k  keep it where it is"
+    ask "move it aside (m), or keep it (K)?"
+    read -r answer || answer=
+    case "$answer" in
+    [mM]*) ;;
+    *) web_moved=keep ;;
+    esac
+  fi
+fi
+
 echo "If there are no errors, this script will run to completion."
 echo
 echo "Note that the install could take a good while, dependng on"
@@ -210,13 +247,30 @@ ln -s /var/www/cache /usr/local/www/maia-mailguard/cache
 # configure apache for maia
 #
 
-# point to the maia mailguard directory
-ln -s /usr/local/www/maia-mailguard /usr/local/www/apache24/data/
+# what is named maia in Apache's document root, asked about above: moved
+# aside, or kept
+if [ -n "$web_moved" ] && [ "$web_moved" != keep ]; then
+  if mv "$web_data/maia" "$web_moved"; then
+    ok "moved $web_data/maia aside, to $web_moved"
+  else
+    warn "$web_data/maia could not be moved aside: it is not served any more"
+  fi
+elif [ "$web_moved" = keep ]; then
+  warn "$web_data/maia is kept where it is: Apache no longer serves it, and"
+  warn "Maia's files are in /usr/local/www/maia-mailguard, not there"
+fi
+# the installers' own links to Maia's directory there, from before the Alias
+for i in maia maia-mailguard; do
+  web_maia_ours "$i" && rm -f "$web_data/$i"
+done
 
-# PHP through php-fpm, with the proxy modules it needs, and index.php as
-# the index page of Maia's folder: in Includes/, which httpd.conf reads, so
-# httpd.conf is not changed
-cp ${OS}/etc/php.conf /usr/local/etc/apache24/Includes
+# Apache's settings, in Includes/, which httpd.conf reads, so httpd.conf is
+# not changed: php.conf, PHP through php-fpm with the proxy modules it needs,
+# and maia.conf, the Alias /maia for Maia's directory, with index.php as its
+# index page
+cp ${OS}/etc/php.conf ${OS}/etc/maia.conf /usr/local/etc/apache24/Includes
+# httpd.conf has to read them, and Apache to take them (web-packages.sh)
+apache_checks
 
 # PHP's settings: a php.ini that is there already is kept
 if [ -f /usr/local/etc/php.ini ]; then
@@ -309,6 +363,8 @@ do
         service $i start
     fi
 done
+# the web interface, fetched once from here (web-packages.sh)
+apache_answers
 
 ok "stage 2 complete"
 
@@ -330,23 +386,23 @@ echo    "You may need to edit firewall rules to allow http access"
 echo
 echo    "If configtest.pl passes, make sure the http service has been"
 echo	"started, and then check the maia mailguard configuration at"
-echo    " http://$host/maia-mailguard/admin/configtest.php"
+echo    " http://$host/maia/admin/configtest.php"
 echo
 # with mailboxes on this host, the web interface takes their logins
 # (checked by Dovecot), and internal-init.php, for its own, refuses
 if [ "$(delivery)" = local ]; then
 echo    "if everything passes, register the first administrator by logging in at"
-echo    " http://${host}/maia-mailguard/login.php?super=register"
+echo    " http://${host}/maia/login.php?super=register"
 echo    "with a mailbox's address and password: an account on this host."
 else
 echo    "if everything passes, and you have just created a new maia"
 echo	"mailguard database, create the initial maia user"
-echo    "by visiting http://$host/maia-mailguard/internal-init.php"
+echo    "by visiting http://$host/maia/internal-init.php"
 echo
 echo    "maia will send your login credentials to the email addess you"
 echo    "supplied in the internal-init form. Use those credentials to"
 echo    "log into the url below (note the "super=register" arg)"
-echo    " http://${host}/maia-mailguard/login.php?super=register"
+echo    " http://${host}/maia/login.php?super=register"
 fi
 echo
 echo    "You will also need to set up cron jobs to maintain your system"
