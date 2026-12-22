@@ -167,6 +167,12 @@ names it already; it keeps rc.conf as it was, as rc.conf-save-<number>:
   that it does not hold port 25.
 - clamd listens on /var/run/clamav/clamd.sock, the package's own setting,
   which maiad.conf names.
+  The folder has to be clamd's own account's (User in clamd.conf,
+  clamav): where it is another's, clamd says "Socket file ... could not be
+  bound: Permission denied" and does not start, and neither the package nor
+  its rc.d script puts that right. The installer makes the folder clamd's
+  again before it starts the services, and says so when clamd did not
+  start, with what to do.
 - clamd reads the mail maiad unpacks in /var/maiad/tmp through that
   folder's group, clamav: FreeBSD gives a new folder its parent's group,
   and maiad makes its folders readable by their group only. Before

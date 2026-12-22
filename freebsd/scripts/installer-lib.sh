@@ -148,6 +148,34 @@ db_admin() {
   if command -v mariadb-admin >/dev/null 2>&1; then mariadb-admin "$@"; else mysqladmin "$@"; fi
 }
 
+# clamd_socket_folder CONF: the folder clamd makes its socket in (LocalSocket
+# in CONF, clamd.conf) is its own account's (User there) again, where it is
+# another's: clamd then says "Socket file ... could not be bound: Permission
+# denied" and does not start, and no package's script or rc.d script puts
+# that right. A socket left there by a clamd that no longer runs goes too.
+# (A folder that is not clamd's alone, such as /tmp or /var/run, is left.)
+clamd_socket_folder() {
+  [ -f "$1" ] || return 0
+  _cu=$(awk '$1 == "User" { print $2 }' "$1" | tail -n 1)
+  _cs=$(awk '$1 == "LocalSocket" { print $2 }' "$1" | tail -n 1)
+  [ -n "$_cu" ] && [ -n "$_cs" ] && id "$_cu" >/dev/null 2>&1 || return 0
+  _cd=$(dirname "$_cs")
+  case "$_cd" in /|/tmp|/var/tmp|/var/run|/run|.) return 0 ;; esac
+  if [ ! -d "$_cd" ]; then
+    install -d -o "$_cu" -g "$(id -gn "$_cu")" -m 755 "$_cd" && ok "made $_cd, for clamd's socket"
+    return 0
+  fi
+  _co=$(ls -ld "$_cd" | awk '{ print $3 }')
+  if [ "$_co" != "$_cu" ]; then
+    chown "$_cu" "$_cd" && chmod u+rwx "$_cd" \
+      && ok "$_cd, for clamd's socket, is $_cu's again (it was $_co's, and clamd could not start)"
+  fi
+  if [ -e "$_cs" ] && ! pgrep -x clamd >/dev/null 2>&1; then
+    rm -f "$_cs"
+  fi
+  return 0
+}
+
 # db_packet_check CLIENT...: says whether the database server installed here
 # takes rows as large as the messages maiad takes; CLIENT is its client, run
 # as root
