@@ -128,7 +128,7 @@ if ($row = $sth->fetch()) {
     $oversize_policy = $row["oversize_policy"];
 }
 
-    $mail_viewer_url = "help.php#mail_viewer" . $sid;
+    $mail_viewer_url = "help.php" . $sid . "#mail_viewer";
 
 $lang['help_introduction_2'] = sprintf(
     $lang['help_introduction_2'], ini_get("session.gc_maxlifetime") / 60,
@@ -257,13 +257,16 @@ $lang['help_settings_20'] = sprintf(
 $lang['help_wblist_3'] = sprintf(
     $lang['help_wblist_3'],
     "<a href=\"wblist.php" . $sid . "\">[" . $lang['menu_whiteblacklist'] . "]</a>",
-    $lang['header_whitelist'],
-    $lang['header_blacklist'],
-    $lang['button_add_to_list'],
+    // (the names of the two kinds of rule and of the buttons: a language
+    // that still has its names for the old page's lists and buttons uses
+    // those, which its help text was written around)
+    isset($lang['header_whitelist']) ? $lang['header_whitelist'] : $lang['text_allow'],
+    isset($lang['header_blacklist']) ? $lang['header_blacklist'] : $lang['text_block'],
+    isset($lang['button_add_to_list']) ? $lang['button_add_to_list'] : $lang['text_allow'],
     $lang['heading_wblist']
 ); 
 
- $lang['help_wblist_4'] = sprintf($lang['help_wblist_4'], $lang['button_update'], $lang['heading_wblist']);
+ $lang['help_wblist_4'] = sprintf($lang['help_wblist_4'], isset($lang['button_update']) ? $lang['button_update'] : $lang['text_remove'], $lang['heading_wblist']);
 
  $lang['help_quarantine_2'] = sprintf($lang['help_quarantine_2'], $mail_viewer_url); 
 

@@ -156,7 +156,7 @@
 {if $use_icons}
 <img src="images/white-black-list.png">&nbsp
 {else}
-[{$lang_menu_whiteblacklist}] - 
+[{$lang.menu_whiteblacklist}] - 
 {/if}
 {$lang.heading_wblist}
 </h2>
@@ -178,7 +178,7 @@
 {if $use_icons}
 <img src="images/quarantine.png">&nbsp;
 {else}
-[{$lang_menu_quarantine} - 
+[{$lang.menu_quarantine}] - 
 {/if}
 {$lang.heading_quarantine}
 </h2>
@@ -229,7 +229,7 @@
 {if $use_icons}
 <img src="images/report-spam.png">&nbsp;
 {else}
- [{$lang.menu_report} - 
+ [{$lang.menu_report}] - 
 {/if}
  {$lang.heading_report}
  </h2>
