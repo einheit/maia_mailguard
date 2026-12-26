@@ -78,7 +78,7 @@
 
    $debug_popup = isset($debug_popup) ? $debug_popup : false; // set default value if config file neglects to. 
 
-if (!defined($logger)) {
+if (!isset($logger)) {
 
 
     if (!$loglevel) { $loglevel = LOG_ERR;
