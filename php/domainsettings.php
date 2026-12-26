@@ -87,7 +87,7 @@
     
     // A domain ID value *must* be supplied.
 if (isset($_GET["domain"])) {
-    $domain_id = trim($_GET["domain"]);
+    $domain_id = intval($_GET["domain"]);
 } else {
     header("Location: admindomains.php" . $sid);
     exit();

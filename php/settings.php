@@ -149,7 +149,7 @@
     $smarty->assign('address_id', $address_id);
 
     if (isset($_GET['tab'])) {
-        $smarty->assign('tab', $_GET['tab']);
+        $smarty->assign('tab', intval($_GET['tab']));
     } else {
         $smarty->assign('tab', 0);
     }
