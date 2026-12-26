@@ -88,7 +88,7 @@
     require_once "smarty.php";
     
 if (isset($_POST["domain_id"])) {
-    $domain_id = trim($_POST["domain_id"]);
+    $domain_id = intval($_POST["domain_id"]);
 } else {
     $domain_id = 0;
 }
