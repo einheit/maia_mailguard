@@ -93,5 +93,5 @@
     $lang['button_reset'] =  "Cancella";
 
     // Links
-    $lang['link_admin_menu'] =  "Ritorna al menù Amministrazione";
+    $lang['link_admin_menu'] =  "Ritorna al menÃ¹ Amministrazione";
 ?>

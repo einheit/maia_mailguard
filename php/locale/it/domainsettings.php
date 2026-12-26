@@ -96,19 +96,19 @@
     $lang['text_spam_filtering'] =  "Filtraggio Spam";
     $lang['text_detected_spam'] =  "Lo spam trovato deve essere...";
     $lang['text_prefix_subject'] =  "Aggiungi prefisso sul oggetto dello spam";
-    $lang['text_add_spam_header'] =  "Aggiungi Intestazione X-Spam: quando il punteggio è";
-    $lang['text_consider_mail_spam'] =  "Considera una e-mail 'Spam' quando il punteggio è";
-    $lang['text_quarantine_spam'] =  "Metti lo Spam in quarantea quando il punteggio è";
-    $lang['text_kill_spam'] =  "Scarta (senza Quarantena) Spam quando il punteggio è";
+    $lang['text_add_spam_header'] =  "Aggiungi Intestazione X-Spam: quando il punteggio Ã¨";
+    $lang['text_consider_mail_spam'] =  "Considera una e-mail 'Spam' quando il punteggio Ã¨";
+    $lang['text_quarantine_spam'] =  "Metti lo Spam in quarantea quando il punteggio Ã¨";
+    $lang['text_kill_spam'] =  "Scarta (senza Quarantena) Spam quando il punteggio Ã¨";
     $lang['text_attachment_filtering'] =  "Filtraggio tipo allegati";
     $lang['text_mail_with_attachments'] =  "Mail con l'allegato pericoloso devon essere...";
     $lang['text_bad_header_filtering'] =  "Filtraggio Intestazioni non valide";
     $lang['text_mail_with_bad_headers'] =  "Mail con le intestazioni non valide devono essere...";
     $lang['text_settings_updated'] =  "I tuoi filtri email predefiniti sono stati aggiornati.";
     $lang['text_system_default'] =  "Sistema Predefinito";
-    $lang['text_no_admins'] =  "Nessun amministratore è stato selezionato per questo dominio.";
-    $lang['text_no_available_admins'] =  "Nessun utente è disponibile per amministrare questo dominio.";
-    $lang['text_administrators_added'] =  "Il nuovo amministratore è stato aggiunto a questo dominio.";
+    $lang['text_no_admins'] =  "Nessun amministratore Ã¨ stato selezionato per questo dominio.";
+    $lang['text_no_available_admins'] =  "Nessun utente Ã¨ disponibile per amministrare questo dominio.";
+    $lang['text_administrators_added'] =  "Il nuovo amministratore Ã¨ stato aggiunto a questo dominio.";
     $lang['text_admins_revoked'] =  "I privilegi dell'amministratore selezionato sono stati revocati.";
     $lang['text_cache_ham_question'] =  "le mail non-spam devonon essere conservate negli archivi?";
     $lang['text_enable_user_autocreation'] =  "Abilita auto creazione utenti?";
@@ -121,6 +121,6 @@
     $lang['button_grant'] =  "Assegna i privilegi di Amministratore";
 
     // Links
-    $lang['link_domain_settings'] =  "Ritorna al menù Impostazione Dominio";
-    $lang['link_admin_domains'] =  "Ritorna al menù Amministrazione";
+    $lang['link_domain_settings'] =  "Ritorna al menÃ¹ Impostazione Dominio";
+    $lang['link_admin_domains'] =  "Ritorna al menÃ¹ Amministrazione";
 ?>

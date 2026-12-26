@@ -92,4 +92,8 @@
     
     // Error messages
     $lang['error_unauthorized'] = "Sie haben keine Berechtigung diese E-Mail anzusehen.";
+
+    // The mail viewer's other links, in this language's own words.
+    $lang['text_smtp_sender'] = "SMTP-Absender";
+    $lang['link_resend'] = "Erneut zustellen";
 ?>

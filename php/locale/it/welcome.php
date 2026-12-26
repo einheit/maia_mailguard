@@ -73,16 +73,16 @@
      *
      */
     $lang['text_welcome_greeting'] = "Benvenuto a Maia Mailguard!";
-    $lang['text_welcome_first_time'] = "Benvenuto a Maia Mailguard. Vedo che Ë la prima volta che effettui l'accesso. Per favore leggi tutto il messaggio, dovrebbe aiutarti a capire
+    $lang['text_welcome_first_time'] = "Benvenuto a Maia Mailguard. Vedo che √® la prima volta che effettui l'accesso. Per favore leggi tutto il messaggio, dovrebbe aiutarti a capire
                                         l'importanza della tua partecipazione al blocco dello spam.<P>
-                                        Prima di tutto, abilita la protezione allo spam velocemente, basta scegliere uno dei livelli proposti qui sotto e quindi clicca su \"Cambia Livello\".  Il livello \"alto\" Ë perfettamento sicuro ed Ë quello raccomandato.
-                                        <P>Maia Mailguard puÚ filtrare le tue email a puÚ bloccare molti dei messaggi non desiderati che arrivano nella tua posta in entrata.  Se commette un errore , comunque, non tutto Ë perduto.
-                                        Maia puÚ tenere in quarantena le tue email, rendendole accessibili da questa pagina, per essere \"recuperate\", o \"segnalate\" da utenti autorizzati.  Inoltre ti puoi aiutare ad istruire i filtrei quando pezzi di spam non vengono filtrati
+                                        Prima di tutto, abilita la protezione allo spam velocemente, basta scegliere uno dei livelli proposti qui sotto e quindi clicca su \"Cambia Livello\".  Il livello \"alto\" √® perfettamento sicuro ed √® quello raccomandato.
+                                        <P>Maia Mailguard pu√≤ filtrare le tue email a pu√≤ bloccare molti dei messaggi non desiderati che arrivano nella tua posta in entrata.  Se commette un errore , comunque, non tutto √® perduto.
+                                        Maia pu√≤ tenere in quarantena le tue email, rendendole accessibili da questa pagina, per essere \"recuperate\", o \"segnalate\" da utenti autorizzati.  Inoltre ti puoi aiutare ad istruire i filtrei quando pezzi di spam non vengono filtrati
                                         segnalando dal tuo \"archivio non-spam\" - una serie di email recenti considerate delle buone email.";
-    $lang['text_welcome_intro'] = "<p>Utilizza subito Maia Mailguard per bloccare la posta indesiderata.  Quando un' e-mail Ë presente nel pannello qui sotto tu puoi
-                                    istruire Maia circa le differnze tra le buone email (non-spam) e le mail indesiderate(spam).  Per favore dedice del tempo affinchË tu sia sicuro che  
-                                    tutti gli oggetti vengano correttamente segnalati; se non hai tempo per fare ciÚ, per favore cancella tutti tutti gli oggetti che hai segnalato non correttamente.<p>
-                                    Tieni a mente, Maia puÚ segnalare gli oggetti confermati come spam ad altri servizi o alle autorit‡. Continuando con il processo di segnalazione, 
+    $lang['text_welcome_intro'] = "<p>Utilizza subito Maia Mailguard per bloccare la posta indesiderata.  Quando un' e-mail √® presente nel pannello qui sotto tu puoi
+                                    istruire Maia circa le differnze tra le buone email (non-spam) e le mail indesiderate(spam).  Per favore dedice del tempo affinch√® tu sia sicuro che  
+                                    tutti gli oggetti vengano correttamente segnalati; se non hai tempo per fare ci√≤, per favore cancella tutti tutti gli oggetti che hai segnalato non correttamente.<p>
+                                    Tieni a mente, Maia pu√≤ segnalare gli oggetti confermati come spam ad altri servizi o alle autorit√†. Continuando con il processo di segnalazione, 
                                     puoi aiutare la guerra contro lo spam.";
     $lang['text_welcome_current_level'] = "Livello di protezione corrente:"; 
     $lang['text_welcome_custom_level'] = "**Livelli personalizzati in uso:<br>Utilizza la sessione impostazioni per gestire, o scegliere un livello prestabilito.";
@@ -109,12 +109,12 @@
     
     $lang['banner_subtitle'] = "Benvenuto";
     
-    $lang['text_cache_spam'] = "Tu hai <b>%d</b> oggetti nel tuo archivio spam.  <br>Clicca <a href=\"%s\">qui</a> per segnalarli, o per recuperare il messaggio che per errore Ë stato bloccato.";
-    $lang['text_cache_virus'] = "Tu hai <b>%d</b> oggetti nel tuo archivio virus.  <br>Clicca <a href=\"%s\">qui</a> per cancellarli, o per recuperare il messaggio che per errore Ë stato bloccato.";
-    $lang['text_cache_banned'] = "Tu hai <b>%d</b> oggetti nel tuo archivio file vietati.  <br>Clicca <a href=\"%s\">qui</a> per cancellarli, o per recuperare un messaggio che per errore Ë stato bloccato.";
+    $lang['text_cache_spam'] = "Tu hai <b>%d</b> oggetti nel tuo archivio spam.  <br>Clicca <a href=\"%s\">qui</a> per segnalarli, o per recuperare il messaggio che per errore √® stato bloccato.";
+    $lang['text_cache_virus'] = "Tu hai <b>%d</b> oggetti nel tuo archivio virus.  <br>Clicca <a href=\"%s\">qui</a> per cancellarli, o per recuperare il messaggio che per errore √® stato bloccato.";
+    $lang['text_cache_banned'] = "Tu hai <b>%d</b> oggetti nel tuo archivio file vietati.  <br>Clicca <a href=\"%s\">qui</a> per cancellarli, o per recuperare un messaggio che per errore √® stato bloccato.";
     
-    $lang['text_cache_header'] = "Tu hai <b>%d</b> oggetti nel tuo archivio cattive-intestazioni.  <br>Clicca <a href=\"%s\">qui</a> per cancellarli, o per recuperare un messaggio che per errore Ë stato bloccato.";
-    $lang['text_cache_ham'] = "Tu hai <b>%d</b> oggetti nel tuo archivio non-spam.  <br>Clicca <a href=\"%s\">qui</a> per aiutare l'addestramento del filtro, o per segnalare un messaggio spam che Ë andato perso.";
+    $lang['text_cache_header'] = "Tu hai <b>%d</b> oggetti nel tuo archivio cattive-intestazioni.  <br>Clicca <a href=\"%s\">qui</a> per cancellarli, o per recuperare un messaggio che per errore √® stato bloccato.";
+    $lang['text_cache_ham'] = "Tu hai <b>%d</b> oggetti nel tuo archivio non-spam.  <br>Clicca <a href=\"%s\">qui</a> per aiutare l'addestramento del filtro, o per segnalare un messaggio spam che √® andato perso.";
     $lang['action_ham_cache']   = "Segnala/Conferma";
     $lang['action_spam_cache']  = "Segnala/Recupera";
     $lang['action_virus_cache'] = "Cancella/Recupera";

@@ -80,9 +80,9 @@
     $lang['header_initial_settings'] =  "Impostazioni Iniziali";
 
     // Text messages
-    $lang['text_auto_creation'] =  "L'auto-creazione di nuovi utenti è DISABILITATA";
-    $lang['text_auto_passwords'] =  "L'Auto-assegnazione delle password ai nuovi utenti è ABILITATA";
-    $lang['text_instructions'] =  "Un nuovo e-mail è stato creato per te. Un e-mail con " .
+    $lang['text_auto_creation'] =  "L'auto-creazione di nuovi utenti Ã¨ DISABILITATA";
+    $lang['text_auto_passwords'] =  "L'Auto-assegnazione delle password ai nuovi utenti Ã¨ ABILITATA";
+    $lang['text_instructions'] =  "Un nuovo e-mail Ã¨ stato creato per te. Un e-mail con " .
                                 "un utente e una password temporanea sono stati spediti " .
                                 "all'email che ha specificato. Entra con quelle " .
                                 "credenziali e cambiale tramite la pagine delle tue " .

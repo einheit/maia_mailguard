@@ -354,16 +354,16 @@
         $sth = $dbh->prepare($select);
         $sth->execute();
         
+        $add_admins = array();
         if ($sth->rowcount()) {
-            $add_admins = array();
             while ($row = $sth->fetch()) {
                 $add_admins[] = array(
                     'id' => $row["id"],
                     'name' => $row["user_name"]
                 );
             }
-            $smarty->assign('add_admins', $add_admins);
         }
+        $smarty->assign('add_admins', $add_admins);
     }
 
     // domain users or individual addresses, this is for the thresholds tab

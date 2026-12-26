@@ -81,4 +81,7 @@
 
     // Links
     $lang['link_login']    = "Anmelden";
+
+    // As on the login page.
+    $lang['about'] = "Ein Spam und Viren Management System";
 ?>

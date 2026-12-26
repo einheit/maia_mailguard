@@ -85,4 +85,13 @@
 
     // Error messages
     $lang['error_unauthorized'] =  "Du har ikke tillatelse til å lese denne mailen.";
+
+    // Not translated yet.
+    $lang['link_blacklist'] = "Block this address";
+    $lang['link_whitelist'] = "Allow this address";
+    $lang['link_toggle_header'] = "Toggle Header Detail";
+    $lang['link_toggle_smtp_sender'] = "Toggle SMTP sender";
+    $lang['text_smtp_sender'] = "SMTP sender";
+    $lang['link_resend'] = "(Re)Deliver this mail";
+    $lang['link_confirm_ham'] = "Confirm this Non-spam";
 ?>

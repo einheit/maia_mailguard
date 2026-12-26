@@ -84,8 +84,8 @@
     $lang['header_install_language']        =    "Installa Nuova Lingua";
 
     // Text messages
-    $lang['text_no_languages']            =    "Nessuna lingua è stata installata.";
-    $lang['text_no_uninstalled_languages']    =    "Nessuna lingua disinstallata è disponibile.";
+    $lang['text_no_languages']            =    "Nessuna lingua Ã¨ stata installata.";
+    $lang['text_no_uninstalled_languages']    =    "Nessuna lingua disinstallata Ã¨ disponibile.";
     $lang['text_required']            =    "richiesto";
 
     // Buttons
@@ -93,5 +93,5 @@
     $lang['button_install']            =    "Installa Lingua";
 
     // Links
-    $lang['link_admin_menu']            =    "Ritorna al Menù Amministrazione";
+    $lang['link_admin_menu']            =    "Ritorna al MenÃ¹ Amministrazione";
 ?>

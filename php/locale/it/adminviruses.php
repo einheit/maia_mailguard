@@ -84,8 +84,8 @@
     $lang['header_add_alias'] =  "Aggiungi Virus Alias";
 
     // Text messages
-    $lang['text_no_aliases'] =  "Nessun virus alias è stato definito.";
-    $lang['text_no_viruses'] =  "Nessun virus è stato ricevuto.";
+    $lang['text_no_aliases'] =  "Nessun virus alias Ã¨ stato definito.";
+    $lang['text_no_viruses'] =  "Nessun virus Ã¨ stato ricevuto.";
     $lang['text_make'] =  "Crea";
     $lang['text_an_alias_for'] =  "un alias per";
 
@@ -94,5 +94,5 @@
     $lang['button_add'] =  "Aggiungi Alias";
 
     // Links
-    $lang['link_admin_menu'] =  "Ritorna al menù Amministrazione";
+    $lang['link_admin_menu'] =  "Ritorna al menÃ¹ Amministrazione";
 ?>

@@ -89,8 +89,8 @@
     $lang['text_all_users'] =  "tutti gli utenti";
     $lang['text_day'] =  "giorno";
     $lang['text_efficiency'] =  "Efficienza";
-    $lang['text_sensitivity'] =  "Sensitivit‡";
-    $lang['text_specificity'] =  "Specificit‡";
+    $lang['text_sensitivity'] =  "Sensitivit√†";
+    $lang['text_specificity'] =  "Specificit√†";
     $lang['text_ppv'] =  "PPV";
     $lang['text_npv'] =  "NPV";
     $lang['text_false_positive'] =  "Falsi Positivi";

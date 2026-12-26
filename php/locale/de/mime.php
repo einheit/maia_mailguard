@@ -75,4 +75,7 @@
 
     // Text messages
     $lang['text_unsupported'] = "Ignoriere nicht unterstützte Inhalte";
+
+    // Not translated yet.
+    $lang['text_invalid'] = "Ignoring invalid encoding, view raw email to examine contents.";
 ?>

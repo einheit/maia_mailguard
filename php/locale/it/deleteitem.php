@@ -77,5 +77,5 @@
     $lang['banner_subtitle'] =  "Mail Cancellata";
 
     // Text messages
-    $lang['text_deleted'] =  "L' e-mail è stata cancellata.";
+    $lang['text_deleted'] =  "L' e-mail Ã¨ stata cancellata.";
 ?>

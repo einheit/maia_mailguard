@@ -77,5 +77,5 @@
     $lang['banner_subtitle'] =  "Conferma Spam";
 
     // Text messages
-    $lang['text_thank_you'] =  "Grazie, il tuo spam è stato segnalato.";
+    $lang['text_thank_you'] =  "Grazie, il tuo spam Ã¨ stato segnalato.";
 ?>

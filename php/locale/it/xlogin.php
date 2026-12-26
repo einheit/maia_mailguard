@@ -77,9 +77,9 @@
     $lang['banner_subtitle'] =  "Collegamento Fallito";
 
     // Message text
-    $lang['text_login_failed1'] =  "Collegamento per l'utente %s è fallito.";
+    $lang['text_login_failed1'] =  "Collegamento per l'utente %s Ã¨ fallito.";
     $lang['text_login_failed2'] =  "Prova di nuovo";
     $lang['text_login_failed3'] =  ", o contatta %s per assistenza.";
     $lang['invalid_token']      =  "Richiesta non valida. Il link che cerchi " .
-                                   "qui è scaduto.";
+                                   "qui Ã¨ scaduto.";
 ?>
