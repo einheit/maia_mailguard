@@ -25,6 +25,14 @@ $ENV{'THREADS_SOCKET_UNIX'} = 1;
 
 # Try to use the forks module first
 eval {
+   # It loads Acme::Damn. An old release of that, 0.06 in FreeBSD's ports, asks
+   # DynaLoader to import a function, and DynaLoader has no import method. The
+   # module works all the same, but Perl 5.40 and later warn of it on every
+   # run, which cron would mail. That one warning is left out, all others are
+   # given.
+   local $SIG{__WARN__} = sub {
+      warn $_[0] unless $_[0] =~ m{^Attempt to call undefined import method with arguments .* via package "DynaLoader" .* at \S*/Acme/Damn\.pm line \d+};
+   };
    require forks;
    forks->import();
 };
