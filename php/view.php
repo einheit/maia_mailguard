@@ -207,6 +207,8 @@ if ($row && $contents !== false) {
     $sender_email = $row['sender_email'];
 
     $smarty->assign("spamreport_rows", display_spam_report($id));
+    $smarty->assign('sender_email', $sender_email);
+    $smarty->assign('headers', array());   // the raw view shows them in the message itself
 
     if (!$raw) {
 
@@ -232,7 +234,6 @@ if ($row && $contents !== false) {
             unset($headers['content-type']);
         }
         $smarty->assign('headers', $headers);
-        $smarty->assign('sender_email', $sender_email);
 
 
     } else {

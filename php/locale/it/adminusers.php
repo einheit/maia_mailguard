@@ -91,19 +91,19 @@
     $lang['text_user'] =  "Utente";
     $lang['text_delete_email'] =  "Indirizzi E-mail/alias";
     $lang['text_address_linked'] =  "Collega %s all'utente %s.";
-    $lang['text_address_not_linked'] =  "Impossibile collegare uno o più indirizzi agli utenti.";
-    $lang['text_address_added'] =  "L'indirizzo %s è stato aggiunto.";
-    $lang['text_address_not_added'] =  "L'indirizzo %s NON può essere aggiunto.";
-    $lang['text_address_deleted'] =  "L'email selezionata è stata cancellata.";
-    $lang['text_address_not_deleted'] =  "Uno o più indirizzi selezionati NON può essere cancellato.";
+    $lang['text_address_not_linked'] =  "Impossibile collegare uno o piÃ¹ indirizzi agli utenti.";
+    $lang['text_address_added'] =  "L'indirizzo %s Ã¨ stato aggiunto.";
+    $lang['text_address_not_added'] =  "L'indirizzo %s NON puÃ² essere aggiunto.";
+    $lang['text_address_deleted'] =  "L'email selezionata Ã¨ stata cancellata.";
+    $lang['text_address_not_deleted'] =  "Uno o piÃ¹ indirizzi selezionati NON puÃ² essere cancellato.";
     $lang['text_user_found'] =  "%ld Utenti Trovati";
     $lang['text_user_not_found'] =  "Nessun utente corrisponde alla ricerca effettuata.";
-    $lang['text_user_deleted'] =  "L'utente selezionato è stato cancellato.";
-    $lang['text_user_not_deleted'] =  "Uno o più utenti selezionati NON può essere cancellato.";
+    $lang['text_user_deleted'] =  "L'utente selezionato Ã¨ stato cancellato.";
+    $lang['text_user_not_deleted'] =  "Uno o piÃ¹ utenti selezionati NON puÃ² essere cancellato.";
     $lang['text_email_subject'] =  "Benvenuto a Maia Mailguard";
     $lang['text_email_from'] =  "Maia Mailguard";
-    $lang['text_no_users'] =  "Nessun Utente è disponibile";
-    $lang['text_no_addresses'] =  "Nessun indirizzo e-mail è disponibile";
+    $lang['text_no_users'] =  "Nessun Utente Ã¨ disponibile";
+    $lang['text_no_addresses'] =  "Nessun indirizzo e-mail Ã¨ disponibile";
 
 
     // Buttons
@@ -114,6 +114,6 @@
     $lang['button_delete_user'] =  "Cancella Utenti";
 
     // Links
-    $lang['link_admin_menu'] =  "Ritorna al menù Amministrazione";
-    $lang['link_users_menu'] =  "Ritorna al menù Utenti";
+    $lang['link_admin_menu'] =  "Ritorna al menÃ¹ Amministrazione";
+    $lang['link_users_menu'] =  "Ritorna al menÃ¹ Utenti";
 ?>

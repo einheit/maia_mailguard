@@ -120,7 +120,7 @@
     $lang['text_spamtrap'] =  "E' un account spam-trap?";
     $lang['text_auto_whitelist'] =  "Aggiungi il mittente di mail recuperate nella whitelist?";
     $lang['text_items_per_page'] =  "Numero di mail da mostrare per pagina";
-    $lang['text_digest_interval'] = "Intervallo invio mail promemoria? (-1 per disattivare, in minuti, 1 giorno = 1440)";
+    $lang['text_digest_interval'] = "Intervallo invio mail promemoria? (0 per disattivare, in ore)";
     $lang['text_new_login_name'] =  "Nuovo Username";
     $lang['text_new_password'] =  "Nuova Password";
     $lang['text_confirm_new_password'] =  "Confermi la nuova password";
@@ -145,4 +145,26 @@
 
     // Links
     $lang['link_settings'] =  "Ritorna alla pagina dei settaggi";
+
+    // The names of this page's tabs, from this language's own headings.
+    $lang['tab_addresses'] = $lang['header_addresses'];
+    $lang['tab_misc_settings'] = $lang['header_miscellaneous'];
+    $lang['tab_change_login'] = $lang['header_login_info'];
+    $lang['tab_grant_admin'] = "Aggiungi Amministratore";
+    $lang['tab_revoke_admin'] = "Amministratore del Dominio";
+
+    // As on the administrator's page of a user.
+    $lang['header_add_email'] = "Aggiungi nuova Email/Alias";
+
+    // Not translated yet.
+    $lang['button_transport'] = "Set SMTP Transport";
+    $lang['header_transport'] = "Set SMTP Transport Host";
+    $lang['tab_domain_settings'] = "Thresholds";
+    $lang['tab_transport'] = "Domain Transport";
+    $lang['text_domain_digest_interval'] = "Default Email Digest interval? (0 to deactivate, in hours)";
+    $lang['text_invalid_transport_form'] = "Invalid form for transport request";
+    $lang['text_routing_domain'] = "Routing domain name (example.com)";
+    $lang['text_transport'] = "Transport Host (format: smtp:[domain])";
+    $lang['text_transport_error'] = "Error setting transport: %s";
+    $lang['text_transport_set'] = "Transport has been updated";
 ?>

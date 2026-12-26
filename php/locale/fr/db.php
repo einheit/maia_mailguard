@@ -81,4 +81,8 @@
     $lang['text_banner_user'] =  "Utilisateur: %s";
     $lang['text_banner_domain_user'] =  "Utilisateur par d&eacute;faut pour le domaine %s";
     $lang['text_banner_system_user'] =  "Utilisateur par d&eacute;faut pour le syst&egrave;me (@.)";
+
+    // Not translated yet.
+    $lang['error_themes'] = "Error with themes: theme not found or permissions problem.";
+    $lang['error_permissions'] = "Permissions problem: Please run configtest.php for more information.";
 ?>

@@ -87,6 +87,6 @@
     $lang['link_system_stats'] =  "Ritorna alle statistiche di sistema";
 
     // Text messages
-    $lang['message_no_viruses'] =  "Nessun virus è stato ricevuto fino a questo momento.";
+    $lang['message_no_viruses'] =  "Nessun virus Ã¨ stato ricevuto fino a questo momento.";
     $lang['text_viruses'] =  "virus";
 ?>

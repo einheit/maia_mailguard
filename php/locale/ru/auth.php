@@ -78,4 +78,7 @@
     $lang['error_ldap_connect'] =  "Невозможно соединиться с LDAP сервером";
     $lang['error_ldap_bind'] =  "Не вижу LDAP сервера";
     $lang['error_sql_connect'] =  "Невозможно соединиться с SQL базой данных: ";
+
+    // Not translated yet.
+    $lang['error_ldap_start_tls'] = "Cannot start TLS session";
 ?>

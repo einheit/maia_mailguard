@@ -84,7 +84,7 @@
 
     // Text messages
     $lang['text_no_domains']        =    "Non hai domini da amministrare.";
-    $lang['text_no_domains_registered']    =    "Nessun dominio è stato registrato.";
+    $lang['text_no_domains_registered']    =    "Nessun dominio Ã¨ stato registrato.";
     $lang['text_new_domain_name']    =    "Nuovo dominio";
     $lang['text_required']        =    "(richiesto)";
     $lang['text_default']        =    "Sistema Predefinito";
@@ -94,8 +94,12 @@
     $lang['button_add_domain']        =    "Aggiungi Dominio";
 
     // Links
-    $lang['link_admin_menu']        =    "Ritorna al menù amministrazione";
+    $lang['link_admin_menu']        =    "Ritorna al menÃ¹ amministrazione";
 
     // Used by the administration pages. Not translated yet.
     $lang['text_delete_all_addresses'] = 'Delete all addresses in selected domains?';
+
+    // Not translated yet.
+    $lang['text_domain_added'] = "Domain added";
+    $lang['text_domain_add_failed'] = "Failed to add domain";
 ?>

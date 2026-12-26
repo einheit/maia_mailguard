@@ -81,4 +81,8 @@
     $lang['text_banner_user'] =  "Användare: %s";
     $lang['text_banner_domain_user'] =  "Standardavändare för Domänen %s";
     $lang['text_banner_system_user'] =  "Systemets standardavändare (@.)";
+
+    // Not translated yet.
+    $lang['error_themes'] = "Error with themes: theme not found or permissions problem.";
+    $lang['error_permissions'] = "Permissions problem: Please run configtest.php for more information.";
 ?>

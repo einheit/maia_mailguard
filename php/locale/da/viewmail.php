@@ -87,4 +87,11 @@
 
     // Error messages
     $lang['error_unauthorized'] =  "Du har ikke rettighed til at se denne mail.";
+
+    // Not translated yet.
+    $lang['link_blacklist'] = "Block this address";
+    $lang['link_whitelist'] = "Allow this address";
+    $lang['link_toggle_header'] = "Toggle Header Detail";
+    $lang['link_toggle_smtp_sender'] = "Toggle SMTP sender";
+    $lang['text_smtp_sender'] = "SMTP sender";
 ?>

@@ -77,4 +77,7 @@
     $lang['error_ldap_connect'] =  "Impossible d'atteindre le serveur LDAP";
     $lang['error_ldap_bind'] =  "Impossible d'effectuer le lien sur le serveur LDAP";
     $lang['error_sql_connect'] =  "Impossible de se connecter sur la base de donn&eacute;es SQL : ";
+
+    // Not translated yet.
+    $lang['error_ldap_start_tls'] = "Cannot start TLS session";
 ?>

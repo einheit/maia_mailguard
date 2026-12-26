@@ -140,7 +140,7 @@
     $lang['text_use_logo'] =  "Mostra il logo nella sezione in alto della pagina?";
     $lang['text_logo_file'] =  "File immagine utilizzato come logo:";
     $lang['text_logo_alt_text'] =  "Testo alternativo per il l'immagine del logo:";
-    $lang['text_logo_url'] =  "URL al quale è collegato il logo:";
+    $lang['text_logo_url'] =  "URL al quale Ã¨ collegato il logo:";
     $lang['text_virus_info_url'] =  "URL per le informazioni circa i virus:";
     $lang['text_virus_lookup'] =  "Regole per la riscrittura dei nomi dei virus:";
     $lang['text_none'] =  "Nessuno (nessuna ricerca)";
@@ -170,7 +170,7 @@
     $lang['button_restore'] =  "Resetta il Form";
 
     // Links
-    $lang['link_admin_menu'] =  "Ritorna al menù amministrazione";
+    $lang['link_admin_menu'] =  "Ritorna al menÃ¹ amministrazione";
 
     // After a save of System Configuration. Not translated yet.
     $lang['text_system_saved'] = "The system configuration has been saved.";

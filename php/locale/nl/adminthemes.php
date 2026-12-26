@@ -77,14 +77,14 @@
     $lang['banner_subtitle'] =  "Beheer: Thema's";
 
     // Table headers
-    $lang['header_themes_menu'] =  "Geïnstalleerde Thema's";
+    $lang['header_themes_menu'] =  "GeÃ¯nstalleerde Thema's";
     $lang['header_uninstall'] =  "Verwijderen";
     $lang['header_name'] =  "Naam";
     $lang['header_path'] =  "Pad";
     $lang['header_install_theme'] =  "Installeer nieuw Thema";
 
     // Text messages
-    $lang['text_no_themes'] =  "Er werden geen Thema's geïnstalleerd.";
+    $lang['text_no_themes'] =  "Er werden geen Thema's geÃ¯nstalleerd.";
     $lang['text_no_uninstalled_themes'] =  "Er zijn geen verwijderde thema's beschikbaar.";
     $lang['text_required'] =  "vereist";
     $lang['text_modification_warning'] = "Opgelet: Een Thema verwijderen zorgt ervoor dat die gebruikers het standaard systeemthema krijgen.";

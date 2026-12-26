@@ -81,4 +81,8 @@
     $lang['text_banner_user'] =  "Uživatel: %s";
     $lang['text_banner_domain_user'] =  "Výchozí uživatel pro doménu %s";
     $lang['text_banner_system_user'] =  "Výchozí systémový uživatel (@.)";
+
+    // Not translated yet.
+    $lang['error_themes'] = "Error with themes: theme not found or permissions problem.";
+    $lang['error_permissions'] = "Permissions problem: Please run configtest.php for more information.";
 ?>

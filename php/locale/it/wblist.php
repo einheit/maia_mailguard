@@ -80,8 +80,8 @@
     $lang['text_address_to_add'] =  "Indirizzo E-mail o dominio da aggiungere";
     $lang['text_list_to_add_to'] =  "Lista da aggiungere a";
     $lang['text_lists_updated'] =  "Le tue impostazioni liste bianche e liste nere sono state aggiornate.";
-    $lang['text_wb_address_changed'] = "L'email Ë gi‡ nella lista; Ë stata aggiornata.";
-    $lang['text_wb_address_added'] = "L'indirizzo Ë stato aggiunto.";
+    $lang['text_wb_address_changed'] = "L'email √® gi√† nella lista; √® stata aggiornata.";
+    $lang['text_wb_address_added'] = "L'indirizzo √® stato aggiunto.";
     
     // Radio buttons
     $lang['radio_button_whitelist'] =  "Liste Bianche";

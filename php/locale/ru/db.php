@@ -82,4 +82,8 @@
     $lang['text_banner_user'] =  "Пользователь: %s";
     $lang['text_banner_domain_user'] =  "Пользователь по умолчанию для домена %s";
     $lang['text_banner_system_user'] =  "Системный пользователь по умолчанию (@.)";
+
+    // Not translated yet.
+    $lang['error_themes'] = "Error with themes: theme not found or permissions problem.";
+    $lang['error_permissions'] = "Permissions problem: Please run configtest.php for more information.";
 ?>

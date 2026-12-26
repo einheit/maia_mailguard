@@ -81,4 +81,8 @@
     $lang['text_banner_user'] =  "Utente: %s";
     $lang['text_banner_domain_user'] =  "Utente predefinito per il dominio %s";
     $lang['text_banner_system_user'] =  "Utente predefinito di sistema (@.)";
+
+    // Not translated yet.
+    $lang['error_themes'] = "Error with themes: theme not found or permissions problem.";
+    $lang['error_permissions'] = "Permissions problem: Please run configtest.php for more information.";
 ?>

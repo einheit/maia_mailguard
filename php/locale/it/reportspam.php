@@ -93,8 +93,8 @@
     $lang['text_report'] =  "Spam!";
     $lang['text_subject'] =  "Oggetto";
     $lang['text_no_subject'] =  "senza oggetto";
-    $lang['text_empty'] =  "Il tuo archivio non-spam è vuoto.";
-    $lang['text_updated'] =  "Il tuo archivio non-spam è stato aggiornato.";
+    $lang['text_empty'] =  "Il tuo archivio non-spam Ã¨ vuoto.";
+    $lang['text_updated'] =  "Il tuo archivio non-spam Ã¨ stato aggiornato.";
     $lang['text_of'] =  "di";
     $lang['text_ham_confirmed'] =  "%d oggetti non-spam non confermato sono stati confermati";
     $lang['text_spam_reported'] =  "%d oggetti non-spam non confermato sono stati segnalati come spam";
@@ -110,7 +110,7 @@
     // Link text
     $lang['link_prev'] =  "Prec";
     $lang['link_next'] =  "Succ";
-    $lang['link_report_spam'] =  "Ritorna al menù archivio Non-Spam";
+    $lang['link_report_spam'] =  "Ritorna al menÃ¹ archivio Non-Spam";
     $lang['link_welcome'] = "Ritorna alla pagina di Benvenuto";
 
     // Missing from this language: in English until translated.

@@ -82,34 +82,34 @@
     // Users
     $lang['adminhelp_find_users'] =  "<b>%s</b> per facilitare le tue ricerche nel database usa " .
                                  "utenti il cui nome sia un modello di ricerca.  Il carattere '*' " .
-                                 "serve come metacarattere e puÚ essere il sostituto di zero o pi˘ " .
+                                 "serve come metacarattere e pu√≤ essere il sostituto di zero o pi√π " .
                                  "altri caratteri, ad esempio \"ja*n\" sta per \"jan\" " .
-                                 "cosÏ come \"jason\".  La ricerca Ë case-sensitive, quindi \"jan\" " .
-                                 "Ë differente da \"Jan\".  L'amministratore del dominio sar‡ l'unico " .
+                                 "cos√¨ come \"jason\".  La ricerca √® case-sensitive, quindi \"jan\" " .
+                                 "√® differente da \"Jan\".  L'amministratore del dominio sar√† l'unico " .
                                  "in graddo di trovare i dati degli utenti che hanno un indirizzo e-mail " .
                                  "nel dominio che controllano.";
 
     $lang['adminhelp_add_email_address'] =  "<b>%s</b> ti permette di aggiungere un nuovo indirizzo " .
                                         "e-mail nel database. Questo implica la creazione di un nuovo utente " .
                                         "inoltre , ogni indirizzo e-mail deve avere per forza un \"proprietario\" " .
-                                        "Il nome del nuovo utente sar‡ collegato all'indirizzo e-mail. " .
+                                        "Il nome del nuovo utente sar√† collegato all'indirizzo e-mail. " .
                                         "Se stai utilizzando l'autenticazione POP3 o IMAP " .
                                         "l'e-mail che hai fornito deve combaciare con il dominio " .
                                         "di routing del tuo server di posta; " .
-                                        "Maia puÚ fare questo automaticamente, se tu hai " .
+                                        "Maia pu√≤ fare questo automaticamente, se tu hai " .
                                         "fornito qui un indirizzo e-mail \"normale\".";
 
     $lang['adminhelp_link_email_address'] =  "<b>%s</b> permette di collegare un indirizzo e-mail " .
-                                         "ad un utente esistente.  Un indirizzo e-mail puÚ essere " .
+                                         "ad un utente esistente.  Un indirizzo e-mail pu√≤ essere " .
                                          "collegato ad un solo utente, quindi facendo un nuovo collegamento " .
                                          "si rompe il vecchio collegamento.  Se il precedente propietario " .
                                          "rimane senza un indirizzo e-mail, il suo account utente " .
-                                         "verr‡ rimosso automaticamente.  L'indirizzo e-mail verr‡ " .
+                                         "verr√† rimosso automaticamente.  L'indirizzo e-mail verr√† " .
                                          "trasferito al nuovo proprietario dell'account.  Se il precedente " .
-                                         "proprietario Ë stato rimosso dal processo, tutti i beni " .
+                                         "proprietario √® stato rimosso dal processo, tutti i beni " .
                                          "come statistiche, liste bianche e nere, e " .
                                          "ogni email ed oggetti presenti negli archivi di quarantena per tale  " .
-                                         "utente verr‡ uniti con quelli del nuovo proprietario.";
+                                         "utente verr√† uniti con quelli del nuovo proprietario.";
 
     $lang['adminhelp_delete_email_address'] =  "<b>%s</b> permette di rimuovere un indirizzo e-mail dal " .
                                            "sistema.  Non puoi con questa funzione cancellare l'email " .
@@ -124,24 +124,24 @@
                                   "con tutti i suoi dati, statistiche, liste bianche, liste nere, " .
                                   "e ogni oggetto ed email presenti nell'archivio quarantena di questo utente. " .
                                   "Questo implica anche la rimozione dell'indirizzo e-mail associato a questo " .
-                                  "utente.  Nota che se <b>%s</b> Ë abilitato, verranno creati nuovi utenti " .
+                                  "utente.  Nota che se <b>%s</b> √® abilitato, verranno creati nuovi utenti " .
                                   "alla ricezone di email indirizzate ad utenti non esistenti, " .
-                                  "la cancellazione di un utente non elimina la possibilit‡ " .
+                                  "la cancellazione di un utente non elimina la possibilit√† " .
                                   "che questo utente venga ricreato.";
 
-    $lang['adminhelp_impersonate'] =  "<b>%s</b> Ë l'elenco dei risultati della tua ricerca, e da " .
-                                  "la possibilit‡ di \"impersonare\" ogni utente della lista. " .
+    $lang['adminhelp_impersonate'] =  "<b>%s</b> √® l'elenco dei risultati della tua ricerca, e da " .
+                                  "la possibilit√† di \"impersonare\" ogni utente della lista. " .
                                   "Quando clicchi sul nome dell'utente della lista, tu \"diventi\" " .
                                   "quell'utente, come se ti fossi loggato con le sue credenziali. " .
-                                  "Questo Ë abilitato per poter vedere Maia con gli occhi dell'utente per poterlo aiutare" .
+                                  "Questo √® abilitato per poter vedere Maia con gli occhi dell'utente per poterlo aiutare" .
                                   "a risolvere i suoi problemi. Per terminare l'utilizzo di un altro utente, clicca su " .
-                                  "%s nella barra e tornerai all tua identit‡.";
+                                  "%s nella barra e tornerai all tua identit√†.";
 
     // Domains
-    $lang['adminhelp_domain_administration'] =  "<b>%s</b> Ë l'elenco dei domini su cui hai " .
+    $lang['adminhelp_domain_administration'] =  "<b>%s</b> √® l'elenco dei domini su cui hai " .
                                             "i privilegi amministrativi.  Il dominio @. " .
                                             "controlla le impostazioni predefinite del sistema, e " .
-                                            "non puÚ essere cancellato.  Con impostazioni per altri " .
+                                            "non pu√≤ essere cancellato.  Con impostazioni per altri " .
                                             "domini puoi configurare le opzioni prdefinite per " .
                                             "gli indirizzi in quel dominio.  Gli utenti " .
                                             "possono, ovviamente, sovrascrivere queste impostazioni.";
@@ -165,39 +165,39 @@
                                      "dominio e , se esiste, abilita il super amministratore a " .
                                      "revocare i privilegi amministrativi al singolo amministratore o " .
                                      "tutti quelli presenti.  Il super amministratore, ovviamente, " .
-                                     "puÚ amministratre <i>tutti</i> i domini e i suoi privilegi non possono " .
+                                     "pu√≤ amministratre <i>tutti</i> i domini e i suoi privilegi non possono " .
                                      "essere revocati (eccetto manualmante entrando nel sistema " .
                                      "utilizzando il suffisso \"&amp;super=unregister\" ).";
 
     $lang['adminhelp_add_administrator'] =  "<b>%s</b> mostra l'elenco di tutti gli utenti del " .
                                         "sistema che non sono amministratori o super amministratori del dominio stesso " .
-                                        "Il supera amministratore puÚ far diventare ognuno di questi utenti " .
+                                        "Il supera amministratore pu√≤ far diventare ognuno di questi utenti " .
                                         "amministratore del proprio dominio.  Gli Utenti possono amministrare " .
                                         "diversi domini solo se il super amministratore assegna loro " .
-                                        "i privilegi per farlo, allo stesso modo un dominio puÚ avere " .
+                                        "i privilegi per farlo, allo stesso modo un dominio pu√≤ avere " .
                                         "molteplici amministratori.";
 
     // Virus Aliases
-    $lang['adminhelp_virus_aliases'] =  "<b>%s</b> Ë l'elenco degli alias dei virus e dei virus attuali a cui " .
+    $lang['adminhelp_virus_aliases'] =  "<b>%s</b> √® l'elenco degli alias dei virus e dei virus attuali a cui " .
                                     "fanno riferimento.  Tu puoi cancellare ogni alias " .
-                                    "in ogni momento, comunque cosÏ facendo non renderai nuovamente un alias " .
+                                    "in ogni momento, comunque cos√¨ facendo non renderai nuovamente un alias " .
                                     "un virus reale, o ripristinare le sue precedenti " .
                                     "statistiche.";
 
 
     $lang['adminhelp_add_virus_alias'] =  "<b>%s</b> potete utilizzare il nome di un virus com alias per  " .
                                       "un'altro virus.  Questa opzione aiuta la gestione delle statistiche" .
-                                      "dei virus quando nel tuo sistema usi pi˘ virus " .
+                                      "dei virus quando nel tuo sistema usi pi√π virus " .
                                       "scanner.  Da quando ogni venditore di antivirus ha una propria " .
                                       "convenzione sui nomi dei virus, eseguire scansioni multiple dei virus " .
-                                      "puÚ generare voci duplicate nel database (e.g. Worm.Klez.H e " .
+                                      "pu√≤ generare voci duplicate nel database (e.g. Worm.Klez.H e " .
                                       "Worm/Klez-H@MM).  Utilizzando questo virus come alias per un'altro " .
                                       "Maia capisce di contrggiarli come lo stesso.";
 
     // Languages
-    $lang['adminhelp_languages'] =  "<b>%s</b> Ë l'elenco di tutte le lingue supportate installate " .
+    $lang['adminhelp_languages'] =  "<b>%s</b> √® l'elenco di tutte le lingue supportate installate " .
                                 "nella versione di Maia Mailguard.  La lingua predefinita " .
-                                "(Inglese) Ë sempre presente nella lista e non puÚ essere " .
+                                "(Inglese) √® sempre presente nella lista e non pu√≤ essere " .
                                 "disinstallata.";
 
     $lang['adminhelp_install_languages'] =  "<b>%s</b> ti abilita a rendere disponibili altre lingue " .
@@ -210,27 +210,27 @@
     // System Configuration
     $lang['adminhelp_enable_user_autocreation'] =  "<b>%s</b> permette a Maia di creare un nuovo utente ogni volta " .
                                                "in cui si riceve un email per un utente locale non ancora registrato " .
-                                               "nel database di Maia.  Il nome utente Ë impostato inizialmente " .
-                                               "come l'indirizzo e-mail , puÚ essere poi sostituito con il proprio  " .
+                                               "nel database di Maia.  Il nome utente √® impostato inizialmente " .
+                                               "come l'indirizzo e-mail , pu√≤ essere poi sostituito con il proprio  " .
                                                "nome la prima volta che accedi a Maia. " .
                                                "Le impostazioni iniziali per questo utente vengono prese direttamente " .
                                                "dal dominio predefinito (basato sul dominio dell'indirizzo e-mail) " .
                                                "se disponibile, oppure dalle impostazioni predefinite del sistema. " .
-                                               "Se questa opzione Ë disabilitata l'utente puÚ essere creato solamente " .
+                                               "Se questa opzione √® disabilitata l'utente pu√≤ essere creato solamente " .
                                                "quando un utente entra in Maia.  Questa opzione deve essere usata con cautela, " .
                                                "comunque assicurati chje il tuo mail server sia protetto contro " .
                                                "gli attacchi che utilizzano i dizionari di parole prima di abilitare " .
-                                               "questa opzione. Ad ogni modo se vedi che c'Ë un grosso quantitativo di nuovi  " .
+                                               "questa opzione. Ad ogni modo se vedi che c'√® un grosso quantitativo di nuovi  " .
                                                "utenti creati in breve tempo, significa che uno spammer sta utilizzando " .
                            "il tuo server per provare un nuovo indirizzo!";
 
     $lang['adminhelp_internal_auth'] =  "<b>%s</b> dice a Maia di generare una password casuale di 8 caratteriom per un nuovo " .
-                                    "utente e mandare via e-mail le credenziali temporanee per l'acesso.  L'utente puÚ " .
+                                    "utente e mandare via e-mail le credenziali temporanee per l'acesso.  L'utente pu√≤ " .
                                     "entrare con queste credenziali e modificarle tramite la pagina " .
                                     "delle impostazioni personali.";
 
     $lang['adminhelp_enable_false_negative_management'] =  "<b>%s</b> puoi abilitare o disabilitare l'archivio per il " .
-                                                       "non-spam , che Ë il meccanismo con cui Maia's segnala i " .
+                                                       "non-spam , che √® il meccanismo con cui Maia's segnala i " .
                                                        "falsi negativi (i.e. spam that made it past " .
                                                        "the filters as non-spam by mistake).  Segnalando i falsi " .
                                                        "negativi e \"confermando\" le email non-spam migliori " .
@@ -251,36 +251,36 @@
     $lang['adminhelp_enable_virus_scanning'] =  "<b>%s</b> puoi abilitare o disabilitare globalmente " .
                                             "il controllo antivirus e altre forme di malware sulle email.";
 
-    $lang['adminhelp_user_virus_scanning'] =  "<b>%s</b> puoi decidere quale utente puÚ abilitare o disabilitare " .
+    $lang['adminhelp_user_virus_scanning'] =  "<b>%s</b> puoi decidere quale utente pu√≤ abilitare o disabilitare " .
                                           "la scansione dei virus.";
 
     $lang['adminhelp_enable_spam_filtering'] =  "<b>%s</b> puoi abilitare o disabilitare globalmente il controllo " .
                                             "dello spam sulle e-mail.";
 
-    $lang['adminhelp_user_spam_filtering'] =  "<b>%s</b> puoi decidere quale utente puÚ abilitare o disabilitare " .
+    $lang['adminhelp_user_spam_filtering'] =  "<b>%s</b> puoi decidere quale utente pu√≤ abilitare o disabilitare " .
                                           "il filtraggio dello spam.";
 
     $lang['adminhelp_enable_banned_files_checking'] =  "<b>%s</b> puoi abilitare o disabilitare globalmente il controllo " .
                                                    "dei file file vietati sulle e-mail.";
 
-    $lang['adminhelp_user_banned_files_checking'] =  "<b>%s</b> puoi decidere quale utente puÚ abilitare o disabilitare " .
+    $lang['adminhelp_user_banned_files_checking'] =  "<b>%s</b> puoi decidere quale utente pu√≤ abilitare o disabilitare " .
                                                  "il controllo sui file vietati.";
 
     $lang['adminhelp_enable_bad_header_checking'] =  "<b>%s</b> puoi abilitare o disabilitare globalmente il controllo " .
                                                  "delle intestazioni invalide sulle e-mail.";
 
-    $lang['adminhelp_user_bad_header_checking'] =  "<b>%s</b> puoi decidere quale utente puÚ abilitare o disabilitare " .
+    $lang['adminhelp_user_bad_header_checking'] =  "<b>%s</b> puoi decidere quale utente pu√≤ abilitare o disabilitare " .
                                                "il controllo sulle intestazioni invalide.";
 
     $lang['adminhelp_enable_spamtraps'] =  "<b>%s</b> puoi globalmente abilitare o disabilitare l'utente " .
-                                       "prendi spam, il quale puÚ essere utilizzato per confermare lo spam ad un " .
+                                       "prendi spam, il quale pu√≤ essere utilizzato per confermare lo spam ad un " .
                                        "indirizzo prestabilito.  Questa opzione deve essere usata con cautela " .
                                        "facendo attenzione al fatto che l'utente prendi spam sia istruito a dovere " .
                                        "non inviando e-mail legittime a questo indirizzo " .
-                                       "L'obiettivo dell'utente prendi spam Ë quello di fornire un indirizzo automatico, " .
+                                       "L'obiettivo dell'utente prendi spam √® quello di fornire un indirizzo automatico, " .
                                        "quindi non bisogna mai utilizzare l'indirizzo prendi spam per inviare " .
                                        "o ricevere e-mail legittime.  Una volta marchiato da Maia com " .
-                                       "prendi spam l'indirizzo non riceverÚ nai le email che arrivano " .
+                                       "prendi spam l'indirizzo non ricever√≤ nai le email che arrivano " .
                                        "a quell'indirizzo per quell'indirizzo ma tutti i messaggi verranno " .
                                        "trattati come spam confermato da segnalare.  Se non ti fidi che i tuoi " .
                                        "utenti utilizzino questa opzione responsabilmente puoi disabilitarla " .
@@ -288,16 +288,16 @@
 
     $lang['adminhelp_enable_address_linking'] =  "<b>%s</b> puoi controllare se gli utenti collegano " .
                                              "molteplici indirizzi e-mail ad un singolo utente.  Spesso " .
-                                             "questo Ë disabilitato, tuttavia, l'amministratore puÚ collegare " .
+                                             "questo √® disabilitato, tuttavia, l'amministratore pu√≤ collegare " .
                                              "gli indirizzi per gli utenti dalla pagina dell'amministrazione utenti.";
 
     $lang['adminhelp_enable_username_changes'] =  "<b>%s</b> puoi controllare se gli utenti cambiano " .
                                               "nome utente.  Possono farlo solo viene utilizzata l'autenticazione " .
                                               "interna di Maia.";
 
-    $lang['adminhelp_enable_privacy_invasion'] =  "<b>%s</b> puoi verificare se l'amministratore puÚ " .
+    $lang['adminhelp_enable_privacy_invasion'] =  "<b>%s</b> puoi verificare se l'amministratore pu√≤ " .
                                               "vedere l'elenco delle mail in quarantena e non-spam degli utenti " .
-                                              "e puÚ leggere tali mail.  In molte situazioni questo puÚ essere " .
+                                              "e pu√≤ leggere tali mail.  In molte situazioni questo pu√≤ essere " .
                                               "disabilitato per rispettare la privacy degli utenti, ma se nella tua " .
                                               "Politica aziendale della Privacy richiede che tu possa controllare " .
                                               "le email degli utenti, puoi abilitare questa opzione.";
@@ -317,13 +317,13 @@
 
     $lang['adminhelp_oversize_policy'] =  "<b>%s</b> determina cosa vuoi che succeda se degli oggetti " .
                                       "suoerano il limite specificato.  Se vuoi settare questa opzione su <b>%s</b>, gli " .
-                                      "oggetti pi˘ grandi passerranno sempre il filtro; se vuoi " .
+                                      "oggetti pi√π grandi passerranno sempre il filtro; se vuoi " .
                                       "settare questa opzione su <b>%s</b>, gli oggetti fuori dimensione verranno rigettati " .
-                                      "con un messaggio dove verr‡ indicato il motivo di tale respinta.";
+                                      "con un messaggio dove verr√† indicato il motivo di tale respinta.";
 
     $lang['adminhelp_installation_directory'] =  "<b>%s</b> specifica il percorso (assoluto) della cartella " .
                                              "dove gli script PHP di Maia sono installati. " .
-                                             "Questo Ë utilizzato da Maia per decidere dove cercare " .
+                                             "Questo √® utilizzato da Maia per decidere dove cercare " .
                                              "i file delle lingue ed altre risorse installabili.";
 
     $lang['adminhelp_amavisd_conf'] =  "<b>%s</b> specifica il percorso del tuo file amavisd.conf file, il quale " .
@@ -338,10 +338,10 @@
 
     $lang['adminhelp_smtp_port'] =  "<b>%s</b> imposta il numero della porta del server di posta SMTP Maia utilizzato " .
                                 "per per reindirizzare le email di quarantena o le email allarmi agli utenti. " .
-                                "La port SMTP standard Ë la 25, ma in un sistema con due MTA strutturato con una porta " .
+                                "La port SMTP standard √® la 25, ma in un sistema con due MTA strutturato con una porta " .
                                 "\"input\" o \"upstream\" (MTA-RX) e una porta \"output\" o " .
                                 "\"downstream\" (MTA-TX), dovrai utilizzare la porta MTA-TX che solitamente, " .
-                                "Ë la 10025.";
+                                "√® la 10025.";
 
     $lang['adminhelp_key_file'] =  "<b>%s</b> specifica il file (incluso il percorso completo, a meno che sia relativo " .
                                "alla tua cartella di installazione di Maia) che contiene la chiav di cifratura Blowfish " .
@@ -354,7 +354,7 @@
                                             "Maia utilizza come modello per generare  " .
                                             "la lettera di benvenuto per i nuovi utenti se viene utilizzata  " .
                                             "l'autenticazione interna di Maia.  Il modello " .
-                                            "puÚ contenere i seguenti placeholders: " .
+                                            "pu√≤ contenere i seguenti placeholders: " .
                                             "<font color=\"red\">%%%%LOGIN%%%%</font>, " .
                                             "<font color=\"red\">%%%%PASSWORD%%%%</font>, " .
                                             "<font color=\"red\">%%%%LOGINURL%%%%</font>, and " .
@@ -363,14 +363,14 @@
     $lang['adminhelp_expiry_period'] =  "<b>%s</b> imposta il numero di giorni in cui il sospetto spam deve rimanere " .
                                     "nell'area quarantena prima di essere automaticamente scaduto.  Nota " .
                                     "che quando un utente \"conferma\" lo spam, lo spam confermato viene processato " .
-                                    "e cancellato immediatamente, quindi questa impostazione Ë molto importante " .
+                                    "e cancellato immediatamente, quindi questa impostazione √® molto importante " .
                                     "per pulire l'area quarantena di utenti poco diligenti.";
 
     $lang['adminhelp_ham_cache_expiry_period'] =  "<b>%s</b> imposta il numero di giorni in cui il sospetto non-spam deve rimanere " .
                                               "nell'archivio non-spam prima di essere automaticamente scaduto. " .
                                               "Nota che quando un utente \"conferma\" il non-spam, " .
                                               "il non-spam confermato viene processato e cancellato immediatamente, " .
-                                              "quindi questa impostazione Ë molto importante per pulire l'archivio " .
+                                              "quindi questa impostazione √® molto importante per pulire l'archivio " .
                                               "non-spam di utenti poco diligenti.";
 
     $lang['adminhelp_reminder_threshold_count'] =  "<b>%s</b> definisce il punto in cui l'email allarme " .
@@ -387,7 +387,7 @@
 
     $lang['adminhelp_reminder_template_file'] =  "<b>%s</b> specifica il file (incluso il percorso completo, " .
                                              "a meno che non sia riferito alla cartella di installazione di Maia) che " .
-                                             "Maia puÚ utilizzare come modello per generare l'email allarme " .
+                                             "Maia pu√≤ utilizzare come modello per generare l'email allarme " .
                                              "Questo modello supporta i seguenti placeholders: " .
                                              "<font color=\"red\">%%%%VIRUSCOUNT%%%%</font>, " .
                                              "<font color=\"red\">%%%%SPAMCOUNT%%%%</font>, " .
@@ -404,8 +404,8 @@
                                              "<font color=\"red\">%%%%OLDESTITEMAGE%%%%</font>.";
 
     $lang['adminhelp_reminder_login_url'] =  "<b>%s</b> imposta l'indirizzo URL a cui l'utente viene reindirizzato " .
-                                         "nell'email allarme che riceve, tramite cui puÚ entrare urgentemente nel sistema " .
-                                         "e gestire la propria quarantena/archivio.  Normalmente Ë impostata la home page " .
+                                         "nell'email allarme che riceve, tramite cui pu√≤ entrare urgentemente nel sistema " .
+                                         "e gestire la propria quarantena/archivio.  Normalmente √® impostata la home page " .
                                          "di Maia del tuo sistema.";
 
     $lang['adminhelp_banner_title'] =  "<b>%s</b> imposta la larghezza dei caratteri con cui appare " .
@@ -413,7 +413,7 @@
 
     $lang['adminhelp_use_icons'] =  "<b>%s</b> puoi abilitare o disabilitare le icone grafiche " .
                                 "nella barra di tutte le pagine di.  Se disabiliti queste icone, " .
-                                "verr‡ utilizzato solo il testo per descrivere l'operazione.";
+                                "verr√† utilizzato solo il testo per descrivere l'operazione.";
 
     $lang['adminhelp_use_logo'] =  "<b>%s</b> puoi abilitare o disabilitare la visualizzazione del logo " .
                                "di Maia nel banner a sinistra di tutte le pagine Maia.";
@@ -421,26 +421,26 @@
     $lang['adminhelp_logo_file'] =  "<b>%s</b> imposta il percorso (relativo alla tua installazione Maia) " .
                                 "del file che contiene il logo da utilizzare.";
 
-    $lang['adminhelp_logo_alt_text'] =  "<b>%s</b> imposta un testo alternativo che puÚ essere associato al logo " .
+    $lang['adminhelp_logo_alt_text'] =  "<b>%s</b> imposta un testo alternativo che pu√≤ essere associato al logo " .
                                     "nel caso venga utilizzato un browser non grafico.";
 
     $lang['adminhelp_logo_url'] =  "<b>%s</b> imposta l'indirizzo URL a cui i visitatori vengono indirizzati " .
-                               "cliccando sul logo.  Se Ë vuoto non verr‡ creato nessun collegamento.";
+                               "cliccando sul logo.  Se √® vuoto non verr√† creato nessun collegamento.";
 
     $lang['adminhelp_virus_info_url'] =  "<b>%s</b> puoi specificare l'URL con il quale Maia fornisce informazioni " .
                                      "circa i virus agli utenti che hanno effettuato l'accesso al sistema. " .
                                      "The placeholder \"%%%%VIRUSNAME%%%%\" viene sostituiti con il nome " .
-                                     "del virus attuale, che Ë stato trovato dal tuo virus scanner.  Se usi " .
+                                     "del virus attuale, che √® stato trovato dal tuo virus scanner.  Se usi " .
                                      "un solo virus scanner, prova a cercare sul sito del produttore del tuo antivirus " .
                                      "dove vengono inserite le descrizioni dei virus nel loro database.  L'elenco " .
                                      "di diversi indirizzi lo puoi trovare sul sito di Maia Mailguard. " .
-                                     "Se utilizzi molteplici virus scanner, Ë pi˘ conveniente usare google " .
+                                     "Se utilizzi molteplici virus scanner, √® pi√π conveniente usare google " .
                                      "per cercare le informazioni che ti interessano.";
 
     $lang['adminhelp_virus_lookup'] =  "<b>%s</b> dice a Maia come riscrivere il nome dei virus dopo aver " .
                                    "consultato il sito del tuo produttore di antivirus.  Il tuo virus " .
-                                   "scanner puÚ aver trovato \"Worm.Sobig.F\", ma sul sito del tuo produttore " .
-                                   "di antivirus puÚ essere richiesto il nome \"worm_sobig_f\" o qualcosa di simile " .
+                                   "scanner pu√≤ aver trovato \"Worm.Sobig.F\", ma sul sito del tuo produttore " .
+                                   "di antivirus pu√≤ essere richiesto il nome \"worm_sobig_f\" o qualcosa di simile " .
                                    "nel loro indirizzo di ricerca.  Diversi specifici produttore riscrivono le regole " .
                                    "loro fornite con un opzione per fare in modo che nessuno debba riscrivere il " .
                                    "nome del virus.  Molto probabilmente tu sceglierai questa impostazione che corrisponde " .
@@ -448,42 +448,42 @@
 
     $lang['adminhelp_currency_label'] =  "<b>%s</b> specifica a Maia il simbolo che deve utilizzare " .
                                      "per rappresntare la valuta locale, quando viene rapprentato il costo nelle statistiche. " .
-                                     "PuÚ esser un espplicito carattere (es. \"\$\") o una stringa (es. \"\$CDN\"), " .
+                                     "Pu√≤ esser un espplicito carattere (es. \"\$\") o una stringa (es. \"\$CDN\"), " .
                                      "o un codice HTML (es. \"&amp;euro;\", \"&amp;yen;\", etc.).";
 
-    $lang['adminhelp_bandwidth_cost'] =  "<b>%s</b> Ë il costo mensile di un gigabyte di traffico registrato " .
+    $lang['adminhelp_bandwidth_cost'] =  "<b>%s</b> √® il costo mensile di un gigabyte di traffico registrato " .
                                      "nel tuo sito, espresso nella tua valuta locale " .
                                      "Questo abilita Maia ad effettuare un controllo della banda per te " .
                                      "ed a stimare quanto costa per te un email.";
 
     $lang['adminhelp_enable_stats_reporting'] =  "<b>%s</b> imposta Maia per segnalare le statistiche mail " .
                                              "filtrate per data provenienti da spam confermato verso un server " .
-                                             "di segnalazioni, quindi Maia Ë un efficiente sistema di tracciabilit‡ " .
-                                             "su larga scala e la partecipazione di altri utenti puÚ " .
+                                             "di segnalazioni, quindi Maia √® un efficiente sistema di tracciabilit√† " .
+                                             "su larga scala e la partecipazione di altri utenti pu√≤ " .
                                              "solo che esser eun beneficio per gli utenti Maia.  Le statistiche " .
                                              "possono essere segnalate in sito vuoto aggregato, senza nessuna " .
                                              "informazione personale e senza nessuna email spedita presente.  Il " .
-                                             "server di segnalazioni Ë interessante solo per le statisctiche di sistema, " .
+                                             "server di segnalazioni √® interessante solo per le statisctiche di sistema, " .
                                              "per le statistiche relative alle regole innescate di SpamAssassin, e " .
                                              "agli indirizzi IP di chi ha inviato lo spam confermato e i virus, " .
                                              "which are used to score IP addresses on a time-weighted " .
                                              "basis according to the amount of spam and malware that " .
                                              "originates from those addresses.  Questo elenco continuamente " .
                                              "aggiornato con i nuovi punteggi pervenuti dalle regole degli  " .
-                                             "altri utenti Mai. In oltre c'Ë un ulteriore opzione(sperimentale) " .
-                                             "che permette la tracciabilit‡ di quanto spesso le regole di SpamAssassin " .
+                                             "altri utenti Mai. In oltre c'√® un ulteriore opzione(sperimentale) " .
+                                             "che permette la tracciabilit√† di quanto spesso le regole di SpamAssassin " .
                                              "ottengano non-spam rispetto allo spam (confermato dai tuoi utenti) " .
                                              "permettendo al punteggio di ogni regola venga redistribuito in modo regolare sulla base ";
 
     $lang['adminhelp_primary_report_server'] =  "<b>%s</b> imposta il nome o l'indirizzo IP del server " .
-                                            "principale di segnalazione Maia.  Solitamente questo Ë il sito " .
+                                            "principale di segnalazione Maia.  Solitamente questo √® il sito " .
                                             "di segnalazione ufficiale di  Maia Mailguard , in cui sono presenti " .
                                             "i report raccolti dalle varie installazioni di Maia nel mondo.";
 
     $lang['adminhelp_primary_report_port'] =  "<b>%s</b> imposta il numero della porta del server di segnalazione principale " .
                                           "di Maia.  Le segnalazioni Maia sono molto sicure quando vengono effettuate " .
                                           "utilizzando una connessione protetta SSL, quindi spesso la porta utilizzata " .
-                                          "Ë quella del server web HTTPS (443 Ë lo standard).";
+                                          "√® quella del server web HTTPS (443 √® lo standard).";
 
     $lang['adminhelp_secondary_report_server'] =  "<b>%s</b> imposta il nome o l'indirizzo IP di un server di " .
                                               "segnalazioni secondario di Maia se presente.  La segnalazione viene " .
@@ -494,10 +494,10 @@
     $lang['adminhelp_secondary_report_port'] =  "<b>%s</b> imposta il numero della porta del server di segnalazione secondario " .
                                             "di Maia.  Le segnalazioni Maia sono molto sicure quando vengono effettuate " .
                                             "utilizzando una connessione protetta SSL, quindi spesso la porta utilizzata " .
-                                            "Ë quella del server web HTTPS (443 Ë lo standard).";
+                                            "√® quella del server web HTTPS (443 √® lo standard).";
 
-    $lang['adminhelp_reporter_sitename'] =  "<b>%s</b> imposta il nome del tuo sistema (normalmente Ë il nome " .
-                                        "della tua organizzazione) questo puÚ comparire nel'elenco delle " .
+    $lang['adminhelp_reporter_sitename'] =  "<b>%s</b> imposta il nome del tuo sistema (normalmente √® il nome " .
+                                        "della tua organizzazione) questo pu√≤ comparire nel'elenco delle " .
                                         "segnalazioni Maia.";
 
     $lang['adminhelp_reporter_username'] =  "<b>%s</b> imposta il nome utente (Reporter ID) che il tuo script per le " .
@@ -550,13 +550,13 @@
 
     $lang['adminhelp_chart_autogeneration_interval'] =  "<b>%s</b> puoi specificare il tempo (in minuti) " .
                                                     "dopo il quale il grafico viene aggiornato automaticamente.  Se " .
-                                                    "lo imposti a 0, questa opzione Ë disabilitata, " .
+                                                    "lo imposti a 0, questa opzione √® disabilitata, " .
                                                     "e i grafici vengono generati dinamicamente, tramite " .
                                                     "ogni richiesta dell'utente.  in un sistema molto trafficato " .
                                                     "ha senso auto generare i grafici ad intervalli regolari " .
                                                     "e mostrare agli utenti grafici statici, in quanto " .
                                                     "generare i grafici dinamicamente richiede un grosso utilizzo " .
-                                                    "delle risorse del sistema che puÚ rallentare notevolmente la velocit‡ " .
+                                                    "delle risorse del sistema che pu√≤ rallentare notevolmente la velocit√† " .
                                                     "del tuo sistema.";
 
 
@@ -565,8 +565,8 @@
     // Statistics
     $lang['adminhelp_reset_stats'] =  "<b>%s</b> abilita l'amministratore al reset dei contatori delle statistiche " .
                                   "di Maia inclusi i contatori dei virus, delle regole di SpamAssassin e delle statistiche " .
-                                  "delle email.  Questo non avr‡ effetto per le statistiche relative al non-spam non confermato " .
-                                  "o spam sospetto q comunque verr‡ utilizzato direttamente per calcolare gli oggetti presenti " .
+                                  "delle email.  Questo non avr√† effetto per le statistiche relative al non-spam non confermato " .
+                                  "o spam sospetto q comunque verr√† utilizzato direttamente per calcolare gli oggetti presenti " .
                                   "negli archivi/area Quarantena.";
 
     // Missing from this language: in English until translated.

@@ -144,4 +144,25 @@
 
     // Links
     $lang['link_settings'] =  "Návrat na stránku Nastavení";
+
+    // The names of this page's tabs, from this language's own headings.
+    $lang['tab_addresses'] = $lang['header_addresses'];
+    $lang['tab_misc_settings'] = $lang['header_miscellaneous'];
+    $lang['tab_change_login'] = $lang['header_login_info'];
+    $lang['tab_grant_admin'] = "Přidat Administrátora";
+    $lang['tab_revoke_admin'] = "Doménoví Administrátoři";
+
+    // As on the administrator's page of a user.
+    $lang['header_add_email'] = "Přidat e-mailovou adresu/alias";
+
+    // Not translated yet.
+    $lang['button_transport'] = "Set SMTP Transport";
+    $lang['header_transport'] = "Set SMTP Transport Host";
+    $lang['tab_domain_settings'] = "Thresholds";
+    $lang['tab_transport'] = "Domain Transport";
+    $lang['text_invalid_transport_form'] = "Invalid form for transport request";
+    $lang['text_routing_domain'] = "Routing domain name (example.com)";
+    $lang['text_transport'] = "Transport Host (format: smtp:[domain])";
+    $lang['text_transport_error'] = "Error setting transport: %s";
+    $lang['text_transport_set'] = "Transport has been updated";
 ?>

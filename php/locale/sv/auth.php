@@ -77,4 +77,7 @@
     $lang['error_ldap_connect'] =  "Kan inte ansluta till LDAP-server";
     $lang['error_ldap_bind'] =  "Kan inte binda till LDAP-server";
     $lang['error_sql_connect'] =  "Kan inte ansluta till SQL-databas: ";
+
+    // Not translated yet.
+    $lang['error_ldap_start_tls'] = "Cannot start TLS session";
 ?>

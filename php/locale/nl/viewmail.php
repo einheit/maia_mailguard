@@ -86,4 +86,14 @@
 
     // Error messages
     $lang['error_unauthorized'] =  "U heeft geen permissie dit bericht in te zien.";
+
+    // As on the button of the mail lists.
+    $lang['link_resend'] = "Lever opnieuw af";
+
+    // Not translated yet.
+    $lang['link_blacklist'] = "Block this address";
+    $lang['link_whitelist'] = "Allow this address";
+    $lang['link_toggle_header'] = "Toggle Header Detail";
+    $lang['link_toggle_smtp_sender'] = "Toggle SMTP sender";
+    $lang['text_smtp_sender'] = "SMTP sender";
 ?>

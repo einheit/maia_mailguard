@@ -81,4 +81,8 @@
     $lang['text_banner_user'] =  "Felhasználó: %s";
     $lang['text_banner_domain_user'] =  "Alapértelmezett domén felhasználó %s";
     $lang['text_banner_system_user'] =  "Rendszer alapértelmezett felhasználó (@.)";
+
+    // Not translated yet.
+    $lang['error_themes'] = "Error with themes: theme not found or permissions problem.";
+    $lang['error_permissions'] = "Permissions problem: Please run configtest.php for more information.";
 ?>

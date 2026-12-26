@@ -143,4 +143,26 @@
 
     // Links
     $lang['link_settings'] =  "Vissza a személyes beállításokhoz";
+
+    // The names of this page's tabs, from this language's own headings.
+    $lang['tab_addresses'] = $lang['header_addresses'];
+    $lang['tab_misc_settings'] = $lang['header_miscellaneous'];
+    $lang['tab_change_login'] = $lang['header_login_info'];
+    $lang['tab_grant_admin'] = "Add Administrator";
+    $lang['tab_revoke_admin'] = "Domén Adminisztrátor";
+
+    // As on the administrator's page of a user.
+    $lang['header_add_email'] = "Add New Email Address/Alias";
+
+    // Not translated yet.
+    $lang['button_transport'] = "Set SMTP Transport";
+    $lang['header_transport'] = "Set SMTP Transport Host";
+    $lang['tab_domain_settings'] = "Thresholds";
+    $lang['tab_transport'] = "Domain Transport";
+    $lang['text_domain_digest_interval'] = "Default Email Digest interval? (0 to deactivate, in hours)";
+    $lang['text_invalid_transport_form'] = "Invalid form for transport request";
+    $lang['text_routing_domain'] = "Routing domain name (example.com)";
+    $lang['text_transport'] = "Transport Host (format: smtp:[domain])";
+    $lang['text_transport_error'] = "Error setting transport: %s";
+    $lang['text_transport_set'] = "Transport has been updated";
 ?>

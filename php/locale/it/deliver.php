@@ -78,8 +78,8 @@
     $lang['banner_subtitle_failed'] =  "Consegna E-Mail Fallita";
 
     // Text messages
-    $lang['text_submitted'] =  "La tua e-mail è stata ripresentata per la consegna.";
-    $lang['text_error'] =  "Si è verificato un errore nel presentare la tua email per la consegna";
+    $lang['text_submitted'] =  "La tua e-mail Ã¨ stata ripresentata per la consegna.";
+    $lang['text_error'] =  "Si Ã¨ verificato un errore nel presentare la tua email per la consegna";
     $lang['text_sender_only'] =  "Aggiungi %s alla tua lista bianca";
     $lang['text_sender_domain'] =  "Aggiungi tutti gli utenti %s alla tua lista bianca";
 ?>

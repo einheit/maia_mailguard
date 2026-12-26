@@ -81,4 +81,8 @@
     $lang['text_banner_user'] =  "Utilizador: %s";
     $lang['text_banner_domain_user'] =  "Utilizador por omissão para o domínio %s";
     $lang['text_banner_system_user'] =  "Utilizador por omissão do Sistema (@.)";
+
+    // Not translated yet.
+    $lang['error_themes'] = "Error with themes: theme not found or permissions problem.";
+    $lang['error_permissions'] = "Permissions problem: Please run configtest.php for more information.";
 ?>

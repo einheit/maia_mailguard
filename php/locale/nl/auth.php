@@ -77,4 +77,7 @@
     $lang['error_ldap_connect'] =  "Kon niet met LDAP server verbinden";
     $lang['error_ldap_bind'] =  "Kon geen 'bind' uitvoeren op de LDAP server";
     $lang['error_sql_connect'] =  "Kon niet verbinden met de SQL database: ";
+
+    // Not translated yet.
+    $lang['error_ldap_start_tls'] = "Cannot start TLS session";
 ?>

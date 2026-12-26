@@ -80,9 +80,16 @@
     $lang['text_toggle'] = 'Umschalten';
     $lang['button_ham']    = 'Kein-Spam';
     $lang['button_spam']   = 'Spam';
-    $lang['button_delete'] = 'Unbestimmt';
+    $lang['button_delete'] = 'Löschen';
     $lang['button_resend'] = 'Erneut zustellen';
 
     $lang['text_messages_confirmed'] = "%d E-Mails wurden als Spam bestätigt";
 
+    // The buttons for one list or one mail.
+    $lang['button_confirm_ham'] = 'Kein-Spam bestätigen';
+    $lang['button_confirm_spam'] = 'Spam bestätigen';
+    $lang['button_report_spam'] = 'Spam melden';
+    $lang['button_report'] = 'Melden';
+    $lang['button_rescue'] = 'E-Mail wiederherstellen';
+    $lang['button_ns_delete'] = 'Unbestimmt - Löschen';
 ?>

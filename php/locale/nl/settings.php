@@ -146,4 +146,25 @@
 
     // Links
     $lang['link_settings'] =  "Keer terug naar uw instellingen pagina";
+
+    // The names of this page's tabs, from this language's own headings.
+    $lang['tab_addresses'] = $lang['header_addresses'];
+    $lang['tab_misc_settings'] = $lang['header_miscellaneous'];
+    $lang['tab_change_login'] = $lang['header_login_info'];
+    $lang['tab_grant_admin'] = "Voeg Beheerder Toe";
+    $lang['tab_revoke_admin'] = "Domein Beheerders";
+
+    // As on the administrator's page of a user.
+    $lang['header_add_email'] = "Toevoegen Nieuw Email Adres/Alias";
+
+    // Not translated yet.
+    $lang['button_transport'] = "Set SMTP Transport";
+    $lang['header_transport'] = "Set SMTP Transport Host";
+    $lang['tab_domain_settings'] = "Thresholds";
+    $lang['tab_transport'] = "Domain Transport";
+    $lang['text_invalid_transport_form'] = "Invalid form for transport request";
+    $lang['text_routing_domain'] = "Routing domain name (example.com)";
+    $lang['text_transport'] = "Transport Host (format: smtp:[domain])";
+    $lang['text_transport_error'] = "Error setting transport: %s";
+    $lang['text_transport_set'] = "Transport has been updated";
 ?>

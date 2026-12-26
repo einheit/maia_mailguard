@@ -95,4 +95,7 @@
     // The statistics chart, when there is nothing to show yet: in English
     // until translated.
     $lang['text_chart_no_stats'] = "No statistics yet.";
+
+    // Not translated yet.
+    $lang['text_as_of'] = "As of:";
 ?>

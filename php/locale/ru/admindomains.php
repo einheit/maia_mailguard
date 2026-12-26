@@ -99,4 +99,8 @@
 
     // Used by the administration pages. Not translated yet.
     $lang['text_delete_all_addresses'] = 'Delete all addresses in selected domains?';
+
+    // Not translated yet.
+    $lang['text_domain_added'] = "Domain added";
+    $lang['text_domain_add_failed'] = "Failed to add domain";
 ?>
