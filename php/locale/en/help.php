@@ -361,17 +361,14 @@
                           "should <i>never</i> be delivered to you, under <i>any</i> circumstances. " .
                           "Senders on this list will be blocked, regardless of the content of their mail.";
 
-    $lang['help_wblist_3'] =  "Initially, your whitelist and blacklist are both empty.  To add an address " .
-                          "to either list, go to your %s page and enter the address (either in " .
-                          "\"user@domain\" form for a specific sender, or \"@domain\" or \"domain\" for " .
-                          "an entire domain), select the list (%s or %s) and click the " .
-                          "<b>%s</b> button.  When you reload your %s page you should see the new entry " .
-                          "in the table.";
+    $lang['help_wblist_3'] = "Initially, your list is empty.  To add an address, go to your %1\$s page, " .
+        "enter the address (either in \"user@domain\" form for a specific sender, or " .
+        "\"@domain\" or \"domain\" for an entire domain) and press <b>%2\$s</b> or " .
+        "<b>%3\$s</b>.  The new rule then appears in the list on that page.";
 
-    $lang['help_wblist_4'] =  "Once you've got an address in your whitelist or blacklist, you can move it " .
-                          "from one to the other, or remove it completely just by making the appropriate " .
-                          "selection in the table, and clicking the <b>%s</b> button at the bottom of the " .
-                          "table.  The changes will appear the next time you reload the %s page.";
+    $lang['help_wblist_4'] = "Once an address is in your list, the buttons beside it switch it between " .
+        "allowed and blocked, or take it out of the list.  Each change is made as soon " .
+        "as you press the button.";
 
     $lang['help_wblist_5'] =  "<b>TIP:</b> Don't add your own e-mail address (<b><i>you@yourdomain</i></b>) " .
                           "or your entire domain (<b><i>@yourdomain</i></b>) to your whitelist.  Spammers " .
