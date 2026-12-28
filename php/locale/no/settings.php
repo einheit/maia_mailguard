@@ -111,6 +111,7 @@
     $lang['text_address_added'] =  "Adresse %s har blitt linket til din konto.";
     $lang['text_address_not_free'] =  "Adressen %s tilhører en annen konto. Be administratoren din om å knytte den til din.";
     $lang['text_login_failed'] =  "Autentisering feilet for '%s'.";
+    $lang['text_address_linking_off'] =  "Tilknytning av adresser er slått av her. Be administratoren din om å knytte en adresse til kontoen din.";
     $lang['text_primary'] =  "Standard Adresse";
     $lang['text_no_addresses_linked'] =  "Ingen adresser har blitt linket til denne kontoen.";
     $lang['text_new_primary_email'] =  "%s er nå din standard epost adresse.";

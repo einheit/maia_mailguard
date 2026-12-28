@@ -112,6 +112,7 @@
     $lang['text_address_added'] =  "Adres %s is aan uw adres gekoppeld.";
     $lang['text_address_not_free'] =  "Het adres %s hoort bij een ander account. Vraag je systeembeheerder om het aan het jouwe te koppelen.";
     $lang['text_login_failed'] =  "Authenticatie mislukt voor '%s'.";
+    $lang['text_address_linking_off'] =  "Het koppelen van adressen is hier uitgeschakeld. Vraag je systeembeheerder om een adres aan je account te koppelen.";
     $lang['text_primary'] =  "Primair Adres";
     $lang['text_no_addresses_linked'] =  "Geen adressen zijn aan dit account gekoppeld.";
     $lang['text_new_primary_email'] =  "%s is nu uw primaire e-mail adres.";

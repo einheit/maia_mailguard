@@ -112,6 +112,7 @@
     $lang['text_address_added'] =  "L'Indirizzo %s e' stato collegato al tuo account.";
     $lang['text_address_not_free'] =  "L'indirizzo %s appartiene a un altro account. Chiedere all'amministratore di collegarlo al proprio.";
     $lang['text_login_failed'] =  "Autenticazione fallita per '%s'.";
+    $lang['text_address_linking_off'] =  "Il collegamento di indirizzi qui e' disattivato. Chiedere all'amministratore di collegare un indirizzo al proprio account.";
     $lang['text_primary'] =  "Indirizzo principale";
     $lang['text_no_addresses_linked'] =  "nessun indirizzo e' stato collegato con questo account";
     $lang['text_new_primary_email'] =  "%s e' il tuo indirizzo E-Mail principale";

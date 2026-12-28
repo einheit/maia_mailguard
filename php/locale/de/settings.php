@@ -111,6 +111,7 @@
     $lang['text_address_added']          = "Addresse %s wurde mit diesem Konto verknüpft.";
     $lang['text_address_not_free'] =  "Die Adresse %s gehört zu einem anderen Konto. Bitte wenden Sie sich an Ihren Administrator, um sie mit Ihrem zu verknüpfen.";
     $lang['text_login_failed']           = "Authentifizierung für '%s' fehlgeschlagen.";
+    $lang['text_address_linking_off'] =  "Das Verknüpfen von Adressen ist hier ausgeschaltet. Bitte wenden Sie sich an Ihren Administrator, um eine Adresse mit Ihrem Konto zu verknüpfen.";
     $lang['text_primary']                = "Primäre Adresse";
     $lang['text_no_addresses_linked']    = "Keine Adressen mit diesem Konto verknüpft.";
     $lang['text_new_primary_email']      = "%s ist nun Ihre primäre E-Mail-Adresse.";

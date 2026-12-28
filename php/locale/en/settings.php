@@ -113,6 +113,7 @@
     $lang['text_address_added'] =  "Address %s has been linked to your account.";
     $lang['text_address_not_free'] =  "Address %s belongs to another account. Please ask your administrator to link it to yours.";
     $lang['text_login_failed'] =  "Authentication failed for '%s'.";
+    $lang['text_address_linking_off'] =  "Linking addresses is turned off here. Please ask your administrator to link an address to your account.";
     $lang['text_primary'] =  "Primary Address";
     $lang['text_no_addresses_linked'] =  "No addresses have been linked to this account.";
     $lang['text_new_primary_email'] =  "%s is now your primary e-mail address.";

@@ -121,6 +121,7 @@
     $lang['text_address_added'] =  "メールアドレス %s をリンクしました";
     $lang['text_address_not_free'] =  "アドレス %s は別のアカウントのものです。自分のアカウントに追加するには、管理者に依頼してください。";
     $lang['text_login_failed'] =  "'%s' の認証が失敗しました";
+    $lang['text_address_linking_off'] =  "ここではアドレスの追加は無効になっています。自分のアカウントにアドレスを追加するには、管理者に依頼してください。";
     $lang['text_primary'] =  "代表メールアドレス";
     $lang['text_no_addresses_linked'] =  "現在メールアドレスはひとつもリンクされていません";
     $lang['text_new_primary_email'] =  "%s を代表メールアドレスに設定しました";
