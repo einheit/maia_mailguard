@@ -158,7 +158,8 @@
         $smarty->assign("auth_method", $auth_method);
         if (($auth_method == "pop3" && !empty($routing_domain)) 
             || $auth_method == "ldap"
-            || $auth_method == "sql" || $auth_method == "internal"  
+            || $auth_method == "sql"
+            || ($auth_method == "internal" && !(isset($auth_internal_login) && $auth_internal_login == "email"))
             || $auth_method == "external"
         ) {
             $smarty->assign('login', $lang['text_username']);

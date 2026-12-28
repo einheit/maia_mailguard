@@ -122,6 +122,8 @@ if (isset($_GET["lang"]) && language_or_default($_GET["lang"]) == strtolower(tri
    $smarty->assign("server_timestamp", $server_timestamp);
    
    $smarty->assign('auth_method', $auth_method);
+   // what the internal login asks for (either is taken, whatever it says)
+   $smarty->assign('auth_internal_login', (isset($auth_internal_login) && $auth_internal_login == "email") ? "email" : "username");
    $smarty->assign('routing_domain', $routing_domain);
 
 $sth = $dbh->prepare(

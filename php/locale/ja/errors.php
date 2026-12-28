@@ -5,5 +5,4 @@
  */
 
 $lang['error_link_login_failed'] = "リンクされたログインアカウント %s は拒絶されました。プライマリアカウントを使用してください。";
-$lang['error_case_mixup_rejected_log'] = "Possible case mixup rejected: email: %s address: %s user_name: %s uid: %s owner: %s";
-$lang['error_case_mixup_rejected_html'] = "Possible case mixup rejected.  Ask your system administrator about upper/lower case issues.";
+$lang['error_other_account'] = "パスワードは正しいのですが、このメールアドレスは別のアカウントに登録されています。管理者に確認を依頼してください。";

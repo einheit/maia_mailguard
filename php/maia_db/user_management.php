@@ -166,6 +166,32 @@ function get_user_name($uid)
 
 
     /*
+     * get_user_ids_by_name(): The Maia IDs of the accounts with this name,
+     *                         whether in upper or in lower case. MySQL
+     *                         compares names so by itself, and never holds
+     *                         two that differ in nothing else; PostgreSQL
+     *                         can, and there the one that is exactly the
+     *                         same comes first, then one in lower case, then
+     *                         the oldest.
+     */
+function get_user_ids_by_name($user_name)
+{
+    global $dbh;
+
+    $sth = $dbh->prepare(
+        "SELECT id FROM maia_users " .
+              "WHERE LOWER(user_name) = LOWER(?) " .
+              "ORDER BY CASE WHEN user_name = ? THEN 0 " .
+                            "WHEN user_name = LOWER(user_name) THEN 1 " .
+                            "ELSE 2 END, id"
+    );
+    $sth->execute(array($user_name, $user_name));
+
+    return $sth->fetchAll(PDO::FETCH_COLUMN);
+}
+
+
+    /*
      * get_user_id(): Looks up the Maia ID of the specified user
      *                by name. Renames database entry from $email
      *                to $user_name if $user_name is not found
@@ -175,26 +201,18 @@ function get_user_id($user_name, $email)
 {
     global $dbh;
 
-    $sth = $dbh->prepare(
-        "SELECT id FROM maia_users " .
-              "WHERE user_name = ?"
-    );
-    $sth->execute(array($user_name));
-
     // Try to look the user up by name first.
-    if ($row = $sth->fetch()) {
+    if ($ids = get_user_ids_by_name($user_name)) {
 
-        $uid = $row["id"];
+        $uid = $ids[0];
 
     } else {
 
 
         // Now try looking the user up by e-mail address,
         // in case the user was "auto-created".
-        $res = $sth->execute(array($email));
-
-        if ($row = $sth->fetch()) {
-            $uid = $row["id"];
+        if ($ids = get_user_ids_by_name($email)) {
+            $uid = $ids[0];
 
             // Set the user's proper name in the database
             // record, to speed up future lookups.

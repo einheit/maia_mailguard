@@ -83,4 +83,5 @@
     $lang['error_ldap_bind'] =  "LDAPサーバにバインドできません";
     $lang['error_ldap_start_tls'] = "Cannot start TLS session";
     $lang['error_sql_connect'] =  "SQLデータベースに接続できません";
+    $lang['error_full_address'] =  "メールアドレス全体を入力してください（例: name@example.com）。";
 ?>

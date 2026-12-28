@@ -80,6 +80,7 @@
     require_once "display.php";
     require_once "maia_db.php";
     $display_language = get_display_language($euid);
+    require_once "./locale/$display_language/auth.php";
     require_once "./locale/$display_language/display.php";
     require_once "./locale/$display_language/db.php";
     require_once "./locale/$display_language/settings.php";
@@ -567,11 +568,11 @@ if (isset($_POST["upone"])
     }elseif ($new_password != $confirm_new_password) {
         $message = $lang['text_password_mismatch'];
     } else {
-        $sth = $dbh->prepare("SELECT id FROM maia_users WHERE user_name = ?");
-        $res = $sth->execute(array($new_login));
+        // (another account's, whether in upper or in lower case)
+        $ids = get_user_ids_by_name($new_login);
 
-        if ($row = $sth->fetch()) {
-            if ($row["id"] != $euid) {
+        if ($ids) {
+            if ($ids[0] != $euid) {
                 $message = $lang['text_login_name_exists'];
             } else {
                 $sthupdate = $dbh->prepare("UPDATE maia_users SET password = ? WHERE id = ?");

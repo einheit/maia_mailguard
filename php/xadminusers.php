@@ -114,16 +114,18 @@ if (isset($_POST["button_add"])) {
 
         // Rewrite the e-mail address as necessary for POP3/IMAP, to make
         // it match the routing address provided by the MTA-RX.
+        // It is entered in lower case, as maiad looks for it.
         if ($auth_method == "pop3" && !empty($routing_domain)) {
-            $username = get_user_from_email($new_email);
-            $new_email = $username . "@" . $routing_domain;
+            $username = strtolower(get_user_from_email($new_email));
+            $new_email = as_kept($username . "@" . $routing_domain);
         } elseif ($auth_method == "imap") {
-            $new_email = get_rewritten_email_address($new_email, $address_rewriting_type);
+            $new_email = as_kept(get_rewritten_email_address($new_email, $address_rewriting_type));
             $username = get_user_from_email($new_email);
         } elseif ($auth_method == "internal") {
-            $new_email = get_rewritten_email_address($new_email, $address_rewriting_type);
+            $new_email = as_kept(get_rewritten_email_address($new_email, $address_rewriting_type));
             $username = $new_email;
         } else {
+            $new_email = as_kept($new_email);
             $username = get_user_from_email($new_email);
         }
         $bad_user = empty($username);

@@ -26,7 +26,7 @@
 
 {if ($auth_method=="pop3" && $routing_domain) || $auth_method=="ldap" || $auth_method=="sql" || $auth_method=="internal" || $auth_method == "external" } 
 <tr>
-<td width="30%" align="right">{$lang.label_username}</td>
+<td width="30%" align="right">{if $auth_method=="internal" && $auth_internal_login=="email"}{$lang.label_email}{else}{$lang.label_username}{/if}</td>
 <td width="40%"><input type="text" id="login" name="username" value="" size="20"></td>
 <td width="30%">&nbsp;</td>
 </tr>

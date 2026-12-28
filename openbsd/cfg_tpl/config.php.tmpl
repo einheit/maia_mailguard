@@ -370,6 +370,15 @@
     // you to auto-issue random passwords to new users, either
     // automatically when mail arrives for those users, or
     // manually from the User Administration page.
+    //
+    // A user can type the account's name or its primary e-mail address,
+    // whichever they remember. This is what the login page asks for:
+    //
+    //    "username" - "Username:"
+    //    "email"    - "E-mail Address:", for a site whose accounts are all
+    //                 named after their addresses, as Maia names them for
+    //                 this method
+    $auth_internal_login = "username";
     
     // *** AUTHENTICATING VIA EXTERNAL MECHANISM ***
     //
