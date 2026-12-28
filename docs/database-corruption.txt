@@ -1,5 +1,5 @@
-Rows that point at nothing, and the "case mixup" login error
-=============================================================
+Rows that point at nothing, and the login that fails with the right password
+============================================================================
 
 Maia's tables point at each other by id:
 
@@ -24,19 +24,23 @@ What it looks like
 
 The best-known sign is a login that fails with:
 
-    Login for user ... failed. ( Possible case mixup rejected. Ask your
-    system administrator about upper/lower case issues. )
+    Login for user ... failed. ( Your password is right, but Maia has this
+    address under another account. Please ask your administrator to look
+    into it. )
 
-The message blames upper and lower case, but what the login found is that
-the address it logged in with belongs to a different account than the one
-with that login name. It usually happens like this:
+Maia 1.0.5 and before said "Possible case mixup rejected. Ask your system
+administrator about upper/lower case issues." instead, though upper and
+lower case have nothing to do with it. The web server's error log names both
+accounts ("login refused, though the password is right"). It usually happens
+like this (docs/failed-logins.txt has the other cause: accounts that are named
+in another way than the logins are):
 
 1. An account is deleted by hand, with DELETE FROM maia_users. Its address
    stays in users, pointing at the deleted account's id. Logging in now
    fails with "Login for user ... failed."
 2. The account is added again by hand, with the same name and password. It
    gets a new id, and the address still points at the old one. Logging in
-   now fails with the "case mixup" message.
+   now fails with that message.
 
 A new password does not help, nor does one copied from a working
 installation: the password is right, the rows are not. There is no need to

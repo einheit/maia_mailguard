@@ -1,0 +1,126 @@
+What Maia names an account after: the whole address, or part of it
+=================================================================
+
+An account has a name (maia_users.user_name), and a login is looked up by it.
+There are two ways to name them:
+
+    joe                  the part of the address before the @
+    joe@example.com      the whole address
+
+With short names there can be one joe only: joe@example.com and
+joe@example.net would be the same account, and the one of them that comes
+second is refused at the login. With whole addresses they are two. Accounts
+that Maia makes itself, when mail comes in, always get the whole address.
+
+$address_rewriting_type says which of the two a login by IMAP (or by POP3
+without a $routing_domain) goes by:
+
+- 4, the whole address. The mail server is asked for all of it, and the login
+  is for the account that has it as its primary address, even one that still
+  has the short name. Its name stays as it is.
+- 0, the short name. The mail server is asked for the part before the @ alone,
+  whatever domain was typed, and an account that mail has made gets the short
+  name at its first login.
+
+The setting is in config.php and in maia.conf, for the accounts that
+maiadbtool.pl adds, and should be the same in both, on every host that uses
+the database. As shipped it is 0.
+
+Where Maia filters mail for several domains, and the same name can be
+different people in them, use 4. With 0 the password of one joe is good for
+joe in every domain. For that reason nobody can link an address on the
+settings page then that belongs to another account: an administrator does
+that (Administration, Users). And the first joe to log in gets the account of
+whichever address was typed.
+
+The internal login ($auth_method "internal") takes the account's name or its
+primary address, whichever is typed. With LDAP, SQL, an external program or
+POP3 with a $routing_domain, people log in with a user name, and the short
+names are right: there is nothing to migrate.
+
+
+Migrating
+---------
+
+    maiadbtool.pl --check-account-names     says how many accounts have a
+                                            short name, and what the
+                                            migration would do
+    maiadbtool.pl --migrate-account-names   does it
+    maiadbtool.pl --restore-account-names   the way back
+
+Before it:
+
+- With IMAP or POP3 logins, the mail server is asked for the whole address
+  from then on, joe@example.com and not joe. Try with a mail program whether
+  it takes that. Dovecot does where its users are known by their addresses,
+  or where auth_username_format has it drop the domain. Have it drop only the
+  domains whose people it knows, as Maia's own installer does: with %n
+  (%{user | username} from Dovecot 2.4 on), which drops any, one password is
+  good for that name in every domain again.
+- $address_rewriting_type = 4 in the config.php of every web server that uses
+  this database, and in every maia.conf. A login through one that still has 0
+  gives the account its short name again.
+- With internal logins, whoever types the short name has to type the whole
+  address from then on. It works already, so tell them first. The login page
+  asks for an "E-mail Address:" with $auth_internal_login = "email" in
+  config.php.
+
+The migration gives every account without an @ in its name its primary address
+for a name, in one transaction: all of them, or none. It changes nothing else:
+the mail, the settings and the allow/block lists go by the account's id. maiad
+and the web interface can run meanwhile. Two kinds of accounts keep their
+short names, and are listed:
+
+- one without a primary address of its own. maiadbtool.pl --check-data can say
+  more (database-corruption.txt);
+- one whose primary address is the name of another account already. A person
+  has to say which of the two is whose: --check-data names both, and what can
+  be done.
+
+The report also lists the accounts whose short name is not the part of their
+primary address before the @, such as bob for robert.jones@example.com. These
+people's login changes for real: tell them.
+
+The old names are kept in the table maia_account_names, for
+--restore-account-names. It gives them back where the account still has the
+name that the migration gave it, and nobody else has the old one now. Logins
+go on working, with 0 as with 4. The table goes when it is empty.
+
+--migrate-account-names does nothing while maia.conf has IMAP or POP3 logins
+and another $address_rewriting_type than 4. --address-rewriting-type 4, on the
+command line, says that it is set wherever it has to be.
+
+
+For a program to read
+---------------------
+
+With --for-scripts the three print lines for a program, in place of the text
+for a person. Each has a word and what belongs to it, separated by tabs. Lines
+of other kinds may be added later: go by the words that you know.
+
+--check-account-names:
+
+    accounts N                       how many there are, without the default
+                                     ones ("@." and "@example.com"). Always
+                                     there when the check could be made
+    short N                          how many of them have a short name
+    full N                           and how many another
+    kept N                           how many old names are kept
+    blocked rewriting-type 0         --migrate-account-names would refuse, as
+                                     maia.conf has that type
+    blocked auth-method ldap         and so for that method: there is nothing
+                                     to migrate, and no lines as below
+    migrate ID NAME ADDRESS          an account that can be renamed
+    differs ID NAME ADDRESS          one of those whose login is another one
+                                     then, not only a longer one
+    cannot ID NAME ADDRESS REASON    one that cannot: no-address (ADDRESS is
+                                     empty then) or name-taken
+
+--migrate-account-names:  migrated ID OLD NEW, and cannot, as above
+--restore-account-names:  restored ID NAME OLD, and cannot ID NAME OLD REASON:
+                          name-taken or renamed-since
+
+The exit status of the check is 0 when there is nothing to migrate, 2 when
+there is, and 1 when some accounts cannot be renamed, or the check could not be
+made: then there is no accounts line. The other two end with 0 when it is
+done, whatever was left out, and with 1 when nothing was changed.
