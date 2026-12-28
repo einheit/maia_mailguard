@@ -127,6 +127,7 @@ sub get_encryption_key($$);
 sub get_log_level_name($);
 sub get_log_level_number($$);
 sub load_config_file($);
+sub is_threshold($);
 sub lock_script();
 sub master_shutdown();
 sub output($$$$);
@@ -137,6 +138,7 @@ sub rate_summary($$$);
 sub recalc_stats($$);
 sub resync_bayes($$);
 sub section_time($$$);
+sub spam_by_score($);
 sub start_logging();
 sub stop_logging();
 sub text_is_encrypted($$);
@@ -677,6 +679,28 @@ sub disconnect_from_database($$$) {
 }
 
 
+# True if this setting is a threshold: a number, as maia.conf or the command
+# line gives it, and not undef.
+sub is_threshold($) {
+	my ($threshold) = @_;
+
+	return (defined $threshold && $threshold =~ /^-?(?:\d+(?:\.\d*)?|\.\d+)\z/);
+}
+
+
+# What the score says of an item that nobody has confirmed: true if it is
+# spam. (With reporting alone, by the threshold for that.)
+sub spam_by_score($) {
+	my ($score) = @_;
+
+	return 0 if !defined $score;
+	for my $threshold ($autolearn_spam_threshold, $autoreport_spam_threshold) {
+		return 1 if is_threshold($threshold) && $score >= $threshold;
+	}
+	return 0;
+}
+
+
 # Create a list of all emails ready for processing, and
 # divide this list among the available workers so that
 # each worker has its own queue of emails to process.
@@ -687,9 +711,12 @@ sub assemble_email_queues($$$$) {
 	   fatal($wid, "No database connection!");
     }
 
-    #   List any confirmed spam (C), confirmed ham (G),
-    #   autolearnable spam (S), and autolearnable ham (H),
-    #   filtered by the $spamonly and $hamonly flags.
+    #   List any confirmed spam (C) and confirmed ham (G), and what
+    #   nobody has confirmed (S and H) whose score is beyond a threshold,
+    #   filtered by the $spamonly and $hamonly flags. Whitelisted,
+    #   blacklisted, virus, banned and bad-header items (W, L, V, B, F)
+    #   are where they are for another reason than their score, which is
+    #   not taken for an answer about them.
     my $query = <<EOQ;
 SELECT maia_mail.id, 
        maia_mail_recipients.recipient_id, 
@@ -700,37 +727,27 @@ SELECT maia_mail.id,
 FROM   maia_mail, maia_mail_recipients
 WHERE  maia_mail.id = maia_mail_recipients.mail_id
 EOQ
-	$query .= " AND (";
-	if ($spamonly) {
-		$query .= "maia_mail_recipients.type = 'C'";
-		if (defined $autoreport_spam_threshold && $autoreport_spam_threshold =~ /^(\-?\d*(\.\d+)?)$/) {
-			$query .= " OR maia_mail.score >= $autoreport_spam_threshold";
-		}
-		if (defined $autolearn_spam_threshold && $autolearn_spam_threshold =~ /^(\-?\d*(\.\d+)?)$/) {
-			$query .= " OR maia_mail.score >= $autolearn_spam_threshold";
-		}
-	} elsif ($hamonly) {
-		$query .= "maia_mail_recipients.type = 'G'";
-		if (defined $autolearn_ham_threshold && $autolearn_ham_threshold =~ /^(\-?\d*(\.\d+)?)$/) {
-			$query .= " OR maia_mail.score <= $autolearn_ham_threshold";
-		}
-	} else {
-		$query .= "maia_mail_recipients.type = 'C' OR maia_mail_recipients.type = 'G'";
-		if (defined $autoreport_spam_threshold && $autoreport_spam_threshold =~ /^(\-?\d*(\.\d+)?)$/) {
-			$query .= " OR maia_mail.score >= $autoreport_spam_threshold";
-		}
-		if (defined $autolearn_spam_threshold && $autolearn_spam_threshold =~ /^(\-?\d*(\.\d+)?)$/) {
-			$query .= " OR maia_mail.score >= $autolearn_spam_threshold";
-		}
-		if (defined $autolearn_ham_threshold && $autolearn_ham_threshold =~ /^(\-?\d*(\.\d+)?)$/) {
-			$query .= " OR maia_mail.score <= $autolearn_ham_threshold";
-		}		
+	my @wanted;
+	my $unconfirmed = "maia_mail_recipients.type IN ('S', 'H')";
+	if (!$hamonly) {
+		push(@wanted, "maia_mail_recipients.type = 'C'");
+		push(@wanted, "$unconfirmed AND maia_mail.score >= $autolearn_spam_threshold")
+		   if is_threshold($autolearn_spam_threshold);
+		# (what was delivered is not reported without a confirmation)
+		push(@wanted, "maia_mail_recipients.type = 'S' AND maia_mail.score >= $autoreport_spam_threshold")
+		   if is_threshold($autoreport_spam_threshold);
 	}
-	$query .= ")";
+	if (!$spamonly) {
+		push(@wanted, "maia_mail_recipients.type = 'G'");
+		push(@wanted, "$unconfirmed AND maia_mail.score <= $autolearn_ham_threshold")
+		   if is_threshold($autolearn_ham_threshold);
+	}
+	$query .= " AND ((" . join(') OR (', @wanted) . "))";
 	# All rows of one mail item together, in the order they are to be learned.
 	# The last one learned decides how SpamAssassin keeps the item, so a
 	# confirmation comes after an automatic decision, and a spam confirmation
-	# after a ham one: confirmed spam always wins.
+	# after a ham one: confirmed spam always wins. (By its score an item is
+	# the same for all of its recipients.)
 	$query .= " ORDER BY maia_mail.id, " .
 	          "CASE maia_mail_recipients.type WHEN 'C' THEN 4 WHEN 'G' THEN 3 " .
 	          "WHEN 'S' THEN 2 WHEN 'H' THEN 1 ELSE 0 END, " .
@@ -1462,19 +1479,24 @@ EOQ
         #
         # 'C' : Confirmed Spam
         # 'G' : Confirmed Ham (non-spam)
-        # 'S' : High-scoring Spam to be Auto-Learned
-        # 'H' : Low-scoring Ham to be Auto-Learned
-	    my $isspam = ($type =~ /[CS]/i ? 1 : 0);
+        # 'S' : Suspected Spam, held for this recipient
+        # 'H' : Suspected Ham, delivered to this recipient
+        #
+        # The last two are here for their score, and it says which they are:
+        # spam that was delivered, to a recipient whose filter is off or lets
+        # more through, is not ham for that.
 	    my $isauto = ($type =~ /[HS]/i ? 1 : 0);
+	    my $isspam = ($isauto ? spam_by_score($score) : ($type =~ /C/i ? 1 : 0));
+	    my $label = $type_label->{$isauto ? ($isspam ? 'S' : 'H') : $type};
 	    my $autoham = ($autolearn_status =~ /^ham$/i ? 1 : 0);
 	    my $autospam = ($autolearn_status =~ /^spam$/i ? 1 : 0);
 
         if ($log_level >= LOG_DEBUG) {
 	        output(LOG_DEBUG, $wid, $prefix, sprintf("Processing email %d, type %s, score %s, autolearn = '%s'", $mailid, 
-	               $type_label->{$type}, (defined($score) ? sprintf("%6.3f", $score) : '-'), $autolearn_status));
+	               $label, (defined($score) ? sprintf("%6.3f", $score) : '-'), $autolearn_status));
         } else {
 	        output(LOG_INFO, $wid, $prefix, sprintf("Processing email %d, type %s", $mailid, 
-	               $type_label->{$type}));
+	               $label));
         }
 
         # Don't waste resources on items too big for SpamAssassin to handle
