@@ -109,6 +109,7 @@
     $lang['text_mail_with_bad_headers']  = "E-Mails mit 'Bad Headers' werden ...";
     $lang['text_settings_updated']       = "Ihre E-Mail-Filtereinstellungen wurden aktualisiert.";
     $lang['text_address_added']          = "Addresse %s wurde mit diesem Konto verknüpft.";
+    $lang['text_address_not_free'] =  "Die Adresse %s gehört zu einem anderen Konto. Bitte wenden Sie sich an Ihren Administrator, um sie mit Ihrem zu verknüpfen.";
     $lang['text_login_failed']           = "Authentifizierung für '%s' fehlgeschlagen.";
     $lang['text_primary']                = "Primäre Adresse";
     $lang['text_no_addresses_linked']    = "Keine Adressen mit diesem Konto verknüpft.";

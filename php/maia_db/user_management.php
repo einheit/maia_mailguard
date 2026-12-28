@@ -166,6 +166,20 @@ function get_user_name($uid)
 
 
     /*
+     * account_exists(): Whether there is an account with this ID.
+     */
+function account_exists($uid)
+{
+    global $dbh;
+
+    $sth = $dbh->prepare("SELECT id FROM maia_users WHERE id = ?");
+    $sth->execute(array($uid));
+
+    return (bool) $sth->fetch();
+}
+
+
+    /*
      * get_user_ids_by_name(): The Maia IDs of the accounts with this name,
      *                         whether in upper or in lower case. MySQL
      *                         compares names so by itself, and never holds

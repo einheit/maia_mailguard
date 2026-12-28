@@ -522,12 +522,24 @@ if (isset($_POST["upone"])
     if ($authenticated === true) {
         $address_id = get_email_address_id($email);
         $old_owner = get_email_address_owner($address_id);
-        if (!$old_owner) {
-            add_email_address_to_user($euid, $email);
+        if ($old_owner && $old_owner != $euid && account_exists($old_owner) && !address_is_checked()) {
+            // Another account's address, and with it that account's mail,
+            // goes to nobody on the word of a password that is good for the
+            // part before the @: that can be someone else's in this domain.
+            // An administrator can link it (Administration, Users).
+            $message = sprintf($lang['text_address_not_free'], $email);
+            $logger->err("account '" . get_user_name($euid) . "' (id " . $euid . ") asked for the address '" . $email .
+                         "', which belongs to account '" . get_user_name($old_owner) . "' (id " . $old_owner . "): not linked," .
+                         " as the mail server is asked for the part before the @ alone (\$address_rewriting_type = " .
+                         $address_rewriting_type . " in config.php). An administrator can link it.");
         } else {
-            transfer_email_address_to_user($old_owner, $euid, $email);
+            if (!$old_owner) {
+                add_email_address_to_user($euid, $email);
+            } else {
+                transfer_email_address_to_user($old_owner, $euid, $email);
+            }
+            $message = sprintf($lang['text_address_added'], $email);
         }
-        $message = sprintf($lang['text_address_added'], $email);
     } else {
         $message = sprintf($lang['text_login_failed'], $login);
         // if (PEAR::isError($authenticated)) {

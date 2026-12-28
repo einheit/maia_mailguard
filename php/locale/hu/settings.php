@@ -110,6 +110,7 @@
     $lang['text_mail_with_bad_headers'] =  "A hibás fejlécű levelek...";
     $lang['text_settings_updated'] =  "Az Ön levél szűrés beállításait frissítettük.";
     $lang['text_address_added'] =  "Cím %s hozzárendelve az Ön felhasználói nevéhez.";
+    $lang['text_address_not_free'] =  "A(z) %s cím egy másik fiókhoz tartozik. Kérje meg a rendszergazdát, hogy kapcsolja az Önéhez.";
     $lang['text_login_failed'] =  "Azonosítási hiba '%s'-ho(ö)z.";
     $lang['text_primary'] =  "Elsődleges cím";
     $lang['text_no_addresses_linked'] =  "Nincs cím rendelve ehhez a felhasználóhoz.";

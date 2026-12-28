@@ -109,6 +109,7 @@
     $lang['text_mail_with_bad_headers'] =  "Les courriels contenant des en-t&ecirc;tes non valides seront ...";
     $lang['text_settings_updated'] =  "Vos options de filtrage sont mises &agrave; jour.";
     $lang['text_address_added'] =  "L'adresse %s a &eacute;t&eacute; li&eacute;e &agrave; votre compte.";
+    $lang['text_address_not_free'] =  "L'adresse %s appartient à un autre compte. Veuillez demander à votre administrateur de l'associer au vôtre.";
     $lang['text_login_failed'] =  "Erreur d'authentification pour '%s'.";
     $lang['text_primary'] =  "Adresse principale";
     $lang['text_no_addresses_linked'] =  "Il n'y a pas d'adresse li&eacute;e avec ce compte.";

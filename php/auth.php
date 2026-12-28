@@ -398,6 +398,28 @@ function internal_password_ok($pass, $kept)
 }
 
     /*
+     * address_is_checked(): Whether a login with an address and the right
+     *         password shows that the address is the person's own. It does
+     *         not where the mail server is asked for the part before the @
+     *         alone: then any domain can be typed after it.
+     */
+function address_is_checked()
+{
+    global $auth_method;
+    global $routing_domain;
+    global $address_rewriting_type;
+
+    if ($auth_method == "imap") {
+        // (1 and 2 have the domain in the name that is asked for)
+        return in_array((int) $address_rewriting_type, array(1, 2, 4));
+    }
+    if ($auth_method == "pop3" && empty($routing_domain)) {
+        return $address_rewriting_type == 4;
+    }
+    return true;
+}
+
+    /*
      * auth(): Main authentication routine. Returns whether the login is good
      *         (true, false or a PEAR error that says why not), the address
      *         that it is for, and the ID of its account where the login
