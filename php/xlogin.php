@@ -144,6 +144,31 @@ function is_primary_email($email)
     return $email_id == 0 ? true : false;
 }
 
+    // Why a login with the right password was refused, for the log: its
+    // address is another account's than the one that the login is for. In
+    // English, whatever language the user has chosen: it is for the
+    // administrator, with what helps.
+function other_account_reason($email, $user_name, $uid, $owner_id)
+{
+    $owner = get_user_name($owner_id);
+    $is = "login refused, though the password is right: the address '" . $email . "' belongs to ";
+    if (!account_exists($owner_id)) {
+        return $is . "an account that is no longer there (id " . $owner_id . "). " .
+               "maiadbtool.pl --check-data shows what can be done about it.";
+    }
+    $is .= "the account '" . $owner . "' (id " . $owner_id . "), and the login is for " .
+           ($uid ? "the account '" . get_user_name($uid) . "' (id " . $uid . ")."
+                 : "an account named '" . $user_name . "', which there is not.");
+    $local = substr($email, 0, (int) strpos($email, "@"));
+    if ($uid && strcasecmp($user_name, $email) == 0) {
+        $is .= " maiadbtool.pl --check-data shows what can be done about it.";
+    } elseif (strcasecmp($user_name, $local) == 0) {
+        $is .= " With \$address_rewriting_type = 0 in config.php, people of the same name in two domains" .
+               " have one account between them; with 4, each has one (docs/account-names.txt).";
+    }
+    return $is;
+}
+
 if (isset($_GET["token"]) 
     && isset($_GET["id"])    
     && isset($_GET["euid"])  
@@ -215,29 +240,42 @@ if (isset($_GET["token"])
     }
 
 } else {
-    if ($auth_method == "imap") {
-          $imap_address = get_rewritten_email_address($address, $address_rewriting_type);
-          $user_name = get_user_from_email($imap_address);
-    } elseif ($auth_method == "pop3" && empty($routing_domain)) {
-        $user_name = get_user_from_email($address);
-    } elseif ($auth_method == "external") {
+    // what was typed, for the page that says it failed
+    $typed = ($user_name != "") ? $user_name : $address;
+    $by_address = ($auth_method == "imap" || ($auth_method == "pop3" && empty($routing_domain)));
+    if ($auth_method == "external") {
          // The external program is given the local part of the address
          // as the user name. (ereg_replace(), which did this, is gone
          // since PHP 7, and every such login failed.)
          $user_name = preg_replace('/@.*$/', '', $user_name);
     }
 
-       list($authenticated, $email) = auth($user_name, $pwd, $address);
+    list($authenticated, $email, $account_id) = auth($user_name, $pwd, $address);
     if ($authenticated === true) {
+        // The account's name: part of the address, as Maia keeps it, or all
+        // of it ($address_rewriting_type), where the login is an address.
+        if ($by_address) {
+            $user_name = get_user_from_email($email);
+        }
         if (is_primary_email($email)) {
             $owner_id = get_email_address_owner(get_email_address_id($email));
-            $uid = get_user_id($user_name, $email);
+            // (the internal login has found the account itself: a name that
+            // was typed as an address, say, is not looked for again)
+            $uid = $account_id ? $account_id : get_user_id($user_name, $email);
+            // Where the mail server was asked for the whole address, whoever
+            // has its password is the person that the address belongs to: the
+            // login is for the account that has it as its primary address,
+            // though it still has the part before the @ for a name. (The name
+            // stays: maiadbtool.pl --migrate-account-names changes it.)
+            if (!$uid && $owner_id && $by_address && $address_rewriting_type == 4 && account_exists($owner_id)) {
+                $uid = $owner_id;
+            }
             if ($owner_id != 0 && $owner_id != $uid) {
-                $authenticated = PEAR::raiseError($lang['error_case_mixup_rejected_html']);
-                $logger->warning(sprintf($lang['error_case_mixup_rejected_log'], $email, $address, $user_name, $uid, $owner_id));
+                $authenticated = PEAR::raiseError($lang['error_other_account']);
+                $logger->err(other_account_reason($email, $user_name, $uid, $owner_id));
             }
         } else {
-            $authenticated = PEAR::raiseError(sprintf($lang['error_link_login_failed'], $email));
+            $authenticated = PEAR::raiseError(sprintf($lang['error_link_login_failed'], htmlspecialchars($email, ENT_QUOTES)));
             $logger->warning(sprintf($lang['error_link_login_failed'], $email));
         }  
           
@@ -308,7 +346,7 @@ if (PEAR::isError($authenticated)) {
    $admin_email = get_config_value("admin_email");
    $admin_link = "<a href=\"mailto:" . $admin_email . "\">" . $admin_email . "</a>";
    
-   $lang['text_login_failed1'] = sprintf($lang['text_login_failed1'], htmlentities($user_name));
+   $lang['text_login_failed1'] = sprintf($lang['text_login_failed1'], htmlentities(isset($typed) ? $typed : $user_name));
    $lang['text_login_failed3'] = sprintf($lang['text_login_failed3'], $admin_link);
 
    $smarty->assign('lang', $lang);

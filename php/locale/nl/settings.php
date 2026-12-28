@@ -110,6 +110,7 @@
     $lang['text_mail_with_bad_headers'] =  "Berichten met malafide headers moeten worden...";
     $lang['text_settings_updated'] =  "Uw mail filter instellingen zijn geupdate.";
     $lang['text_address_added'] =  "Adres %s is aan uw adres gekoppeld.";
+    $lang['text_address_not_free'] =  "Het adres %s hoort bij een ander account. Vraag je systeembeheerder om het aan het jouwe te koppelen.";
     $lang['text_login_failed'] =  "Authenticatie mislukt voor '%s'.";
     $lang['text_primary'] =  "Primair Adres";
     $lang['text_no_addresses_linked'] =  "Geen adressen zijn aan dit account gekoppeld.";

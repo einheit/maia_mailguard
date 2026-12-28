@@ -110,6 +110,7 @@
     $lang['text_mail_with_bad_headers'] =  "Email com cabeçalhos inválidos deve ser...";
     $lang['text_settings_updated'] =  "As suas definições do filtro de email foram actualizadas.";
     $lang['text_address_added'] =  "O endereço %s foi associado à sua conta.";
+    $lang['text_address_not_free'] =  "O endereço %s pertence a outra conta. Peça ao seu administrador que o associe à sua.";
     $lang['text_login_failed'] =  "A autenticação falhou para '%s'.";
     $lang['text_primary'] =  "Endereço Primário";
     $lang['text_no_addresses_linked'] =  "Não existem endereços associados a esta conta.";

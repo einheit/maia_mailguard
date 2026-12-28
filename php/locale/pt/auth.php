@@ -77,6 +77,7 @@
     $lang['error_ldap_connect'] =  "Não foi possível conectar ao servidor LDAP";
     $lang['error_ldap_bind'] =  "Não foi possível iniciar sessão no servidor LDAP";
     $lang['error_sql_connect'] =  "Não foi possível conectar ao servidor SQL: ";
+    $lang['error_full_address'] =  "Introduza o seu endereço de email completo, por exemplo nome@example.com.";
 
     // Not translated yet.
     $lang['error_ldap_start_tls'] = "Cannot start TLS session";

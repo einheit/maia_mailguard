@@ -180,7 +180,7 @@ if (isset($_POST["submit"]) && count($wrong) > 0) {
               )
     );
 
-    $new_email = get_rewritten_email_address($your_email, $address_rewriting_type);
+    $new_email = as_kept(get_rewritten_email_address($your_email, $address_rewriting_type));
     $username = $new_email;
 
     // An account the form already made (the mail did not arrive, say, and

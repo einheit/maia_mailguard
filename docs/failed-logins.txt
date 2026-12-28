@@ -2,3 +2,49 @@ In cases where logging in with the correct credentials bounces you back out
 to the login screen, try logging in with a different browser, that hasn't been
 to that url before. if that works, you may want to clear your cookies on the
 original browser and log in again.
+
+What to type
+------------
+Upper and lower case are the same in a name and in an address, on MySQL and on
+PostgreSQL alike.
+
+With $auth_method = "imap" (or "pop3" without a $routing_domain) in config.php
+the login is an e-mail address, and all of it: name@example.com, not name. The
+page says so if the domain is missing. $address_rewriting_type says what the
+IMAP server is asked for, and what Maia names the account: with 4 the whole
+address, with 0 the part before the @.
+
+With $auth_method = "internal" it is the account's name or its primary
+address, whichever is typed. Maia names the accounts that it makes for this
+method after their addresses. $auth_internal_login = "email" in config.php has
+the login page ask for an "E-mail Address:" in place of a "Username:"; nothing
+else goes by it.
+
+An address that is linked to an account, but not its primary one, does not log
+in.
+
+"Your password is right, but Maia has this address under another account"
+------------------------------------------------------------------------
+Maia found an account that the address belongs to, and it is not the one that
+the login is for. The web server's error log (PHP's, where it has one of its
+own) has a line that begins with "login refused, though the password is
+right", with the names and the ids of both accounts, and what helps:
+
+- $address_rewriting_type is 0, and people of the same name in two domains
+  use this Maia: they have one account between them then, and the address
+  typed is the other one's. With 4 each has an account (account-names.txt).
+
+- The account that the address belongs to is not there any more: it was deleted
+  by hand, say, and added again. maiadbtool.pl --check-data lists such rows,
+  and --repair-data mends them.
+
+- Two accounts, one of them named after an address that the other one has:
+  maiadbtool.pl --check-data names them, and a person has to decide.
+
+"Address ... belongs to another account" on the settings page
+------------------------------------------------------------
+$address_rewriting_type is 0, so the mail server was asked for the part before
+the @ alone, and that password can be another person's than the one that the
+address belongs to. An administrator links the address, in the web interface
+(Administration, Users), or with maiadbtool.pl --link-address ADDRESS
+--link-account PRIMARY-ADDRESS.

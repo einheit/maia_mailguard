@@ -158,6 +158,12 @@ sub data_plan($);
 sub data_holds($$);
 sub data_names(@);
 sub data_show($);
+sub db_names($$$);
+sub names_restore($$$$$$$);
+sub names_plan($$);
+sub names_table_there($);
+sub names_table($);
+sub names_table_unused($);
 
 
 # name of this script
@@ -202,6 +208,10 @@ my $check_layout = 0;
 my $upgrade_layout = 0;
 my $check_data = 0;
 my $repair_data = 0;
+my $check_names = 0;
+my $migrate_names = 0;
+my $restore_names = 0;
+my $for_scripts = 0;
 my $prune_awl = undef;
 my $sysconfig_ref = {};
 my $help = 0;
@@ -236,6 +246,10 @@ GetOptions("add-address|add-addresses=s" => \@add_addresses,
            "upgrade-layout" => \$upgrade_layout,
            "check-data" => \$check_data,
            "repair-data" => \$repair_data,
+           "check-account-names" => \$check_names,
+           "migrate-account-names" => \$migrate_names,
+           "restore-account-names" => \$restore_names,
+           "for-scripts" => \$for_scripts,
            "prune-awl:s" => \$prune_awl,
            "sa-learn=s" => \$sa_learn,
            "preserve-case" => \$preserve_case,
@@ -296,6 +310,12 @@ if ($help) {
            "                                        longer exist, and what --repair-data does about them\n" .
            "                                        (exit 0: nothing to repair, 2: can be repaired, 1: see the report)\n" .
            "   --repair-data                      : make the repairs --check-data reports\n" .
+           "   --check-account-names              : report which accounts have a short name, not a whole address,\n" .
+           "                                        and what --migrate-account-names does about them\n" .
+           "                                        (exit 0: nothing to migrate, 2: can be migrated, 1: see the report)\n" .
+           "   --migrate-account-names            : name each of those accounts after its primary address\n" .
+           "   --restore-account-names            : give them their old names again\n" .
+           "   --for-scripts                      : with any of these three: lines for a program to read\n" .
            "   --prune-awl [min]                  : prune the AWL database, removing entries with less than [min] occurrences\n" .
            "   --sa-learn path                    : path to your sa-learn script\n" .
            "   --help                             : display this help text\n" .
@@ -330,6 +350,11 @@ if ($clear_awl && $prune_awl) {
 if (($check_layout || $upgrade_layout) && ($check_data || $repair_data)) {
     fatal("Check or upgrade the layout first, and the data after that, in separate runs.");
 }
+if ($check_names + $migrate_names + $restore_names > 1 ||
+    (($check_names || $migrate_names || $restore_names) &&
+     ($check_layout || $upgrade_layout || $check_data || $repair_data))) {
+    fatal("Check, migrate or restore the account names in a run of their own.");
+}
 
 if (@link_addresses && !defined($link_account)) {
     @link_addresses = ();
@@ -356,6 +381,10 @@ if (defined($dsn) && defined($username) && defined($password)) {
     # Check or repair rows that point at rows which no longer exist, and do
     # nothing else.
     exit(db_data($dbh, $repair_data)) if $check_data || $repair_data;
+
+    # Check or change what the accounts are named after, and do nothing else.
+    exit(db_names($dbh, $migrate_names ? 'migrate' : $restore_names ? 'restore' : 'check', $for_scripts))
+        if $check_names || $migrate_names || $restore_names;
 
     # do a one-time load of some system configuration parameters
     my $query = "SELECT admin_email, " .
@@ -3331,7 +3360,7 @@ sub layout_upgrade_mysql($$) {
 # to quarantined and cached mail at accounts. Nothing in the database keeps
 # those ids valid (the schema has no foreign keys), so a row deleted or
 # changed by hand can leave others pointing at nothing. The best-known sign is
-# the web interface refusing a login with "Possible case mixup rejected" (see
+# the web interface refusing a login though the password is right (see
 # docs/database-corruption.txt).
 #
 # The check reads the accounts, addresses and policies, works out what the
@@ -3575,8 +3604,8 @@ sub data_plan($) {
     }
 
     # 3. Accounts whose primary address no longer exists, or belongs to
-    #    another account (the login then fails with "Possible case mixup
-    #    rejected"): one of their own addresses becomes it, the one they are
+    #    another account (a login is refused then, though the password is
+    #    right): one of their own addresses becomes it, the one they are
     #    named after first. An address another account has as its primary
     #    one can not be taken.
     my @pending = grep { $owns{$_->{id}} } sort { $a->{id} <=> $b->{id} } values %account;
@@ -3817,4 +3846,374 @@ sub data_show($) {
             output("      $_") foreach @more;
         }
     }
+}
+
+
+# --check-account-names, --migrate-account-names and --restore-account-names
+#
+# A login is looked up by the account's name (maia_users.user_name). Maia used
+# to name accounts after the part of the address before the @, which is
+# $address_rewriting_type 0; with 4 the name is the whole address, so that
+# joe@example.com and joe@example.net are two accounts. Which one a site has is
+# in config.php and maia.conf. With 0, each login gives an account the short
+# name; with 4, the account whose primary address was typed is found though it
+# still has the short one (docs/account-names.txt).
+#
+# The check says what the accounts are named after now, and changes nothing. The
+# migration gives each account without an @ in its name its primary address for
+# a name, in one transaction, and keeps the old names in the table
+# maia_account_names; those that cannot be renamed are named, and stay as they
+# are. The way back gives the accounts their old names again.
+#
+# $scripts (--for-scripts): lines for a program to read, whose words and order
+# do not change: a word, and what belongs to it, separated by tabs.
+#
+# Returns the exit code. The check: 0 nothing to migrate; 2 there are names to
+# migrate; 1 the names could not be checked, or some need a person first. The
+# others: 0 done, whatever was left out; 1 nothing was changed.
+sub db_names($$$) {
+    my ($dbh, $do, $scripts) = @_;
+
+    binmode(STDOUT, ':encoding(UTF-8)');  # for addresses with non-ASCII characters
+    my $driver = $dbh->{Driver}->{Name};
+    my $mysql = ($driver eq 'mysql' || $driver eq 'MariaDB');
+    if ($driver ne 'Pg' && !$mysql) {
+        output("Account names are checked and migrated in PostgreSQL, MySQL and MariaDB databases, " .
+               "not in $driver ones.");
+        return 1;
+    }
+    $dbh->{PrintError} = 0;
+    $dbh->{PrintWarn} = 0;
+    $dbh->{RaiseError} = 1;
+    my $line = sub { print join("\t", map { my $v = $_; $v =~ s/[\x00-\x1f]/?/g; $v } @_), "\n"; };
+    my $say = sub { output($_[0]) if !$scripts; };
+    my $some = sub { my ($n, $one) = @_; return $n == 1 ? "1 $one" : "$n ${one}s"; };
+
+    # (all text both ways as UTF-8, whatever the driver's own way is)
+    eval { $dbh->do("SET NAMES utf8mb4"); } if $mysql;
+
+    my $plan = eval { names_plan($dbh, $mysql) };
+    if (!$plan) {
+        output("The account names could not be checked: " . layout_error($@));
+        return 1;
+    }
+
+    # What the web interface looks up at a login, as maia.conf (or the command
+    # line) has it: it has to be the whole address, or the first login of each
+    # account would undo the migration, or be refused.
+    my $method = lc($auth_method);
+    my $by_address = ($method eq 'imap' || ($method eq 'pop3' && $routing_domain eq ''));
+    my $blocked = '';
+    if ($by_address) {
+        $blocked = 'rewriting-type' if $address_rewriting_type != 4;
+    } elsif ($method ne 'internal') {
+        $blocked = 'auth-method';
+    }
+    my $why_blocked =
+        $blocked eq 'rewriting-type'
+            ? "\$address_rewriting_type is $address_rewriting_type in maia.conf: with that, the web interface " .
+              "names an account after " . ($address_rewriting_type == 0 || $address_rewriting_type == 5
+                                               ? "the part of its address before the @" : "its rewritten address") .
+              ", and would give it that name again at its next login. Set it to 4 in maia.conf, and in the " .
+              "config.php of every web server whose logins go to an IMAP or POP3 server, first. The mail server " .
+              "has to take the whole address for a login then."
+      : $blocked eq 'auth-method'
+            ? "\$auth_method is '$auth_method' in maia.conf" . ($method eq 'pop3' ? ", with a \$routing_domain" : '') .
+              ": there the accounts are named after the user names that people log in with, and short names " .
+              "are right."
+      : '';
+
+    return names_restore($dbh, $mysql, $plan, $scripts, $line, $say, $some) if $do eq 'restore';
+
+    my @migrate = $blocked eq 'auth-method' ? () : @{$plan->{migrate}};
+    my @cannot = $blocked eq 'auth-method' ? () : @{$plan->{cannot}};
+    my $left_out = sub {
+        my ($heading) = @_;
+        return if !@cannot;
+        $say->($heading);
+        foreach my $c (@cannot) {
+            $say->("  - account '$c->{show}' (id $c->{id}): " .
+                   ($c->{reason} eq 'name-taken'
+                       ? "its primary address, '$c->{address}', is already the name of account '$c->{by}->{show}' " .
+                         "(id $c->{by}->{id})"
+                       : "it has no primary address of its own (maiadbtool.pl --check-data can say more)"));
+        }
+    };
+
+    if ($do eq 'check') {
+        if ($scripts) {
+            $line->('accounts', $plan->{accounts});
+            $line->('short', $plan->{short});
+            $line->('full', $plan->{accounts} - $plan->{short});
+            $line->('kept', scalar(@{$plan->{kept}}));
+            $line->('blocked', $blocked, $blocked eq 'auth-method' ? $auth_method : $address_rewriting_type) if $blocked;
+            $line->('migrate', $_->{id}, $_->{show}, $_->{address}) foreach @migrate;
+            $line->('differs', $_->{id}, $_->{show}, $_->{address}) foreach grep { $_->{differs} } @migrate;
+            $line->('cannot', $_->{id}, $_->{show}, $_->{address}, $_->{reason}) foreach @cannot;
+            return @cannot ? 1 : @migrate ? 2 : 0;
+        }
+        my $full = $plan->{accounts} - $plan->{short};
+        $say->("There " . ($plan->{accounts} == 1 ? "is " : "are ") . $some->($plan->{accounts}, 'account') .
+               ": $plan->{short} with a short name, $full named with a whole address.");
+        $say->("The old names of " . $some->(scalar(@{$plan->{kept}}), 'account') . " are kept: " .
+               "--restore-account-names gives them back.") if @{$plan->{kept}};
+        if ($blocked eq 'auth-method') {
+            $say->("There is nothing to migrate: $why_blocked");
+            return 0;
+        }
+        if (!$plan->{short}) {
+            $say->("There is nothing to migrate.");
+            return 0;
+        }
+        if (@migrate) {
+            $say->("--migrate-account-names would name " .
+                   (@migrate == 1 ? "this one after its primary address:" : "these after their primary addresses:"));
+            my $n = 0;
+            foreach my $m (@migrate) {
+                last if ++$n > 20 && @migrate > 25;
+                $say->("  - '$m->{show}' (id $m->{id}): '$m->{address}'");
+            }
+            $say->("  and " . (@migrate - $n + 1) . " more (--for-scripts lists all of them)") if $n <= @migrate && $n > 20 && @migrate > 25;
+        }
+        if (my @differs = grep { $_->{differs} } @migrate) {
+            $say->("The new name of " . (@differs == 1 ? "this one" : "these") . " is not the old one with a domain " .
+                   "added, so tell the people concerned what they log in with from then on:");
+            $say->("  - '$_->{show}' (id $_->{id}): '$_->{address}'") foreach @differs;
+        }
+        $left_out->("These would keep their short names, and need a person first:");
+        $say->("It would not start yet. $why_blocked") if $blocked && @migrate;
+        return @cannot ? 1 : 2;
+    }
+
+    # migrate
+    if ($blocked) {
+        output("Not migrated: $why_blocked");
+        output("(--address-rewriting-type 4 says that they all have it already, whatever this maia.conf has.)")
+            if $blocked eq 'rewriting-type';
+        output("Nothing was changed.");
+        return 1;
+    }
+    if (@migrate) {
+        my $ok = eval {
+            # (MySQL ends a transaction where a table is made: before it, then)
+            names_table($dbh) if $mysql;
+            eval { $dbh->do("SET SESSION innodb_lock_wait_timeout = 60"); } if $mysql;
+            $dbh->begin_work;
+            if (!$mysql) {
+                $dbh->do("SET LOCAL lock_timeout = '60s'");
+                $dbh->do("LOCK TABLE maia_users IN SHARE ROW EXCLUSIVE MODE");
+                names_table($dbh);
+            }
+            # (as things are now that nobody else changes them)
+            my $now = names_plan($dbh, $mysql);
+            @migrate = @{$now->{migrate}};
+            @cannot = @{$now->{cannot}};
+            my $forget = $dbh->prepare("DELETE FROM maia_account_names WHERE maia_user_id = ?");
+            my $keep = $dbh->prepare("INSERT INTO maia_account_names (maia_user_id, old_name, new_name, renamed) " .
+                                     "VALUES (?, ?, ?, CURRENT_TIMESTAMP)");
+            my $rename = $dbh->prepare("UPDATE maia_users SET user_name = ? WHERE id = ? AND user_name = ?");
+            foreach my $m (@migrate) {
+                $forget->execute($m->{id});
+                $keep->execute($m->{id}, $m->{name}, $m->{new});
+                $rename->execute($m->{new}, $m->{id}, $m->{name}) == 1
+                    or die "account '$m->{show}' (id $m->{id}) was changed meanwhile\n";
+            }
+            $dbh->commit;
+            1;
+        };
+        if (!$ok) {
+            my ($error) = split(/\n/, layout_error($@));
+            eval { $dbh->rollback; };
+            names_table_unused($dbh);
+            output("The migration stopped: $error");
+            output("Nothing was changed.");
+            return 1;
+        }
+    }
+    if ($scripts) {
+        $line->('migrated', $_->{id}, $_->{show}, $_->{address}) foreach @migrate;
+        $line->('cannot', $_->{id}, $_->{show}, $_->{address}, $_->{reason}) foreach @cannot;
+        return 0;
+    }
+    $say->("Renamed: account id $_->{id}, '$_->{show}', is '$_->{address}' now") foreach @migrate;
+    $left_out->("These keep their short names, and need a person:");
+    if (@migrate) {
+        $say->("Done: " . $some->(scalar(@migrate), 'account') . " renamed. People log in with their whole address " .
+               "from now on. The old names are kept: --restore-account-names gives them back.");
+        $say->("Every config.php whose logins go to an IMAP or POP3 server has to have \$address_rewriting_type = 4 " .
+               "now: with 0, a login gives the account its short name again.");
+    } else {
+        $say->("There was nothing to migrate" . (@cannot ? " but those." : "."));
+    }
+    return 0;
+}
+
+
+# --restore-account-names: the names that the migration kept.
+sub names_restore($$$$$$$) {
+    my ($dbh, $mysql, $plan, $scripts, $line, $say, $some) = @_;
+
+    if (!@{$plan->{kept}}) {
+        $say->("There are no old names to restore.");
+        return 0;
+    }
+    my (@done, @left);
+    my $ok = eval {
+        eval { $dbh->do("SET SESSION innodb_lock_wait_timeout = 60"); } if $mysql;
+        $dbh->begin_work;
+        if (!$mysql) {
+            $dbh->do("SET LOCAL lock_timeout = '60s'");
+            $dbh->do("LOCK TABLE maia_users IN SHARE ROW EXCLUSIVE MODE");
+        }
+        my $now = names_plan($dbh, $mysql);
+        my $forget = $dbh->prepare("DELETE FROM maia_account_names WHERE maia_user_id = ?");
+        my $rename = $dbh->prepare("UPDATE maia_users SET user_name = ? WHERE id = ? AND user_name = ?");
+        foreach my $k (@{$now->{kept}}) {
+            my $is = $now->{by_id}->{$k->{id}};
+            my $other = $now->{by_name}->{lc($k->{old_show})};
+            if (!$is || lc($is->{show}) eq lc($k->{old_show})) {
+                # (the account is gone, or has that name again already)
+                $forget->execute($k->{id});
+            } elsif (lc($is->{show}) ne lc($k->{new_show})) {
+                push @left, { %$k, show => $is->{show}, reason => 'renamed-since' };
+            } elsif ($other && $other->{id} != $k->{id}) {
+                push @left, { %$k, show => $is->{show}, reason => 'name-taken', by => $other };
+            } else {
+                $rename->execute($k->{old}, $k->{id}, $is->{name}) == 1
+                    or die "account '$is->{show}' (id $k->{id}) was changed meanwhile\n";
+                $forget->execute($k->{id});
+                push @done, { %$k, show => $is->{show} };
+            }
+        }
+        $dbh->commit;
+        1;
+    };
+    if (!$ok) {
+        my ($error) = split(/\n/, layout_error($@));
+        eval { $dbh->rollback; };
+        output("The old names were not restored: $error");
+        output("Nothing was changed.");
+        return 1;
+    }
+    names_table_unused($dbh);
+    if ($scripts) {
+        $line->('restored', $_->{id}, $_->{show}, $_->{old_show}) foreach @done;
+        $line->('cannot', $_->{id}, $_->{show}, $_->{old_show}, $_->{reason}) foreach @left;
+        return 0;
+    }
+    $say->("Renamed: account id $_->{id}, '$_->{show}', is '$_->{old_show}' again") foreach @done;
+    if (@left) {
+        $say->("These keep the names they have:");
+        $say->("  - account '$_->{show}' (id $_->{id}), which was '$_->{old_show}': " .
+               ($_->{reason} eq 'name-taken' ? "that is account id $_->{by}->{id} now"
+                                             : "it got another name after the migration")) foreach @left;
+    }
+    $say->("Done: " . $some->(scalar(@done), 'account') . " renamed.");
+    $say->("People go on logging in as before: with \$address_rewriting_type 4, the whole address finds the " .
+           "account, whatever its name.") if @done;
+    return 0;
+}
+
+
+# The accounts and what they are named after: {accounts} how many there are,
+# without the default ones (whose names begin with @), {short} how many have a
+# name without an @, {migrate} those of them that can have their primary
+# address for a name, {cannot} those that can not, {kept} the old names of an
+# earlier migration, and the accounts {by_id} and {by_name}, in lower case.
+# {name}, {new} and {old} are for the database, the others to show and compare.
+sub names_plan($$) {
+    my ($dbh, $mysql) = @_;
+    my $plan = { accounts => 0, short => 0, migrate => [], cannot => [], kept => [], by_id => {}, by_name => {} };
+
+    my %address;
+    foreach my $row (@{$dbh->selectall_arrayref("SELECT id, email, maia_user_id FROM users")}) {
+        my ($id, $email, $owner) = @$row;
+        $address{$id} = { email => $email, show => layout_show($email), owner => (defined $owner ? $owner : 0) };
+    }
+    my @accounts;
+    foreach my $row (@{$dbh->selectall_arrayref("SELECT id, user_name, primary_email_id FROM maia_users ORDER BY id")}) {
+        my ($id, $name, $primary) = @$row;
+        my $acc = { id => $id, name => $name, show => layout_show($name), primary => (defined $primary ? $primary : 0) };
+        push @accounts, $acc;
+        $plan->{by_id}->{$id} = $acc;
+        $plan->{by_name}->{lc($acc->{show})} ||= $acc;
+    }
+    # (MySQL takes some names for the same that differ in more than upper and
+    # lower case, such as in an accent)
+    my $same = $mysql ? $dbh->prepare("SELECT id FROM maia_users WHERE user_name = ? AND id <> ?") : undef;
+    my %given;    # names that this migration gives, in lower case
+    foreach my $acc (@accounts) {
+        next if $acc->{show} =~ /^\@/;
+        $plan->{accounts}++;
+        next if $acc->{show} =~ /\@/;
+        $plan->{short}++;
+        my $addr = $address{$acc->{primary}};
+        if (!$addr || $addr->{owner} != $acc->{id} || $addr->{show} !~ /^[^\@].*\@./s) {
+            push @{$plan->{cannot}}, { %$acc, address => '', reason => 'no-address' };
+            next;
+        }
+        my $new = $addr->{show};
+        my $by = $plan->{by_name}->{lc($new)} || $given{lc($new)};
+        if (!$by && $same) {
+            my ($id) = $dbh->selectrow_array($same, undef, $addr->{email}, $acc->{id});
+            $by = $plan->{by_id}->{$id} if defined $id;
+        }
+        if ($by) {
+            push @{$plan->{cannot}}, { %$acc, address => $new, reason => 'name-taken', by => $by };
+            next;
+        }
+        $given{lc($new)} = $acc;
+        my ($local) = $new =~ /^(.*)\@/s;
+        push @{$plan->{migrate}}, { %$acc, address => $new, new => ($mysql ? $addr->{email} : $new),
+                                    differs => (lc($local) ne lc($acc->{show})) };
+    }
+
+    if (names_table_there($dbh)) {
+        foreach my $row (@{$dbh->selectall_arrayref(
+                             "SELECT maia_user_id, old_name, new_name FROM maia_account_names ORDER BY maia_user_id")}) {
+            my ($id, $old, $new) = @$row;
+            push @{$plan->{kept}}, { id => $id, old => $old, old_show => layout_show($old), new_show => layout_show($new) };
+        }
+    }
+    return $plan;
+}
+
+
+# The table of the old names: whether it is there, making it, and taking it
+# away once there is nothing in it.
+sub names_table_there($) {
+    my ($dbh) = @_;
+    my $driver = $dbh->{Driver}->{Name};
+    my ($there) = $dbh->selectrow_array(
+        $driver eq 'Pg' ? "SELECT COUNT(*) FROM pg_class WHERE oid = to_regclass('maia_account_names')"
+                        : "SELECT COUNT(*) FROM information_schema.TABLES " .
+                          "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'maia_account_names'");
+    return $there;
+}
+
+sub names_table($) {
+    my ($dbh) = @_;
+    return if names_table_there($dbh);
+    if ($dbh->{Driver}->{Name} eq 'Pg') {
+        $dbh->do("CREATE TABLE maia_account_names (maia_user_id INTEGER NOT NULL PRIMARY KEY, " .
+                 "old_name VARCHAR(255) NOT NULL, new_name VARCHAR(255) NOT NULL, renamed TIMESTAMP NOT NULL)");
+        return;
+    }
+    # (with the characters of maia_users.user_name)
+    my ($charset, $collation) = $dbh->selectrow_array(
+        "SELECT CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.COLUMNS " .
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'maia_users' AND COLUMN_NAME = 'user_name'");
+    $dbh->do("CREATE TABLE maia_account_names (maia_user_id INT UNSIGNED NOT NULL PRIMARY KEY, " .
+             "old_name VARCHAR(255) NOT NULL, new_name VARCHAR(255) NOT NULL, renamed DATETIME NOT NULL) ENGINE=InnoDB" .
+             (defined $charset ? " DEFAULT CHARACTER SET $charset COLLATE $collation" : ""));
+}
+
+sub names_table_unused($) {
+    my ($dbh) = @_;
+    eval {
+        if (names_table_there($dbh)) {
+            my ($n) = $dbh->selectrow_array("SELECT COUNT(*) FROM maia_account_names");
+            $dbh->do("DROP TABLE maia_account_names") if !$n;
+        }
+    };
 }

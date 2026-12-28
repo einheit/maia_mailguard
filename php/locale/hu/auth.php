@@ -77,6 +77,7 @@
     $lang['error_ldap_connect'] =  "Could not connect to LDAP server";
     $lang['error_ldap_bind'] =  "Could not bind to LDAP server";
     $lang['error_sql_connect'] =  "Could not connect to SQL database: ";
+    $lang['error_full_address'] =  "Adja meg a teljes e-mail címét, például nev@example.com.";
 
     // Not translated yet.
     $lang['error_ldap_start_tls'] = "Cannot start TLS session";

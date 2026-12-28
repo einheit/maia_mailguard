@@ -109,6 +109,7 @@
     $lang['text_mail_with_bad_headers'] =  "Mail med bad headers skal bli...";
     $lang['text_settings_updated'] =  "Dine mailfilter innstillinger har blitt oppdatert.";
     $lang['text_address_added'] =  "Adresse %s har blitt linket til din konto.";
+    $lang['text_address_not_free'] =  "Adressen %s tilhører en annen konto. Be administratoren din om å knytte den til din.";
     $lang['text_login_failed'] =  "Autentisering feilet for '%s'.";
     $lang['text_primary'] =  "Standard Adresse";
     $lang['text_no_addresses_linked'] =  "Ingen adresser har blitt linket til denne kontoen.";

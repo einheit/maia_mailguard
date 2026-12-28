@@ -342,6 +342,9 @@ function auth_ldap($user, $pass)
 
     /*
      * auth_internal(): Authenticate against Maia's internal SQL database.
+     *                  $user is the name of an account or its primary
+     *                  address, whichever was typed. Returns the account's
+     *                  primary address and its ID, or false.
      */
 function auth_internal($user, $pass)
 {
@@ -350,61 +353,104 @@ function auth_internal($user, $pass)
     }
     global $dbh;
 
-//    include_once 'maia_db/scrypt.php';
+    // The accounts of that name, and the one with that primary address.
+    // There can be several (an account may be named after an address that
+    // is another account's): the password says whose login it is.
+    $ids = get_user_ids_by_name($user);
+    $address_id = get_email_address_id($user);
+    if ($address_id) {
+        $sth = $dbh->prepare("SELECT id FROM maia_users WHERE primary_email_id = ? ORDER BY id");
+        $sth->execute(array($address_id));
+        $ids = array_merge($ids, $sth->fetchAll(PDO::FETCH_COLUMN));
+    }
 
-    $email = "";
-    $testpass = md5($pass);
     $sth = $dbh->prepare(
         "SELECT users.email, maia_users.password " .
               "FROM users, maia_users " .
               "WHERE users.id = maia_users.primary_email_id " .
-              "AND maia_users.user_name = ? "
-    ); 
-
-    $sth->execute(array($user));
-
-    if ($row = $sth->fetch()) {
-        $email = $row["email"];
-        $userpass = $row["password"];
-    }
-
-    if (empty($email)) {
-        return false;
-    }
-    if(strlen($userpass) == 32) {
-        // legacy password
-        if($userpass === $testpass) {
-            return $email;
-        } else {
-            return false;
+              "AND maia_users.id = ? "
+    );
+    foreach (array_unique($ids) as $id) {
+        $sth->execute(array($id));
+        $row = $sth->fetch();
+        $sth->closeCursor();
+        if ($row && !empty($row["email"]) && internal_password_ok($pass, (string) $row["password"])) {
+            return array($row["email"], $id);
         }
     }
-    // Only reached if scrypt password
-    if(Password::check($pass, $userpass)) {
-        return $email;
-    } else {
-        return false;
-    }
 
+    return false;
 }
 
     /*
-     * auth(): Main authentication routine.
+     * internal_password_ok(): Whether $pass is the password kept as
+     *                         $kept: an MD5 sum (32 characters), or scrypt's.
+     */
+function internal_password_ok($pass, $kept)
+{
+    if (strlen($kept) == 32) {
+        // legacy password
+        return $kept === md5($pass);
+    }
+    // (an account that has no password lets nobody in; Maia does not bring
+    // scrypt's class itself, and without it the page stopped with an error)
+    return $kept !== "" && class_exists("Password") && Password::check($pass, $kept);
+}
+
+    /*
+     * address_is_checked(): Whether a login with an address and the right
+     *         password shows that the address is the person's own. It does
+     *         not where the mail server is asked for the part before the @
+     *         alone: then any domain can be typed after it.
+     */
+function address_is_checked()
+{
+    global $auth_method;
+    global $routing_domain;
+    global $address_rewriting_type;
+
+    if ($auth_method == "imap") {
+        // (1 and 2 have the domain in the name that is asked for)
+        return in_array((int) $address_rewriting_type, array(1, 2, 4));
+    }
+    if ($auth_method == "pop3" && empty($routing_domain)) {
+        return $address_rewriting_type == 4;
+    }
+    return true;
+}
+
+    /*
+     * auth(): Main authentication routine. Returns whether the login is good
+     *         (true, false or a PEAR error that says why not), the address
+     *         that it is for, and the ID of its account where the login
+     *         method knows it (the internal one), or else 0.
      */
 function auth($user_name, $pwd, $email)
 {
+    global $lang;
     global $dbh;
     global $auth_method;
     global $routing_domain;
     global $address_rewriting_type;
 
     $authenticated = false;
+    $uid = 0;
     $user_name = trim(stripslashes($user_name));
     $email = trim($email);
 
     // Don't allow logins for domain-class pseudo-users
     if ((!empty($user_name) && $user_name[0] == "@") || (!empty($email) && $email[0] == "@")) {
-        return array(false, false);
+        return array(false, false, 0);
+    }
+
+    // Where the login is an address, it needs its domain: the address goes
+    // into Maia's database, and one without a domain would make an account
+    // of its own, which gets no mail.
+    if ($auth_method == "imap" || ($auth_method == "pop3" && empty($routing_domain))) {
+        $full = ($auth_method == "imap") ? get_rewritten_email_address($email, $address_rewriting_type) : $email;
+        if (!empty($email) && !preg_match('/^[^@]+@./', $full)) {
+            return array(PEAR::raiseError($lang['error_full_address']), false, 0);
+        }
     }
 
     $pwd = stripslashes($pwd);
@@ -447,8 +493,9 @@ function auth($user_name, $pwd, $email)
         }
     } elseif ($auth_method == "internal") {
         if (!empty($user_name) && !empty($pwd)) {
-            $email = auth_internal($user_name, $pwd);
-            $authenticated = (!($email === false));
+            $account = auth_internal($user_name, $pwd);
+            $authenticated = ($account !== false);
+            list($email, $uid) = $authenticated ? $account : array(false, 0);
         }
     } elseif ($auth_method == "external") {
         if (!empty($user_name) && !empty($pwd)) {
@@ -457,7 +504,11 @@ function auth($user_name, $pwd, $email)
         }
     }
 
-    return array($authenticated, $email);
+    // (as Maia keeps it, or is to keep it)
+    if ($authenticated === true) {
+        $email = as_kept($email);
+    }
+    return array($authenticated, $email, $uid);
 }
 
 ?>

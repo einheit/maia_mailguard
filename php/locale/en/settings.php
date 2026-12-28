@@ -111,6 +111,7 @@
     $lang['text_mail_with_bad_headers'] =  "Mail with bad headers should be...";
     $lang['text_settings_updated'] =  "Your mail filter settings have been updated.";
     $lang['text_address_added'] =  "Address %s has been linked to your account.";
+    $lang['text_address_not_free'] =  "Address %s belongs to another account. Please ask your administrator to link it to yours.";
     $lang['text_login_failed'] =  "Authentication failed for '%s'.";
     $lang['text_primary'] =  "Primary Address";
     $lang['text_no_addresses_linked'] =  "No addresses have been linked to this account.";

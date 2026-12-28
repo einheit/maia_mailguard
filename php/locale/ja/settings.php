@@ -119,6 +119,7 @@
     $lang['text_mail_with_bad_headers'] =  "不正ヘッダを持つメールの処理";
     $lang['text_settings_updated'] =  "メールフィルタの設定を更新しました";
     $lang['text_address_added'] =  "メールアドレス %s をリンクしました";
+    $lang['text_address_not_free'] =  "アドレス %s は別のアカウントのものです。自分のアカウントに追加するには、管理者に依頼してください。";
     $lang['text_login_failed'] =  "'%s' の認証が失敗しました";
     $lang['text_primary'] =  "代表メールアドレス";
     $lang['text_no_addresses_linked'] =  "現在メールアドレスはひとつもリンクされていません";

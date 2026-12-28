@@ -77,6 +77,7 @@
     $lang['error_ldap_connect'] =  "Nelze se připojit k LDAP serveru";
     $lang['error_ldap_bind'] =  "Nelze se přihlásit k LDAP serveru";
     $lang['error_sql_connect'] =  "Nelze se připojit k SQL databázi: ";
+    $lang['error_full_address'] =  "Zadejte prosím celou e-mailovou adresu, například jmeno@example.com.";
 
     // Not translated yet.
     $lang['error_ldap_start_tls'] = "Cannot start TLS session";

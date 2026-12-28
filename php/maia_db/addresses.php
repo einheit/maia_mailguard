@@ -21,20 +21,41 @@ function get_email_address_by_id($address_id)
 
     /*
      * get_email_address_id(): Look up the ID of an e-mail address.
+     *
+     *                         As it is first, and then in lower case, which
+     *                         is how maiad and maiadbtool.pl enter
+     *                         addresses: people type "Joe@Example.com", and
+     *                         the database compares addresses byte by byte.
      */
 function get_email_address_id($address)
 {
     global $dbh;
 
-    $address_id = 0;
     $sth = $dbh->prepare("SELECT id FROM users WHERE email = ?");
-    $sth->execute(array($address));
-    
-    if ($row = $sth->fetch()) {
-        $address_id = $row["id"];
+    foreach (array_unique(array($address, strtolower($address))) as $as_kept) {
+        $sth->execute(array($as_kept));
+        $row = $sth->fetch();
+        $sth->closeCursor();
+        if ($row) {
+            return $row["id"];
+        }
     }
 
-    return $address_id;
+    return 0;
+}
+
+
+    /*
+     * as_kept(): An e-mail address someone typed, the way Maia keeps it: as
+     *            it is in the database, if it is there, or else in lower
+     *            case, ready to be added. An address with capitals in it
+     *            gets no mail: maiad looks for it in lower case.
+     */
+function as_kept($address)
+{
+    $address_id = get_email_address_id($address);
+
+    return $address_id ? get_email_address_by_id($address_id) : strtolower($address);
 }
 
 
