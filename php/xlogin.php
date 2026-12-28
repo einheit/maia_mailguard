@@ -152,7 +152,7 @@ function other_account_reason($email, $user_name, $uid, $owner_id)
 {
     $owner = get_user_name($owner_id);
     $is = "login refused, though the password is right: the address '" . $email . "' belongs to ";
-    if ($owner === "Unknown" && !get_user_ids_by_name($owner)) {
+    if (!account_exists($owner_id)) {
         return $is . "an account that is no longer there (id " . $owner_id . "). " .
                "maiadbtool.pl --check-data shows what can be done about it.";
     }
@@ -160,12 +160,11 @@ function other_account_reason($email, $user_name, $uid, $owner_id)
            ($uid ? "the account '" . get_user_name($uid) . "' (id " . $uid . ")."
                  : "an account named '" . $user_name . "', which there is not.");
     $local = substr($email, 0, (int) strpos($email, "@"));
-    if (strcasecmp($user_name, $email) == 0 && strcasecmp($owner, $local) == 0) {
-        $is .= " Accounts are named so with \$address_rewriting_type = 0; with 4, as config.php has it, the name is" .
-               " the whole address. maiadbtool.pl --migrate-account-names gives the accounts their addresses for names" .
-               " (--check-account-names shows which, and changes nothing).";
-    } elseif (strcasecmp($user_name, $local) == 0 && strcasecmp($owner, $email) == 0) {
-        $is .= " Accounts are named so, with the whole address, with \$address_rewriting_type = 4 in config.php.";
+    if ($uid && strcasecmp($user_name, $email) == 0) {
+        $is .= " maiadbtool.pl --check-data shows what can be done about it.";
+    } elseif (strcasecmp($user_name, $local) == 0) {
+        $is .= " With \$address_rewriting_type = 0 in config.php, people of the same name in two domains" .
+               " have one account between them; with 4, each has one (docs/account-names.txt).";
     }
     return $is;
 }
@@ -263,6 +262,14 @@ if (isset($_GET["token"])
             // (the internal login has found the account itself: a name that
             // was typed as an address, say, is not looked for again)
             $uid = $account_id ? $account_id : get_user_id($user_name, $email);
+            // Where the mail server was asked for the whole address, whoever
+            // has its password is the person that the address belongs to: the
+            // login is for the account that has it as its primary address,
+            // though it still has the part before the @ for a name. (The name
+            // stays: maiadbtool.pl --migrate-account-names changes it.)
+            if (!$uid && $owner_id && $by_address && $address_rewriting_type == 4 && account_exists($owner_id)) {
+                $uid = $owner_id;
+            }
             if ($owner_id != 0 && $owner_id != $uid) {
                 $authenticated = PEAR::raiseError($lang['error_other_account']);
                 $logger->err(other_account_reason($email, $user_name, $uid, $owner_id));
