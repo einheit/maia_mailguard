@@ -617,7 +617,14 @@ if (isset($_POST["upone"])
     *
     */
 } elseif (isset($_POST["user_id"])) {
-    $user_id = trim($_POST["user_id"]);
+
+    // The account that the page is for, and no other that the form names.
+    $user_id = is_string($_POST["user_id"]) ? trim($_POST["user_id"]) : "";
+    if ($user_id !== (string) $euid) {
+        $logger->err("xsettings.php: user_id doesn't match.  Expected " . $euid . " but got " . intval($user_id));
+        header("Location: index.php$msid");
+        exit;
+    }
     $sth = $dbh->prepare(
         "SELECT users.id, users.email " .
               "FROM users, maia_users " .
