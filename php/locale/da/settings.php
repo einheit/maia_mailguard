@@ -111,6 +111,7 @@
     $lang['text_settings_updated'] =  "Dine mail filtrerings indstillinger er blevet opdateret.";
     $lang['text_address_added'] =  "Adressen %s er blevet linket til din konto.";
     $lang['text_login_failed'] =  "Brugergodkendelse fejlede for '%s'.";
+    $lang['text_address_linking_off'] =  "Det er slået fra her, at man selv kan knytte adresser til sin konto. Bed din administrator om at gøre det.";
     $lang['text_primary'] =  "Primær adresse";
     $lang['text_no_addresses_linked'] =  "Ingen adresser er blevet linket til din konto.";
     $lang['text_new_primary_email'] =  "%s er nu din primære email adresse.";

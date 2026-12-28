@@ -110,6 +110,7 @@
     $lang['text_settings_updated'] =  "Vos options de filtrage sont mises &agrave; jour.";
     $lang['text_address_added'] =  "L'adresse %s a &eacute;t&eacute; li&eacute;e &agrave; votre compte.";
     $lang['text_login_failed'] =  "Erreur d'authentification pour '%s'.";
+    $lang['text_address_linking_off'] =  "L'association d'adresses est désactivée ici. Veuillez demander à votre administrateur d'associer une adresse à votre compte.";
     $lang['text_primary'] =  "Adresse principale";
     $lang['text_no_addresses_linked'] =  "Il n'y a pas d'adresse li&eacute;e avec ce compte.";
     $lang['text_new_primary_email'] =  "%s est a pr&eacute;sent votre adresse principale.";

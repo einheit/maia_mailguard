@@ -111,6 +111,7 @@
     $lang['text_settings_updated'] =  "Nastavení vašeho Emailového Filtru bylo aktualizováno.";
     $lang['text_address_added'] =  "Adresa %s byla spojena s vaším účtem.";
     $lang['text_login_failed'] =  "Autentikace selhala pro '%s'.";
+    $lang['text_address_linking_off'] =  "Propojování adres je zde vypnuto. Požádejte prosím svého správce, aby adresu připojil k vašemu účtu.";
     $lang['text_primary'] =  "Primární adresa";
     $lang['text_no_addresses_linked'] =  "Žádné adresy nejsou spojené s tímto účtem.";
     $lang['text_new_primary_email'] =  "%s je od teď vaší primární emailovou adresou.";

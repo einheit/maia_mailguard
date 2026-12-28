@@ -111,6 +111,7 @@
     $lang['text_settings_updated'] =  "As suas definições do filtro de email foram actualizadas.";
     $lang['text_address_added'] =  "O endereço %s foi associado à sua conta.";
     $lang['text_login_failed'] =  "A autenticação falhou para '%s'.";
+    $lang['text_address_linking_off'] =  "A associação de endereços está desativada aqui. Peça ao seu administrador que associe um endereço à sua conta.";
     $lang['text_primary'] =  "Endereço Primário";
     $lang['text_no_addresses_linked'] =  "Não existem endereços associados a esta conta.";
     $lang['text_new_primary_email'] =  "%s é agora o seu endereço de email primário.";

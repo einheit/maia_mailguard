@@ -491,6 +491,16 @@ if (isset($_POST["upone"])
     *
     *
     */
+} elseif (isset($_POST['add_email_address']) && !$enable_address_linking) {
+
+    // The settings page does not have the form then: this comes from a page
+    // that was open when linking was turned off, or was made by hand.
+    $logger->err("account '" . get_user_name($euid) . "' (id " . $euid . ") asked to link an address: refused, as linking is" .
+                 " turned off (Administration, System Configuration).");
+    $_SESSION['message'] = $lang['text_address_linking_off'];
+    header("Location: settings.php{$msid}tab=0");
+    exit();
+
 } elseif (isset($_POST['add_email_address'])) {
 
     if (isset($_POST["login"])) {
@@ -549,6 +559,11 @@ if (isset($_POST["upone"])
         $new_login = trim($_POST["new_login_name"]);
     } else {
         $new_login = "";
+    }
+    // With changing names turned off, the form is for the password alone, and
+    // the account keeps its name, whatever name is sent with it.
+    if (!$enable_username_changes && !$super) {
+        $new_login = get_user_name($euid);
     }
     if (isset($_POST["new_password"])) {
         $new_password = trim(stripslashes($_POST["new_password"]));

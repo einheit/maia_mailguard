@@ -111,6 +111,7 @@
     $lang['text_settings_updated'] =  "Az Ön levél szűrés beállításait frissítettük.";
     $lang['text_address_added'] =  "Cím %s hozzárendelve az Ön felhasználói nevéhez.";
     $lang['text_login_failed'] =  "Azonosítási hiba '%s'-ho(ö)z.";
+    $lang['text_address_linking_off'] =  "A címek hozzárendelése itt ki van kapcsolva. Kérje meg a rendszergazdát, hogy kapcsolja a címet az Ön fiókjához.";
     $lang['text_primary'] =  "Elsődleges cím";
     $lang['text_no_addresses_linked'] =  "Nincs cím rendelve ehhez a felhasználóhoz.";
     $lang['text_new_primary_email'] =  "%s mostantól az Ön elsődleges e-mail címe.";
