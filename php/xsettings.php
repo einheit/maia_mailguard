@@ -289,6 +289,32 @@ if (isset($_POST["upone"])
     $bad_header_lover = ($headers_destiny == "label" ? "Y" : "N");
     $discard_bad_headers = ($headers_destiny == "discard" ? "Y" : "N");
     $spam_modifies_subj = ($modify_subject == "yes" ? "Y" : "N");
+
+    // Whether mail is checked at all, for each of the four, is a user's
+    // choice only where the system configuration gives it to users. Where it
+    // does not, settings.php shows it without the choice, and it stays as it
+    // is, for each of the addresses (null, here), whatever is sent.
+    if (!is_an_administrator($uid)) {
+        $sth = $dbh->prepare(
+            "SELECT user_virus_scanning, user_spam_filtering, " .
+                         "user_banned_files_checking, user_bad_header_checking " .
+            "FROM maia_config WHERE id = 0"
+        );
+        $sth->execute();
+        $users = $sth->fetch();
+        if (!$users || $users["user_virus_scanning"] != "Y") {
+            $bypass_virus_checks = null;
+        }
+        if (!$users || $users["user_spam_filtering"] != "Y") {
+            $bypass_spam_checks = null;
+        }
+        if (!$users || $users["user_banned_files_checking"] != "Y") {
+            $bypass_banned_checks = null;
+        }
+        if (!$users || $users["user_bad_header_checking"] != "Y") {
+            $bypass_header_checks = null;
+        }
+    }
     $spam_tag_level = (float) $level1;
     $spam_tag2_level = (float) $level2;
     $spam_kill_level = (float) $level3;
@@ -314,10 +340,10 @@ if (isset($_POST["upone"])
                                 "spam_lover = ?, " .
                                 "banned_files_lover = ?, " .
                                 "bad_header_lover = ?, " .
-                                "bypass_virus_checks = ?, " .
-                                "bypass_spam_checks = ?, " .
-                                "bypass_banned_checks = ?, " .
-                                "bypass_header_checks = ?, " .
+                                "bypass_virus_checks = COALESCE(?, bypass_virus_checks), " .
+                                "bypass_spam_checks = COALESCE(?, bypass_spam_checks), " .
+                                "bypass_banned_checks = COALESCE(?, bypass_banned_checks), " .
+                                "bypass_header_checks = COALESCE(?, bypass_header_checks), " .
                                 "discard_viruses = ?, " .
                                 "discard_spam = ?, " .
                                 "discard_banned_files = ?, " .
