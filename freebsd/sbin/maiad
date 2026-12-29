@@ -13618,10 +13618,13 @@ sub spam_scan($$$) {
     my($saved_umask) = umask;
     my($remaining_time) = alarm(0);  # check how much time is left
     eval {
-      # NOTE ON TIMEOUTS: SpamAssassin may use timer for its own purpose,
-      # disabling it before returning. It seems it only uses timer when
-      # external tests are enabled, so in order for our timeout to be
-      # useful, $sa_local_tests_only needs to be true (e.g. 1).
+      # NOTE ON TIMEOUTS: SpamAssassin is told when to stop, as the
+      # message's master_deadline: it ends the test it is in then, and the
+      # message keeps the score of those done, with TIME_LIMIT_EXCEEDED
+      # among them. It uses the timer for that. A timer of ours that is due
+      # earlier would keep it from setting its own, and only write a line in
+      # the log: so ours is due 10 seconds later, for a SpamAssassin that
+      # did not stop.
       local $SIG{ALRM} = sub {
         my($s) = Carp::longmess("SA TIMED OUT, backtrace:");
         # crop at some rather arbitrary limit
@@ -13629,12 +13632,15 @@ sub spam_scan($$$) {
         do_log(-1,$s);
       };
       # prepared to wait no more than n seconds
-      alarm($sa_timeout)  if $sa_timeout > 0;
+      my($deadline) = $sa_timeout > 0 ? time + $sa_timeout : undef;
+      alarm($sa_timeout + 10)  if defined $deadline;
       my($mail_obj); my($sa_version) = Mail::SpamAssassin::Version();
       do_log(5,"calling SA parse, SA version $sa_version");
       # *** note that $sa_version could be 3.0.1, which is not really numeric!
       if ($sa_version >= 3) {
-        $mail_obj = $spamassassin_obj->parse(\@lines);
+        # (SpamAssassin's own time_limit counts too, where it is shorter)
+        $mail_obj = $spamassassin_obj->parse(\@lines, 0,
+          defined $deadline ? { master_deadline => $deadline } : ());
       } else {  # 2.63 or earlier
         $mail_obj = Mail::SpamAssassin::NoMailAudit->new(data => \@lines,
                                                          add_From_line => 0);
@@ -13647,6 +13653,12 @@ sub spam_scan($$$) {
       }
       my($rem_t) = alarm(0);
       do_log(4,"RETURNED FROM SA check, time left: $rem_t s");
+      do_log(-1,"SA stopped at its time limit (\$sa_timeout is $sa_timeout; ".
+                "SpamAssassin's own is time_limit): the score is that of ".
+                "the tests done until then")
+        if defined $deadline && time >= $deadline ||
+           $per_msg_status->get_names_of_tests_hit =~
+             /\bTIME_LIMIT_EXCEEDED\b/;
 
       { local($1,$2,$3,$4);  # avoid Perl 5.8.0..5.8.3...? taint bug
         $spam_level  = $per_msg_status->get_hits;
