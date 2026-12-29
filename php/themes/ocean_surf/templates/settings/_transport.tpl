@@ -12,7 +12,7 @@
 <tr>
 <td class="menubody" align="left">{$lang.text_routing_domain}</td>
 <td class="menubody" align="left">
-<input type="text" name="routing_domain" value="{$routing_domain}" size="20">
+<input type="text" name="routing_domain" value="{$routing_domain|escape:'html':'UTF-8'}" size="20">
 </td>
 </tr>
 {/if}
@@ -20,7 +20,7 @@
 <tr>
 <td class="menubody" align="left">{$lang.text_transport}</td>
 <td class="menubody" align="left">
-<input type="text" name="transport" value="{$transport}" size="20">
+<input type="text" name="transport" value="{$transport|escape:'html':'UTF-8'}" size="20">
 </td>
 </tr>
 

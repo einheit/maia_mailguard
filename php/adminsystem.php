@@ -220,12 +220,12 @@ if ($row = $sth->fetch()) {
     $smarty->assign('logo_alt_text', $row["logo_alt_text"]);
     $smarty->assign('virus_info_url', $row["virus_info_url"]);
     $smarty->assign('virus_lookup', $row["virus_lookup"]);
-    $smarty->assign('primary_report_server', strtolower($row["primary_report_server"]));
+    $smarty->assign('primary_report_server', strtolower((string) $row["primary_report_server"]));
     $smarty->assign('primary_report_port', $row["primary_report_port"]);
-    $smarty->assign('secondary_report_server', strtolower($row["secondary_report_server"]));
+    $smarty->assign('secondary_report_server', strtolower((string) $row["secondary_report_server"]));
     $smarty->assign('secondary_report_port', $row["secondary_report_port"]);
     $smarty->assign('reporter_sitename', $row["reporter_sitename"]);
-    $smarty->assign('reporter_username', strtolower($row["reporter_username"]));
+    $smarty->assign('reporter_username', strtolower((string) $row["reporter_username"]));
     $smarty->assign('reporter_password', $row["reporter_password"]);
 }
 

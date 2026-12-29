@@ -82,6 +82,8 @@ class MessageCache
     var $smarty;
     var $sortby;
     var $sort_order;
+    var $sort_field;
+    var $select_count;
     var $select_stmt;
     
     var $confirmed = 0;
@@ -310,7 +312,8 @@ class MessageCache
                         if (strncmp($result, "2", 1) == 0) {
                             $this->rescued++;
                         } else {
-                            $message .= $result . "\n";                    
+                            // (the mail server's own words can be in it)
+                            $message .= html_text($result, true) . "\n";
                         }                      
                     }              
                     //delete item.
@@ -556,9 +559,9 @@ class MessageCache
                     foreach ($vnames as $vname) {
                         $vurl = get_virus_info_url($vname);
                         if ($vurl == "") {
-                            $rows[$count]['virus_name'] .= $row["virus_name"];
+                            $rows[$count]['virus_name'] .= html_text($vname);
                         } else {
-                            $rows[$count]['virus_name'] .= "<a href=\"" . $vurl . "\">" . $vname . "</a>";
+                            $rows[$count]['virus_name'] .= "<a href=\"" . html_text($vurl) . "\">" . html_text($vname) . "</a>";
                         }
                         $rows[$count]['virus_name'] .= "<br>";
                     }

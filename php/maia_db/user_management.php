@@ -1,15 +1,15 @@
 <?php
     /*
-     * who_am_i(): Returns a string describing the effective user, and the
+     * who_am_i(): Returns HTML describing the effective user, and the
      *             administrator (if the admin is impersonating a user).
      */
 function who_am_i($uid, $euid)
 {
     global $lang;
 
-    $fake_user = get_user_name($euid);
+    $fake_user = html_text(get_user_name($euid));
     if ($uid != $euid) {
-          $real_user = get_user_name($uid);
+          $real_user = html_text(get_user_name($uid));
         if (is_a_domain_default_user($euid)) {
             if (is_system_default_user($euid)) {
                 $i_am = $lang['text_banner_system_user'];

@@ -7,11 +7,11 @@
    {if $enable_username_changes || $super }
 <li>
 <label>{$lang.text_new_login_name}:</label>
-<input type="text" name="new_login_name" value="{$user_name}" size="40">
+<input type="text" name="new_login_name" value="{$user_name|escape:'html':'UTF-8'}" size="40">
 </li>
   {else}
 <li>
-<input type="hidden" name="new_login_name" value="{$user_name}">
+<input type="hidden" name="new_login_name" value="{$user_name|escape:'html':'UTF-8'}">
 </li>
   {/if}
 <li>

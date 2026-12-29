@@ -4,7 +4,7 @@
 <table border="0" cellspacing="2" cellpadding="2">
 
 <tr>
-<td class="menuheader" align="center" colspan="2">{$lang.header_address}: {$address}</td>
+<td class="menuheader" align="center" colspan="2">{$lang.header_address}: {$address|escape:'html':'UTF-8'}</td>
 </tr>
 
       {assign var="atleastone" value="1"}

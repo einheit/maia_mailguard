@@ -7,12 +7,12 @@
 {if $super}
     <li>
     <label>{$lang.text_routing_domain}</label>
-    <input type="text" name="routing_domain" value="{$routing_domain}">
+    <input type="text" name="routing_domain" value="{$routing_domain|escape:'html':'UTF-8'}">
     </li>
 {/if}
     <li>
     <label>{$lang.text_transport}</label>
-    <input type="text" name="transport" value="{$transport}">
+    <input type="text" name="transport" value="{$transport|escape:'html':'UTF-8'}">
     </li>
     <li class="submitrow">
     <input type="submit" name="set_transport" value="{$lang.button_transport}">

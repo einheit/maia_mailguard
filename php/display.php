@@ -84,21 +84,19 @@
     */
 function linkify($text, $label, $link)
 {
-    $preg_label = preg_replace("/\//", "\/", $label);
-    return preg_replace(
-        "/" . $preg_label . "/s",
-        "<a href=\"" . $link . "\">" . $label . "</a>",
-        $text
-    );
+    return str_replace($label, "<a href=\"" . $link . "\">" . $label . "</a>", $text);
 }
 
 
    /*
     * add_links_to_text(): Looks for certain "hot" words in a text string
     *                      and replaces them with corresponding URLs.
+    *                      The text is text: what it returns is HTML.
     */
 function add_links_to_text($text)
 {
+    $text = html_text($text);
+
     // Explicit URLs
     if (preg_match("/\((http:\/\/.+?)\)/si", $text, $match)) {
         $text = linkify($text, $match[1], $match[1]);

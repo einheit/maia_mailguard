@@ -111,6 +111,19 @@ if ($urladdr[strlen($urladdr) - 1] === '/') {
      require_once "constants.php";
      require_once "maia_log.php";
 
+    /*
+     * html_text(): Text for a page, whatever is in it: a name, an address, a
+     *              part of a message. What is printed as it is becomes part
+     *              of the page, and a "<script>" in it runs in the browser
+     *              of whoever looks at it. (Templates have |escape:'html'
+     *              for the same.) $text can hold a language file's entities,
+     *              such as &eacute;, with $entities.
+     */
+function html_text($text, $entities = false)
+{
+    return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', !$entities);
+}
+
      session_name(MAIA_SESSION);
     session_set_cookie_params(
         0,

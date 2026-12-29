@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                  2000);
             <?php
             if ($_REQUEST['id']) {
-                $id = $_REQUEST['id'];
+                $id = intval($_REQUEST['id']);
                 if ($_REQUEST['action'] == 'remove') {
                     ?>
                   if ($('#wb<?php echo $id; ?>').size() > 0) {

@@ -71,14 +71,14 @@
     <td class="menubody2" align="left">
     <select name="email[]" size="5" multiple>
     {foreach from=$address key=email item=id}
-        <option value="{$id}">{$email}</option>
+        <option value="{$id}">{$email|escape:'html':'UTF-8'}</option>
     {/foreach}
     </select></td></tr>
     <tr><td class="menuheader2" align="center">{$lang.text_user}:</td>
     <td class="menubody2" align="left">
     <select name="user" size="5">
      {foreach from=$user key=key item=id}
-        <option value="{$id}">{$key}</option>
+        <option value="{$id}">{$key|escape:'html':'UTF-8'}</option>
     {/foreach}
     </select></td></tr>
     <tr><td class="menuheader2" align="center" colspan="2">
@@ -110,7 +110,7 @@
     <td class="menubody2" align="left">
     <select name="delete_email[]" size="5" multiple>
      {foreach from=$delete_address key=email item=id}
-        <option value="{$id}">{$email}</option>
+        <option value="{$id}">{$email|escape:'html':'UTF-8'}</option>
     {/foreach}
     </select></td></tr>
     <tr><td class="menuheader2" align="center" colspan="2">
@@ -139,7 +139,7 @@
     <td class="menubody2" align="left">
     <select name="del_user[]" size="5" multiple>
      {foreach from=$del_user key=key item=id}
-        <option value="{$id}">{$key}</option>
+        <option value="{$id}">{$key|escape:'html':'UTF-8'}</option>
     {/foreach}
     </select></td></tr>
     <tr><td class="menuheader2" align="center" colspan="2">

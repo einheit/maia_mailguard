@@ -27,8 +27,8 @@ As of {$smarty.now|date_format:"%Y-%m-%d %H:%M:%S %Z"}
 {foreach from=$data key=key item=row}
 <tr>
     <td class="virusbody" align="center">
-        {if $row.url}<a href="{$row.url}">{/if}
-        {$row.name}
+        {if $row.url}<a href="{$row.url|escape:'html':'UTF-8'}">{/if}
+        {$row.name|escape:'html':'UTF-8'}
         {if $row.url}</a>{/if}
     </td>
     <td class="virusbody" align="center">{$row.count}</td>

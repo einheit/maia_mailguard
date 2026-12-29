@@ -11,7 +11,7 @@
 <td class="menubody" align="center">{$lang.text_primary}</td>
 <td class="menubody" align="right">
 <a href="settings.php{$msid}addid={$primary_email_id}">
-{$address}&nbsp;<img class="edit_icon" src="{$template_dir}images/edit.png" alt="edit icon"></a></a></td>
+{$address|escape:'html':'UTF-8'}&nbsp;<img class="edit_icon" src="{$template_dir}images/edit.png" alt="edit icon"></a></a></td>
 </tr>
    {foreach from=$user_addr key=key item=row}
 <tr>
@@ -20,7 +20,7 @@
                                            value=" {$lang.button_make_primary} ">
 </td>
 <td class="menubody" align="right">
-<a href="settings.php{$msid}addid={$row.addid}">{$row.address}&nbsp;<img class="edit_icon" src="{$template_dir}images/edit.png" alt="edit icon"></a></a></td>
+<a href="settings.php{$msid}addid={$row.addid}">{$row.address|escape:'html':'UTF-8'}&nbsp;<img class="edit_icon" src="{$template_dir}images/edit.png" alt="edit icon"></a></a></td>
 </tr>
    {/foreach}
 </table>

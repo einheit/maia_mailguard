@@ -65,7 +65,7 @@ $(document).ready(function(){
 
 {section name=wb loop=$rows}
 <tr id="wb{$rows[wb].id}">
-<td><span class="wb{$rows[wb].type}ball wbball">{$rows[wb].email}</span></td>
+<td><span class="wb{$rows[wb].type}ball wbball">{$rows[wb].email|escape:'html':'UTF-8'}</span></td>
   <td class="fancybutton">
   {if $rows[wb].type eq 'W'}
   <a class="fancybutton wb_action" href="wblist.php?action=block&id={$rows[wb].id}&ajax=true"><span class="fancybutton"><span class="wbblock actionicon">&nbsp;</span><span class="actiontext">{$lang.text_block_address}</span></span></a>
@@ -114,8 +114,8 @@ $(document).ready(function(){
 </tr>
 {section name=wb loop=$domain_rows}
 <tr>
-<td><span class="wb{$domain_rows[wb].type}ball wbball">{$domain_rows[wb].email}</span></td>
-<td>{$domain_rows[wb].domain}</td>
+<td><span class="wb{$domain_rows[wb].type}ball wbball">{$domain_rows[wb].email|escape:'html':'UTF-8'}</span></td>
+<td>{$domain_rows[wb].domain|escape:'html':'UTF-8'}</td>
 </tr>
 {/section}
 </table>
@@ -136,7 +136,7 @@ $(document).ready(function(){
 </tr>
 {section name=wb loop=$system_rows}
 <tr>
-<td><span class="wb{$system_rows[wb].type}ball wbball">{$system_rows[wb].email}</span></td>
+<td><span class="wb{$system_rows[wb].type}ball wbball">{$system_rows[wb].email|escape:'html':'UTF-8'}</span></td>
 <td>{$system_rows[wb].domain}</td>
 </tr>
 {/section}

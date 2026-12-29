@@ -35,7 +35,7 @@
 {foreach from=$headers key=key item=row}
 {foreach from=$row item=rowitem}
     <tr>
-      <td class="mailheader">{$key}:</font></td>
+      <td class="mailheader">{$key|escape:'html':'UTF-8'}:</font></td>
       <td>{$rowitem}</td>
     </tr>
     {/foreach}

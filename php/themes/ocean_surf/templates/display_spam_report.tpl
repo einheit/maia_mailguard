@@ -8,7 +8,7 @@
 {section name=rloop loop=$spamreport_rows}
 <tr>
 <td class="spamreport" align="center">{$spamreport_rows[rloop].rule_score}</td>
-<td class="spamreport" align="left">{$spamreport_rows[rloop].rule_name}</td>
+<td class="spamreport" align="left">{$spamreport_rows[rloop].rule_name|escape:'html':'UTF-8'}</td>
 {if strlen($spamreport_rows[rloop].description) > 0}
 <td class="spamreport" align="left">{$spamreport_rows[rloop].description}</td>
 {else}

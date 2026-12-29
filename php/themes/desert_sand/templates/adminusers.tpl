@@ -45,7 +45,7 @@
       <label for="email_input">{$lang.text_email}:</label>
       <select id="email_input" name="email[]" size="5" multiple>
         {foreach from=$address key=email item=id}
-        <option value="{$id}">{$email}</option>
+        <option value="{$id}">{$email|escape:'html':'UTF-8'}</option>
         {/foreach}
       </select>
     </li>
@@ -53,7 +53,7 @@
       <label for="user_input">{$lang.text_user}:</label>
       <select id="user_input" name="user" size="5">
         {foreach from=$user key=key item=id}
-        <option value="{$id}">{$key}</option>
+        <option value="{$id}">{$key|escape:'html':'UTF-8'}</option>
         {/foreach}
       </select>
     </li>
@@ -80,7 +80,7 @@
       <label for="delete_email_input">{$lang.text_delete_email}:</label>
       <select id="delete_email_input" name="delete_email[]" size="5" multiple>
         {foreach from=$delete_address key=email item=id}
-        <option value="{$id}">{$email}</option>
+        <option value="{$id}">{$email|escape:'html':'UTF-8'}</option>
         {/foreach}
       </select>
     </li>
@@ -106,7 +106,7 @@
       <label for="delete_user_input">{$lang.text_user}:</label>
       <select id="delete_user_input" name="del_user[]" size="5" multiple>
         {foreach from=$del_user key=key item=id}
-        <option value="{$id}">{$key}</option>
+        <option value="{$id}">{$key|escape:'html':'UTF-8'}</option>
         {/foreach}
       </select>
     </li>

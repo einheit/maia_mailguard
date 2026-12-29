@@ -28,7 +28,7 @@ As of {$smarty.now|date_format:"%Y-%m-%d %H:%M:%S %Z"}
 </tr>
 {foreach from=$data key=key item=row}
 <tr>
-    <td class="spambody" align="center">{$row.rule_name}</td>
+    <td class="spambody" align="center">{$row.rule_name|escape:'html':'UTF-8'}</td>
 {if strlen($row.rule_description) > 0}
     <td class="spambody" align="center">{$row.rule_description}</td>
 {else}
