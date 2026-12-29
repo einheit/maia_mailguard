@@ -85,20 +85,7 @@ require_once "./locale/$display_language/stats.php";
 /*
  * Gebruiker bepalen
  */
-$id = (int)$euid;
-
-if (isset($_GET['id'])) {
-    $requestedId = filter_var(
-        $_GET['id'],
-        FILTER_VALIDATE_INT
-    );
-
-    if ($requestedId !== false && $requestedId >= 0) {
-        if (is_an_administrator($uid)) {
-            $id = $requestedId;
-        }
-    }
-}
+$id = (int) stats_account($uid, $euid);
 
 /*
  * Kleuren uit bestaande configuratie

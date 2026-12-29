@@ -85,14 +85,7 @@
 
     require_once "smarty.php";
 
-if (isset($_GET["id"])) {
-    $id = trim($_GET["id"]);
-    if (($id != 0) && (!is_an_administrator($uid))) {
-        $id = $euid;
-    }
-} else {
-    $id = $euid;
-}
+$id = stats_account($uid, $euid);
     $smarty->assign("user_id", $id);
 
     $select = "SELECT currency_label, enable_false_negative_management, " .

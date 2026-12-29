@@ -144,6 +144,49 @@ function may_act_as($uid, $euid)
 
 
     /*
+     * stats_account(): Whose statistics a page shows: those of the account
+     *                  that is asked for ("id" in the page's address), if
+     *                  $uid may act as it, and the account's own otherwise.
+     *                  0, everyone's together, is for everyone.
+     */
+function stats_account($uid, $euid)
+{
+    if (!isset($_GET["id"]) || !is_string($_GET["id"]) || !ctype_digit(trim($_GET["id"]))) {
+        return $euid;
+    }
+    $id = intval(trim($_GET["id"]));
+
+    return ($id == 0 || may_act_as($uid, $id)) ? $id : $euid;
+}
+
+
+    /*
+     * checks_left_to_users(): Of the four checks of mail, whether a user can
+     *                         choose them for himself (the system
+     *                         configuration has it). An administrator can.
+     */
+function checks_left_to_users($uid)
+{
+    global $dbh;
+
+    $sth = $dbh->prepare(
+        "SELECT user_virus_scanning AS virus, user_spam_filtering AS spam, " .
+               "user_banned_files_checking AS banned, user_bad_header_checking AS header " .
+        "FROM maia_config WHERE id = 0"
+    );
+    $sth->execute();
+    $row = $sth->fetch();
+    $admin = is_an_administrator($uid);
+    $left = array();
+    foreach (array("virus", "spam", "banned", "header") as $check) {
+        $left[$check] = $admin || ($row && $row[$check] == "Y");
+    }
+
+    return $left;
+}
+
+
+    /*
      * get_user_name(): Returns the name of the specified user.  For
      *                  auto-created accounts, this will be the same
      *                  as the user's e-mail address, until the user
