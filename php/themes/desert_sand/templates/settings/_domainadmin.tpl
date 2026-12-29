@@ -18,7 +18,7 @@
         <td class="menubody2">
         <input type="checkbox" name="revoke_id[]" value="{$admin.id}">
         </td><td class="menubody2">
-        {$admin.name}
+        {$admin.name|escape:'html':'UTF-8'}
         </td></tr>
     {/foreach}
     </table>
@@ -43,7 +43,7 @@
     <li>
     <select multiple name="administrators[]" size="5">
     {foreach from=$add_admins item=admin}
-        <option value="{$admin.id}">{$admin.name}</option>
+        <option value="{$admin.id}">{$admin.name|escape:'html':'UTF-8'}</option>
     {/foreach}
     </select>
     </li>

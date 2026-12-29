@@ -23,7 +23,7 @@
               <input type="checkbox" name="domains[]" value="{$row.domain_id}">
           {/if}</td>
         {/if}
-        <td class="menubody" align="center"><a href="ximpersonate.php{$msid}id={$row.maia_user_id}">{$key}</a></td>
+        <td class="menubody" align="center"><a href="ximpersonate.php{$msid}id={$row.maia_user_id}">{$key|escape:'html':'UTF-8'}</a></td>
         <td class="suspected_hambody2" align="center">{$row.ham}</td>
         <td class="suspected_spambody2" align="center">{$row.spam}</td>
         <td class="virusbody2" align="center">{$row.virus}</td>

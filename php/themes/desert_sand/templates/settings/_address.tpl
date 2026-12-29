@@ -2,7 +2,7 @@
   {form action="xsettings.php$sid" name="settings"}
   <input type="hidden" name="address_id" value="{$address_id}">
   <fieldset>
-<legend>{$lang.header_address}: {$address}</legend>
+<legend>{$lang.header_address}: {$address|escape:'html':'UTF-8'}</legend>
 <ol>
 
       {assign var="atleastone" value="1"}

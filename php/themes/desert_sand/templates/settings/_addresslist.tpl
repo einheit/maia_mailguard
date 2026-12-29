@@ -7,14 +7,14 @@
 
 <li><label>{$lang.text_primary}</label>
 <a href="settings.php{$msid}addid={$primary_email_id}">
-{$address}&nbsp;<img class="edit_icon" src="{$template_dir}images/edit.png" alt="edit icon"></a>
+{$address|escape:'html':'UTF-8'}&nbsp;<img class="edit_icon" src="{$template_dir}images/edit.png" alt="edit icon"></a>
 </li>
    {foreach from=$user_addr key=key item=row}
 <li><label><input type="submit"
                                            name="make_primary_{$row.addid}"
                                            value="{$lang.button_make_primary}">
 </label>
-<a href="settings.php{$msid}addid={$row.addid}">{$row.address}&nbsp;<img class="edit_icon" src="{$template_dir}images/edit.png" alt="edit icon"></a>
+<a href="settings.php{$msid}addid={$row.addid}">{$row.address|escape:'html':'UTF-8'}&nbsp;<img class="edit_icon" src="{$template_dir}images/edit.png" alt="edit icon"></a>
 </li>
    {/foreach}
 <li>&nbsp;</li>

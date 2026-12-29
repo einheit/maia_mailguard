@@ -563,7 +563,7 @@ if (isset($_POST["upone"])
             // goes to nobody on the word of a password that is good for the
             // part before the @: that can be someone else's in this domain.
             // An administrator can link it (Administration, Users).
-            $message = sprintf($lang['text_address_not_free'], $email);
+            $message = sprintf($lang['text_address_not_free'], html_text($email));
             $logger->err("account '" . get_user_name($euid) . "' (id " . $euid . ") asked for the address '" . $email .
                          "', which belongs to account '" . get_user_name($old_owner) . "' (id " . $old_owner . "): not linked," .
                          " as the mail server is asked for the part before the @ alone (\$address_rewriting_type = " .
@@ -574,13 +574,13 @@ if (isset($_POST["upone"])
             } else {
                 transfer_email_address_to_user($old_owner, $euid, $email);
             }
-            $message = sprintf($lang['text_address_added'], $email);
+            $message = sprintf($lang['text_address_added'], html_text($email));
         }
     } else {
-        $message = sprintf($lang['text_login_failed'], $login);
+        $message = sprintf($lang['text_login_failed'], html_text($login));
         // if (PEAR::isError($authenticated)) {
         if ((new PEAR)->isError($authenticated)) {
-            $message .= "<br>" . $authenticated->getMessage();
+            $message .= "<br>" . html_text($authenticated->getMessage(), true);
         }
     }
     $_SESSION['message'] = $message;
@@ -681,13 +681,14 @@ if (isset($_POST["upone"])
             $sth2 = $dbh->prepare("UPDATE maia_users SET primary_email_id = ? WHERE id = ?");
             $res = $sth2->execute(array($email_id, $user_id));
 
-            $message = sprintf($lang['text_new_primary_email'], $address);
+            $message = sprintf($lang['text_new_primary_email'], html_text($address));
         }
     }
     $_SESSION['message'] = $message;
     header("Location: settings.php{$msid}tab=0");
     exit();
      */
+     $message = "";
      while ($row = $sth->fetch()) {
         $email_id = $row["id"];
         $address = $row["email"];
@@ -696,10 +697,10 @@ if (isset($_POST["upone"])
                 $sth2 = $dbh->prepare("UPDATE maia_users SET primary_email_id = ? WHERE id = ?");
                 $res = $sth2->execute(array($email_id, $user_id));
 
-                $message = sprintf($lang['text_new_primary_email'], $address);
+                $message = sprintf($lang['text_new_primary_email'], html_text($address));
             } catch (PDOException $e) {
                 if ($e->getCode() === '23000' && isset($e->errorInfo[1]) && $e->errorInfo[1] == 1062) {
-                    $message = sprintf("Error: %s is already set as the primary email address for another account.", htmlspecialchars($address));
+                    $message = sprintf("Error: %s is already set as the primary email address for another account.", html_text($address));
                 } else {
                     throw $e;
                 }

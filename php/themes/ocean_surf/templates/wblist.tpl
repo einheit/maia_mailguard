@@ -72,7 +72,7 @@
 
 {section name=wb loop=$rows}
 <tr id="wb{$rows[wb].id}">
-<td class="menuheader2"><span class="wb{$rows[wb].type}ball">{$rows[wb].email}</span></td>
+<td class="menuheader2"><span class="wb{$rows[wb].type}ball">{$rows[wb].email|escape:'html':'UTF-8'}</span></td>
   <td class="fancybutton menuheader2">
   {if $rows[wb].type eq 'W'}
   <a class="fancybutton" href="wblist.php?action=block&id={$rows[wb].id}"><span><img src="{$template_dir}/images/Delete.png">{$lang.text_block_address}</span></a>
@@ -117,9 +117,9 @@ $(document).ready(function(){
 
 {section name=wb loop=$domain_rows}
 <tr>
-<td class="menuheader2"><span class="wb{$domain_rows[wb].type}ball">{$domain_rows[wb].email}</span></td>
+<td class="menuheader2"><span class="wb{$domain_rows[wb].type}ball">{$domain_rows[wb].email|escape:'html':'UTF-8'}</span></td>
   <td class="fancybutton menuheader2">
-  {$domain_rows[wb].domain}
+  {$domain_rows[wb].domain|escape:'html':'UTF-8'}
   </td>
 </tr>
 {/section}
@@ -142,7 +142,7 @@ $(document).ready(function(){
 
 {section name=wb loop=$system_rows}
 <tr>
-<td class="menuheader2"><span class="wb{$system_rows[wb].type}ball">{$system_rows[wb].email}</span></td>
+<td class="menuheader2"><span class="wb{$system_rows[wb].type}ball">{$system_rows[wb].email|escape:'html':'UTF-8'}</span></td>
 </tr>
 {/section}
 </table>

@@ -191,7 +191,7 @@ if (array_key_exists('token', $_GET)
         }
         // (the error can hold the mail server's own words; the language
         // files' entities are kept)
-        $message .= htmlspecialchars($result, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) . "<br>";
+        $message .= html_text($result, true) . "<br>";
         return false;
     }
 

@@ -101,193 +101,20 @@ if ($uid != $euid) {
     exit();
 }
 
-    // Is this administrator the superadmin, or just a
-    // domain admin?
-    $super = is_superadmin($uid);
-
-    $domain_name = array();
-    $address = array();
-    $user = array();
-if (!$super) {
-
-    // Make a list of the domains this administrator can access.
-    $select = "SELECT domain " .
-              "FROM maia_domains, maia_domain_admins " .
-              "WHERE maia_domains.id = maia_domain_admins.domain_id " .
-              "AND maia_domain_admins.admin_id = ? " .
-              "ORDER BY domain ASC";
-    // $sth = $dbh->query($select, array($uid));
-    $sth = $dbh->prepare($select);
-    //$sth = $dbh->prepare($select, array($uid));
-    $sth->execute([$uid]);
-    //$sth->execute();
-  
-    while ($row = $sth->fetch()) {
-        $domain_name[] =  strtolower($row["domain"]);
-    }
-    $smarty->assign('domain_name', $domain_name);
-
-    foreach ($domain_name as $dname) {
-
-        // List only the e-mail addresses within the
-        // domains administered by this admin.
-        $select = "SELECT users.email, users.id " .
-                  "FROM users, maia_users " .
-                  "WHERE users.email LIKE '%_" . $dname . "' " .
-                  "AND users.maia_user_id = maia_users.id " .
-                  "AND (maia_users.user_level = 'U' " .
-                  "OR maia_users.id = ?) " .
-                  "ORDER BY users.email ASC";
-        $sth = $dbh->prepare($select);
-        $sth->execute([$uid]);
-        
-           
-        while ($row = $sth->fetch()) {
-            $address[$row["email"]] = $row["id"];
-        }
-    }
-
-        
-    foreach ($domain_name as $dname) {
-
-        // List only the users with e-mail addresses within the
-        // domains administered by this admin.
-        $select = "SELECT DISTINCT maia_users.user_name, maia_users.id " .
-                  "FROM maia_users, users " .
-                  "WHERE maia_users.id = users.maia_user_id " .
-                  "AND users.email LIKE '%" . $dname . "' " .
-                  "AND (maia_users.user_level = 'U' " .
-                  "OR maia_users.id = ?) " .
-                  "ORDER BY user_name ASC";
-        $sth = $dbh->prepare($select);
-        $sth->execute([$uid]);
-
-        while ($row = $sth->fetch()) {
-            if (is_a_domain_default_user($row["id"])) {
-                continue;
-            }
-            $user[$row["user_name"]] = $row["id"];
-        }
-    }
-} else {
-
-    // The superadmin can list all e-mail addresses in all domains.
-    $select = "SELECT email, id " .
-              "FROM users " .
-              "WHERE email NOT LIKE '@%' " .
-              "ORDER BY email ASC";
-    $sth = $dbh->prepare($select);
-    $sth->execute();
-
-    $address = array();
-    while ($row = $sth->fetch()) {
-        $address[$row["email"]] = $row["id"];
-    }
-
-    // The superadmin can list all users in all domains.
-    $select = "SELECT user_name, id " .
-              "FROM maia_users " .
-              "ORDER BY user_name ASC";
-    $sth = $dbh->prepare($select);
-    $sth->execute();
-    
-    $user = array();
-    while ($row = $sth->fetch()) {
-        if (is_a_domain_default_user($row["id"])) {
-            continue;
-        }
-        $user[$row["user_name"]] = $row["id"];
-    }
-
-}
-    ksort($address);
+    // What this administrator may change: xadminusers.php goes by the same
+    // lists.
+    $address = addresses_for_admin($uid, true);
+    $user = accounts_for_admin($uid, true);
     $smarty->assign('address', $address);
-    ksort($user);
     $smarty->assign('user', $user);
-
     $smarty->assign('addresses', count($address));
     $smarty->assign('users', count($user));
 
-    $delete_address = array();
-if (!$super) {
-
-    foreach ($domain_name as $dname) {
-
-        // List only the e-mail addresses within the
-        // domains administered by this admin.
-        $select = "SELECT users.email, users.id " .
-                  "FROM users, maia_users " .
-                  "WHERE users.email LIKE '%_" . $dname . "' " .
-                  "AND users.maia_user_id = maia_users.id " .
-                  "AND maia_users.user_level = 'U' " .
-                  "ORDER BY users.email ASC";
-        $sth = $dbh->prepare($select);
-        $sth->execute();
-        
-        while ($row = $sth->fetch()) {
-            $delete_address[$row["email"]] = $row["id"];
-        }
-    }
-
-} else {
-
-    // The superadmin can list all e-mail addresses in all domains.
-    $select = "SELECT email, id " .
-              "FROM users " .
-              "WHERE email NOT LIKE '@%' " .
-              "ORDER BY email ASC";
-    $sth = $dbh->prepare($select);
-    $sth->execute();
-    
-    $delete_address = array();
-    while ($row = $sth->fetch()) {
-        $delete_address[$row["email"]] = $row["id"];
-    }
-}
-    ksort($delete_address);
+    $delete_address = addresses_for_admin($uid);
     $smarty->assign('delete_address', $delete_address);
     $smarty->assign('delete_addresses', count($delete_address));
-    
 
-    $del_user = array();
-if (!$super) {
-
-    foreach ($domain_name as $dname) {
-
-        // List only the users with e-mail addresses within the
-        // domains administered by this admin.
-        $select = "SELECT DISTINCT maia_users.user_name, maia_users.id " .
-                  "FROM maia_users, users " .
-                  "WHERE maia_users.id = users.maia_user_id " .
-                  "AND users.email LIKE '%_" . $dname . "' " .
-                  "AND maia_users.user_level = 'U' " .
-                  "ORDER BY user_name ASC";
-        $sth = $dbh->prepare($select);
-        $sth->execute();
-        
-        while ($row = $sth->fetch()) {
-            $del_user[$row["user_name"]] = $row["id"];
-        }
-    }
-
-} else {
-
-    // The superadmin can list all users in all domains.
-    $select = "SELECT user_name, id " .
-              "FROM maia_users " .
-              "WHERE user_level <> 'S' " .
-              "AND user_name NOT LIKE '@%' " .
-              "ORDER BY user_name ASC";
-    $sth = $dbh->prepare($select);
-    $sth->execute();
-    
-    $del_user = array();
-    while ($row = $sth->fetch()) {
-        $del_user[$row["user_name"]] = $row["id"];
-    }
-
-}
-    ksort($del_user);
+    $del_user = accounts_for_admin($uid);
     $smarty->assign('del_user', $del_user);
     $smarty->assign('del_users', count($del_user));
 

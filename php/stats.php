@@ -128,7 +128,7 @@ if ($enable_charts) {
     $showmail = ok_to_impersonate($euid, $uid);
 
 if ($id > 0) {
-    $header = sprintf($lang['header_user'], get_user_name($id));
+    $header = sprintf($lang['header_user'], html_text(get_user_name($id)));
 } else {
     $header = $lang['header_systemwide'];
 }
