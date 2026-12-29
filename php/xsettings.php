@@ -295,26 +295,18 @@ if (isset($_POST["upone"])
     // choice only where the system configuration gives it to users. Where it
     // does not, settings.php shows it without the choice, and it stays as it
     // is, for each of the addresses (null, here), whatever is sent.
-    if (!is_an_administrator($uid)) {
-        $sth = $dbh->prepare(
-            "SELECT user_virus_scanning, user_spam_filtering, " .
-                         "user_banned_files_checking, user_bad_header_checking " .
-            "FROM maia_config WHERE id = 0"
-        );
-        $sth->execute();
-        $users = $sth->fetch();
-        if (!$users || $users["user_virus_scanning"] != "Y") {
-            $bypass_virus_checks = null;
-        }
-        if (!$users || $users["user_spam_filtering"] != "Y") {
-            $bypass_spam_checks = null;
-        }
-        if (!$users || $users["user_banned_files_checking"] != "Y") {
-            $bypass_banned_checks = null;
-        }
-        if (!$users || $users["user_bad_header_checking"] != "Y") {
-            $bypass_header_checks = null;
-        }
+    $left = checks_left_to_users($uid);
+    if (!$left["virus"]) {
+        $bypass_virus_checks = null;
+    }
+    if (!$left["spam"]) {
+        $bypass_spam_checks = null;
+    }
+    if (!$left["banned"]) {
+        $bypass_banned_checks = null;
+    }
+    if (!$left["header"]) {
+        $bypass_header_checks = null;
     }
     $spam_tag_level = (float) $level1;
     $spam_tag2_level = (float) $level2;

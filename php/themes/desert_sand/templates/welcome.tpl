@@ -1,6 +1,7 @@
 {include file="html_head.tpl"}
 <div id="rightpanel">
-   {include file="welcome/_protection.tpl"}
+   {if $protection != ""}{include file="welcome/_protection.tpl"}{/if}
+
    <div id="welcome"><h2>{$lang.text_welcome_greeting}</h2>
     {if $firsttime}
     {$lang.text_welcome_first_time}

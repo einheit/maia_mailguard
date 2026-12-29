@@ -238,6 +238,8 @@ if ($showmenu) {
     $smarty->assign('enable_stats_tracking', $enable_stats_tracking);
     $smarty->assign('cols', $cols);
     $smarty->assign('admin', $admin);
+    // whether this account's mail may be read (see ok_to_impersonate())
+    $smarty->assign('showmail', $showmail);
     $smarty->assign('username', $username);
     $smarty->assign('showmenu', $showmenu);
     $smarty->assign('super', is_superadmin($uid));
