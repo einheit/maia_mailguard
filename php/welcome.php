@@ -87,14 +87,7 @@
     require_once "smarty.php";
 
 
-if (isset($_GET["id"])) {
-    $id = trim($_GET["id"]);
-    if (($id != 0) && (!is_an_administrator($uid))) {
-        $id = $euid;
-    }
-} else {
-    $id = $euid;
-}
+$id = stats_account($uid, $euid);
     
 if (isset($_POST["maxitemid"])) {
     $maxitemid = $_POST["maxitemid"];
@@ -102,7 +95,9 @@ if (isset($_POST["maxitemid"])) {
     $maxitemid = 0;
 }
    
-if (isset($_POST['delete_all_items'])) {  
+    // An administrator who may not read this account's mail does not delete it
+    // either (list-cache.php and view.php do not show it to him).
+if (isset($_POST['delete_all_items']) && ok_to_impersonate($euid, $uid)) {  
     $del_list = array();
     $sth = $dbh->prepare(
         "SELECT mail_id FROM maia_mail_recipients " .
@@ -120,41 +115,34 @@ if (isset($_POST['delete_all_items'])) {
 }
    
    
-if (isset($_POST['change_protection']) && isset($_POST['protection_level'])) {
-
-    try {
-        $sth = $dbh->prepare("SELECT policy_id FROM users WHERE maia_user_id = ?"); 
-    } catch (PDOException $e) {
-        die("update failed: " . $e->getMessage());
+    // The protection levels ($protection in config.php): what each has for
+    // these settings, in this order. A check that the system configuration
+    // does not leave to users is left out, with all that belongs to it: it
+    // stays as it is, whatever level is chosen.
+    $level_columns = array("virus_lover" => "virus", "spam_lover" => "spam", "banned_files_lover" => "banned", "bad_header_lover" => "header",
+                           "bypass_virus_checks" => "virus", "bypass_spam_checks" => "spam", "bypass_banned_checks" => "banned", "bypass_header_checks" => "header",
+                           "discard_viruses" => "virus", "discard_spam" => "spam", "discard_banned_files" => "banned", "discard_bad_headers" => "header",
+                           "spam_modifies_subj" => "spam", "spam_tag_level" => "spam", "spam_tag2_level" => "spam", "spam_kill_level" => "spam");
+    $left = checks_left_to_users($uid);
+    $chosen = array();    // of the settings, those that a level changes, by their place
+foreach (array_keys($level_columns) as $place => $column) {
+    if ($left[$level_columns[$column]]) {
+        $chosen[$place] = $column;
     }
+}
 
-    $res = $sth->execute([$euid]);
- 
-    $sth2 = $dbh->prepare(
-        "UPDATE policy SET virus_lover = ?, " .
-                "spam_lover = ?, " .
-                "banned_files_lover = ?, " .
-                "bad_header_lover = ?, " .
-                "bypass_virus_checks = ?, " .
-                "bypass_spam_checks = ?, " .
-                "bypass_banned_checks = ?, " .
-                "bypass_header_checks = ?, " .
-                "discard_viruses = ?, " .
-                "discard_spam = ?, " .
-                "discard_banned_files = ?, " .
-                "discard_bad_headers = ?, " .
-        	"spam_modifies_subj = ?, " .
-                "spam_tag_level = ?, " .
-                "spam_tag2_level = ?, " .
-                "spam_kill_level = ? " .
-                "WHERE id = ?"
-    );
-    $protection_level = $_POST["protection_level"];
+if (isset($_POST['change_protection']) && isset($_POST['protection_level']) && is_string($_POST['protection_level'])
+    && isset($protection[$_POST['protection_level']]) && $chosen
+) {
+    $level = array_intersect_key(array_values($protection[$_POST['protection_level']]), $chosen);
 
-    while ($row = $sth->fetch()) {
+    $sth = $dbh->prepare("SELECT policy_id FROM users WHERE maia_user_id = ?");
+    $sth->execute(array($euid));
+    $policies = $sth->fetchAll(PDO::FETCH_COLUMN);
 
-        $sth2->execute(array_merge($protection[$protection_level], array($row['policy_id'])));
-        
+    $sth2 = $dbh->prepare("UPDATE policy SET " . implode(" = ?, ", $chosen) . " = ? WHERE id = ?");
+    foreach ($policies as $policy_id) {
+        $sth2->execute(array_merge(array_values($level), array($policy_id)));
     }
 }
     
@@ -206,48 +194,59 @@ if (array_key_exists('H', $cache_count)) {
     
     $maxitemid = max($maxspamid, $maxvirusid, $maxbannedid, $maxheaderid, $maxhamid);
     
-    // find current protection level
+    // Find the current protection level: the one that the settings of all of
+    // the account's addresses are. All of the settings at first, and then
+    // those that are the user's own to choose.
 $sth = $dbh->prepare(
-    "SELECT DISTINCT virus_lover, spam_lover, banned_files_lover, " . 
-               "bad_header_lover, bypass_virus_checks, bypass_spam_checks, bypass_banned_checks, ".
-               "bypass_header_checks, discard_viruses, discard_spam, discard_banned_files, ".
-               "discard_bad_headers, spam_modifies_subj, spam_tag_level, ".
-               "spam_tag2_level, spam_kill_level " .
+    "SELECT DISTINCT " . implode(", ", array_keys($level_columns)) . " " .
              "FROM users LEFT JOIN policy ON users.policy_id=policy.id ".
     "WHERE users.maia_user_id = ?"
 ); 
     $sth->execute(array($euid));
+    $stored = $sth->fetchAll(PDO::FETCH_NUM);
 
-    $rows = $sth->rowcount();
-
-if ($rows > 1) {
-    $protection_mode = "custom";
-} elseif ($rows == 1) {
-    $result = $sth->fetch(PDO::FETCH_ASSOC);
-    // The account's settings are one of the preset levels if every value
-    // is the same, numbers compared as numbers: PostgreSQL gives a level
-    // as "5.000" where MySQL gives "5", and as text those never matched a
-    // preset, so the level always showed as custom there.
-    $protection_mode = 'custom';
-    foreach (array('off', 'low', 'medium', 'high') as $level) {
-        $preset = array_values($protection[$level]);
-        $stored = array_values($result);
-        $same = (count($preset) == count($stored));
-        for ($i = 0; $same && $i < count($preset); $i++) {
-            if (is_numeric($preset[$i]) && is_numeric($stored[$i])) {
-                $same = ((float) $preset[$i] == (float) $stored[$i]);
-            } else {
-                $same = ((string) $preset[$i] === (string) $stored[$i]);
-            }
+    /*
+     * is_level(): Whether these settings are those of a level, for the places
+     *             given, numbers compared as numbers: PostgreSQL gives a
+     *             score as "5.000" where MySQL gives "5", and as text those
+     *             never matched a preset, so the level always showed as
+     *             custom there.
+     */
+function is_level($level, $settings, $places)
+{
+    foreach ($places as $place) {
+        if (is_numeric($level[$place]) && is_numeric($settings[$place])) {
+            $same = ((float) $level[$place] == (float) $settings[$place]);
+        } else {
+            $same = ((string) $level[$place] === (string) $settings[$place]);
         }
-        if ($same) {
-            $protection_mode = $level;
-            break;
+        if (!$same) {
+            return false;
         }
     }
-} else { 
+    return true;
+}
+
+if (!$stored) {
     //ERROR?
-    $protection_mode = "ERROR";    
+    $protection_mode = "ERROR";
+} elseif (!$chosen) {
+    // (none of it is the user's to choose: the page does not have the levels)
+    $protection_mode = "";
+} else {
+    $protection_mode = "custom";
+    foreach (array(array_keys(array_keys($level_columns)), array_keys($chosen)) as $places) {
+        foreach (array('off', 'low', 'medium', 'high') as $name) {
+            $same = true;
+            foreach ($stored as $settings) {
+                $same = $same && is_level(array_values($protection[$name]), $settings, $places);
+            }
+            if ($same) {
+                $protection_mode = $name;
+                break 2;
+            }
+        }
+    }
 }
 
     $smarty->assign("protection", $protection_mode);

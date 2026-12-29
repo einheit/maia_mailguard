@@ -25,6 +25,7 @@
 </tr>
 <tr>
 <td  valign="top">
+{if $protection != ""}
 <div id="protectioncontrol">
    {form name="protectionlevel" action="welcome.php$sid"}
 <table border="0" cellspacing="2" cellpadding="2">
@@ -42,6 +43,7 @@
    </form>
 
 </div>
+{/if}
 
 </td>
 <td>
@@ -82,9 +84,11 @@
     {$headertext}
 </td></tr>
 
+{if $showmail}
 <td class="menuheader" align="center" colspan=2>
 <input type="submit" name="delete_all_items" value="{$lang.button_delete_all_items}">
 </td>
+{/if}
 </tr>
 
 </table>

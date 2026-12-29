@@ -104,6 +104,13 @@ if (array_key_exists('token', $_GET)
     require_once "maia_db.php";
     require_once "display.php";
     require_once "authcheck.php";
+
+    // Admins (including the superadmin) have no business with other people's
+    // mail, unless the system configuration lets them read it.
+if (!ok_to_impersonate($euid, $uid)) {
+    header("Location: stats.php" . $sid);
+    exit;
+}
     require_once "smtp.php";
     require_once "mailtools.php";
     require_once "encrypt.php";

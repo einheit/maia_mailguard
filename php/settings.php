@@ -269,28 +269,12 @@
     }
 
 
-    if (is_an_administrator($uid)) {  //admins can change these settings
-            $smarty->assign('user_virus_scanning', true);
-            $smarty->assign('user_spam_filtering', true);
-            $smarty->assign('user_banned_files_checking', true);
-            $smarty->assign('user_bad_header_checking', true);
-    } else {  // but everyone else is subject to the system config
-            $sth = $dbh->prepare(
-                "SELECT user_virus_scanning, " .
-                             "user_spam_filtering, " .
-                             "user_banned_files_checking, " .
-                             "user_bad_header_checking " .
-                "FROM maia_config WHERE id = 0"
-            );
-            $sth->execute();
-
-        if ($row = $sth->fetch()) {
-            $smarty->assign('user_virus_scanning', ($row["user_virus_scanning"] == 'Y'));
-            $smarty->assign('user_spam_filtering', ($row["user_spam_filtering"] == 'Y'));
-            $smarty->assign('user_banned_files_checking', ($row["user_banned_files_checking"] == 'Y'));
-            $smarty->assign('user_bad_header_checking', ($row["user_bad_header_checking"] == 'Y'));
-        }
-    }
+    // admins can change these settings, but everyone else is subject to the system config
+    $left = checks_left_to_users($uid);
+    $smarty->assign('user_virus_scanning', $left["virus"]);
+    $smarty->assign('user_spam_filtering', $left["spam"]);
+    $smarty->assign('user_banned_files_checking', $left["banned"]);
+    $smarty->assign('user_bad_header_checking', $left["header"]);
 
     if ($domain_user) {   // the following settings apply only to domain users
         $sth = $dbh->prepare(

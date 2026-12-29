@@ -44,8 +44,10 @@
             </td>
         </tr>
         </table>
+        {if $showmail}
         <div class="ui-widget-header ui-corner-bottom submitrow">
             <input type="submit" name="delete_all_items" value="{$lang.button_delete_all_items}">
         </div>
+        {/if}
         </form>
     </div>
