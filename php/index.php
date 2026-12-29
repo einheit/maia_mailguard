@@ -90,7 +90,9 @@ if (isset($_COOKIE[session_name()])) {
     $sid = '?' . session_name() . '=' . session_id();
     $msid = $sid . '&';
 }
-if (isset($_GET["action"])) {
+// (the pages that a link in a digest leads to, by way of the login; no other
+// page, nor another site)
+if (isset($_GET["action"]) && in_array($_GET["action"], array("confirm.php", "rescue.php", "view.php"), true)) {
     parse_str($_SERVER["QUERY_STRING"], $url_params);
     unset($url_params[session_name()]);
     unset($url_params['action']);

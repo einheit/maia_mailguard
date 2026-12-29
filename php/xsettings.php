@@ -467,11 +467,16 @@ if (isset($_POST["upone"])
         }
     }
 
-    if (isset($_POST["theme_id"])) {
-        $theme_id = (trim($_POST["theme_id"]));
-        $sth = $dbh->prepare("UPDATE maia_users SET theme_id = ? WHERE id = ?");
-        $sth->execute(array($theme_id, $euid));
-
+    // Only a theme Maia has: with any other number, none of the account's
+    // pages opened any more, this one neither.
+    if (isset($_POST["theme_id"]) && is_string($_POST["theme_id"]) && ctype_digit(trim($_POST["theme_id"]))) {
+        $theme_id = intval(trim($_POST["theme_id"]));
+        $sth = $dbh->prepare("SELECT id FROM maia_themes WHERE id = ?");
+        $sth->execute(array($theme_id));
+        if ($sth->fetch()) {
+            $sth = $dbh->prepare("UPDATE maia_users SET theme_id = ? WHERE id = ?");
+            $sth->execute(array($theme_id, $euid));
+        }
     }
 
     if (isset($_POST["truncate_subject"])) {
