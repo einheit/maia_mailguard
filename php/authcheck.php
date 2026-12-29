@@ -88,7 +88,7 @@ if (time() > $_SESSION["timeout"]) {
      
     session_unset();
     if (isset($_COOKIE[session_name()])) {
-        setcookie(session_name(), '', time()-42000, '/');
+        login_cookie(true);
     }
        session_destroy();
       
@@ -97,12 +97,7 @@ if (time() > $_SESSION["timeout"]) {
    
 } else {
     $_SESSION["timeout"] = time() + $default_session_timeout * 60;
-    setcookie(
-        session_name(), session_id(), 0,
-        dirname($_SERVER['PHP_SELF']),
-        strpos($_SERVER['SERVER_NAME'], '.') ? $_SERVER['SERVER_NAME'] : false,
-        !empty($_SERVER['HTTPS'])
-    );
+    login_cookie();
 }
    
    // Check all incoming POST requests for the ufid token to preven CSRF attack
@@ -111,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     if(!isset($_SESSION['ufid']) or !isset($_POST['ufid']) or $_SESSION['ufid'] != $_POST['ufid']) {
         session_unset();
         if (isset($_COOKIE[session_name()])) {
-            setcookie(session_name(), '', time()-42000, '/');
+            login_cookie(true);
         }
         session_destroy();
 
