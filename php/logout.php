@@ -87,7 +87,7 @@
 if (isset($_SESSION['uid'])) {
     session_unset();
     if (isset($_COOKIE[session_name()])) {
-        setcookie(session_name(), '', time()-42000, '/');
+        login_cookie(true);
     }
     session_destroy();
 }

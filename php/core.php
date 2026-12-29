@@ -125,10 +125,33 @@ function html_text($text, $entities = false)
 }
 
      session_name(MAIA_SESSION);
-    session_set_cookie_params(
-        0,
+
+    /*
+     * login_cookie_params(): What the login's cookie is for: Maia's folder on
+     *                        this host, over HTTPS only where that is how
+     *                        the page came, and (HttpOnly) for the browser
+     *                        to send, not for a script in a page to read.
+     */
+function login_cookie_params()
+{
+    return array(
         dirname($_SERVER['PHP_SELF']),
-        strpos($_SERVER['SERVER_NAME'], '.') ? $_SERVER['SERVER_NAME'] : false,
-        !empty($_SERVER['HTTPS'])
+        strpos($_SERVER['SERVER_NAME'], '.') ? $_SERVER['SERVER_NAME'] : "",
+        !empty($_SERVER['HTTPS']),
+        true
     );
+}
+
+    /*
+     * login_cookie(): Sends the login's cookie again, or, with $remove, has
+     *                 the browser drop it: it does only if folder and host
+     *                 are the ones that the cookie came with.
+     */
+function login_cookie($remove = false)
+{
+    list($path, $domain, $secure, $http_only) = login_cookie_params();
+    setcookie(session_name(), $remove ? '' : session_id(), $remove ? time() - 42000 : 0, $path, $domain, $secure, $http_only);
+}
+
+    session_set_cookie_params(0, ...login_cookie_params());
     ?>
