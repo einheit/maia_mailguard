@@ -97,6 +97,20 @@ if (!is_an_administrator($uid)) {
 
     $super = is_superadmin($uid);
 
+    /*
+     * log_refused(): What was asked for and not done. adminusers.php does not
+     *                offer it, so it was sent by hand, or was changed since.
+     */
+    function log_refused($uid, $what, $ids)
+    {
+        global $logger;
+
+        if ($ids) {
+            $logger->err("xadminusers.php: administrator '" . get_user_name($uid) . "' (id " . $uid . ") asked to " . $what . " " .
+                         implode(", ", $ids) . ": refused, as he does not look after it, or it is gone");
+        }
+    }
+
     $button = '';
     
     // Find out which button we pushed to get here
@@ -205,15 +219,15 @@ if (isset($_POST["button_add"])) {
             }
 
             if ($succeeded) {
-                $lang['text_address_added'] = sprintf($lang['text_address_added'], $new_email);
+                $lang['text_address_added'] = sprintf($lang['text_address_added'], html_text($new_email));
             } else {
-                $lang['text_address_not_added'] = sprintf($lang['text_address_not_added'], $new_email);
+                $lang['text_address_not_added'] = sprintf($lang['text_address_not_added'], html_text($new_email));
             }
         } else {
-            $lang['text_address_not_added'] = sprintf($lang['text_address_not_added'], $new_email);
+            $lang['text_address_not_added'] = sprintf($lang['text_address_not_added'], html_text($new_email));
         }
     } else {
-        $lang['text_address_not_added'] = sprintf($lang['text_address_not_added'], $new_email);
+        $lang['text_address_not_added'] = sprintf($lang['text_address_not_added'], html_text($new_email));
     }
     $smarty->assign("succeeded", $succeeded);
 
@@ -225,10 +239,11 @@ if (isset($_POST["button_add"])) {
 
         $smarty->assign('delete_email', 1);
             
-        // Note that $delete_email is an array
-        $delete_email = $_POST["delete_email"];
+        // (delete_email is an array)
+        $delete_email = picked_from(addresses_for_admin($uid), $_POST["delete_email"], $refused);
+        log_refused($uid, "delete address", $refused);
 
-        $delete_failed = false;
+        $delete_failed = (bool) $refused;
         foreach ($delete_email as $email_id) {
 
             $result = smart_delete_email_address($email_id);   // will return false if address is the primary and has aliases
@@ -246,16 +261,15 @@ if (isset($_POST["button_add"])) {
         
     if (isset($_POST["del_user"])) {
 
-        $smarty->assign('del_user', 1);
-            
-        // Note that $del_user is an array
-        $delete_user = $_POST["del_user"];
+        // (del_user is an array)
+        $delete_user = picked_from(accounts_for_admin($uid), $_POST["del_user"], $refused);
+        log_refused($uid, "delete account", $refused);
 
         foreach ($delete_user as $user_id) {
-            if (!is_a_domain_default_user($user_id)) {
-                    delete_user($user_id);
-            }
+            delete_user($user_id);
         }
+        // ("deleted" is said when all of them are)
+        $smarty->assign('del_user', $refused ? 0 : 1);
     }
 
 } elseif (isset($_POST["button_link"])) {
@@ -267,18 +281,25 @@ if (isset($_POST["button_add"])) {
         $smarty->assign('email', 1);
         $smarty->assign('user', 1);
             
-        // Note that $email is an array
-        $email = $_POST["email"];
-        $new_owner_id = trim($_POST["user"]);
+        // (email is an array)
+        $email = picked_from(addresses_for_admin($uid, true), $_POST["email"], $refused);
+        log_refused($uid, "link address", $refused);
+        $new_owner = picked_from(accounts_for_admin($uid, true), $_POST["user"], $no_owner);
+        log_refused($uid, "link addresses to account", $no_owner);
+
         $lang['text_address_linked_array'] = array();
-        if (is_a_domain_default_user($new_owner_id)) { //cannot link to domain deault accounts
+        if (count($new_owner) != 1) {
             $lang['text_address_linked_array'][] = $lang['text_address_not_linked'];
         } else {
+            $new_owner_id = $new_owner[0];
             foreach ($email as $address_id) {
                 $old_owner_id = get_email_address_owner($address_id);
                 $email_address = get_email_address_by_id($address_id);
                 transfer_email_address_to_user($old_owner_id, $new_owner_id, $email_address);
-                  $lang['text_address_linked_array'][] = sprintf($lang['text_address_linked'], $email_address, get_user_name($new_owner_id));
+                $lang['text_address_linked_array'][] = sprintf($lang['text_address_linked'], html_text($email_address), html_text(get_user_name($new_owner_id)));
+            }
+            if ($refused) {
+                $lang['text_address_linked_array'][] = $lang['text_address_not_linked'];
             }
         }
     }
@@ -297,53 +318,32 @@ if (isset($_POST["button_add"])) {
         // matched any character and "/" or "(" broke the search.)
         $lookup = "/^" . str_replace("\\*", ".*", preg_quote($lookup, "/")) . "$/";
 
-        $domain_name = array();
         $user = array();
         if (!$super) {
 
-            // Make a list of the domains this administrator can access.
+            // List only the Regular (U)sers with e-mail addresses within the
+            // domains administered by this admin.
+            $domains = domains_of_admin($uid);
             $sth = $dbh->prepare(
-                "SELECT domain " .
-                      "FROM maia_domains, maia_domain_admins " .
-                      "WHERE maia_domains.id = maia_domain_admins.domain_id " .
-                      "AND maia_domain_admins.admin_id = ? " .
-                      "ORDER BY domain ASC"
+                "SELECT maia_users.user_name, maia_users.id, users.email " .
+                      "FROM maia_users, users " .
+                      "WHERE maia_users.id = users.maia_user_id " .
+                      "AND maia_users.user_level = 'U'"
             );
-            $res = $sth->execute(array($uid));
-   
+            $res = $sth->execute();
+
             while ($row = $sth->fetch()) {
-                $domain_name[] = strtolower($row["domain"]);
-            }
+                if (is_in_domains($row["email"], $domains) && preg_match($lookup, $row["user_name"])) {
+                    $user[$row["user_name"]] = array(
+                        'maia_user_id' => $row["id"],
+                        'spam' => 0,
+                        'ham' => 0,
+                        'virus' => 0,
+                        'file' => 0,
+                        'header' => 0
 
-
-            foreach ($domain_name as $dname) {
-
-                // List only the Regular (U)sers with e-mail addresses within the
-                // domains administered by this admin.
-                $sth = $dbh->prepare(
-                    "SELECT DISTINCT maia_users.user_name, maia_users.id " .
-                          "FROM maia_users, users " .
-                          "WHERE maia_users.id = users.maia_user_id " .
-                          "AND maia_users.user_level = 'U' " .
-                          "AND users.email LIKE '%" . $dname . "' " .
-                          "ORDER BY user_name ASC"
-                );
-                $res = $sth->execute();
-
-                while ($row = $sth->fetch()) {
-                    if (preg_match($lookup, $row["user_name"])) {
-                            $user[$row["user_name"]] = array(
-                                'maia_user_id' => $row["id"],
-                                'spam' => 0,
-                                'ham' => 0,
-                                'virus' => 0,
-                                'file' => 0,
-                                'header' => 0
-
-                            );
-                    }
+                    );
                 }
-
             }
 
         } else {
