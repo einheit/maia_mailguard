@@ -262,7 +262,7 @@
 	     verquery => "SELECT VERSION()", regexp => '^(\d+\.\d+\.\d+)'},
 	
 	    {product => "PostgreSQL Server", minver => "8.4", 
-	     verquery => "SELECT VERSION()", regexp => '^PostgreSQL (\d+\.\d+\.\d+)'},
+	     verquery => "SELECT VERSION()", regexp => '^PostgreSQL (\d+(?:\.\d+)*)'},
 	
 	);
 	
@@ -420,7 +420,7 @@
 
            $dbversion = get_single_value_from_db($dbh, $db->{verquery}, $db->{regexp});
            if (!defined($dbversion)) {
-              printf("%-" . COLUMN_1_WIDTH . "s : %s", $dbtype,
+              printf("%-" . COLUMN_1_WIDTH . "s : %s\n", $dbtype,
                      "Connection OK, but version information could not be determined");
            } else {
 
