@@ -8374,6 +8374,40 @@ sub child_finish_hook {
   $ldap_policy = undef;  # calls Amavis::Lookup::LDAP::DESTROY
 }
 
+### Net::Server hooks, of the main process when it stops
+### Net::Server sends the children a TERM signal then and does not wait for
+### them. One that is busy lives on for a while; and one that waits for a
+### connection misses the signal now and then (it comes just before the wait
+### begins, and Perl acts on it only after), and lives on for half a minute.
+### On the BSDs it holds the port with it, so a maiad started meanwhile, as in
+### a restart, finds the port in use and gives up. The service scripts wait for
+### the main process alone: so it ends after its children, and repeats the
+### signal.
+sub pre_server_close_hook {
+  my($self) = @_;
+  # (forgotten by Net::Server once they have their signal)
+  my($children) = $self->{server}->{children};
+  $self->{maia_children} = [ $children ? keys %$children : () ];
+}
+
+sub post_child_cleanup_hook {
+  my($self) = @_;
+  local $SIG{CHLD} = 'DEFAULT';
+  my(@left) = @{$self->{maia_children} || []};
+  my($wait) = 30;  # seconds, for what they are at; then they are killed
+  my($killed);
+  for (my $n = 0; ; $n++) {
+    @left = grep { waitpid($_, POSIX::WNOHANG()) == 0 } @left;
+    last  if !@left || $n >= 10*($wait+5);
+    kill('TERM', @left)  if $n % 20 == 19 && !$killed;  # every 2 seconds
+    if ($n >= 10*$wait && !$killed) {
+      do_log(-1, "still busy $wait seconds after the signal to stop, killed: @left");
+      kill('KILL', @left); $killed = 1;
+    }
+    select(undef, undef, undef, 0.1);
+  }
+}
+
 sub END {                # runs before exiting the module
   do_log(5,"at the END handler: invoking DESTROY methods");
   $smtp_in_obj = undef;  # at end calls Amavis::In::SMTP::DESTROY
