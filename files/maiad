@@ -8078,6 +8078,7 @@ sub child_init_hook {
   my($self) = @_;
   local $SIG{CHLD} = 'DEFAULT';
   $0 = 'maiad (virgin child)';
+  $self->maia_signals_on;  # (see run_n_children)
   eval {
     Amavis::Timing::init(); snmp_counters_init();
     # give each child process its own random sequence; perl picks the
@@ -8383,6 +8384,27 @@ sub child_finish_hook {
 ### a restart, finds the port in use and gives up. The service scripts wait for
 ### the main process alone: so it ends after its children, and repeats the
 ### signal.
+###
+### Net::Server notes a child once fork() has returned. A signal to stop that
+### comes in between, in a restart soon after a start, would find a child that
+### is not on the list, and nobody would tell it to end. So these signals wait
+### until all children are noted; and in a child, until it can act on them.
+sub run_n_children {
+  my($self,@args) = @_;
+  $self->{maia_sigmask} = POSIX::SigSet->new;
+  POSIX::sigprocmask(POSIX::SIG_BLOCK(),
+    POSIX::SigSet->new(POSIX::SIGTERM(), POSIX::SIGINT(), POSIX::SIGQUIT()),
+    $self->{maia_sigmask});
+  $self->SUPER::run_n_children(@args);  # (a child does not return from this)
+  $self->maia_signals_on;
+}
+
+sub maia_signals_on {
+  my($self) = @_;
+  my($mask) = delete $self->{maia_sigmask};
+  POSIX::sigprocmask(POSIX::SIG_SETMASK(), $mask)  if $mask;
+}
+
 sub pre_server_close_hook {
   my($self) = @_;
   # (forgotten by Net::Server once they have their signal)
