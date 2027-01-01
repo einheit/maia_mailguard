@@ -1,0 +1,739 @@
+SpamAssassin's own fixes for bugs that its release 4.0.3 (17 December 2026)
+still has, for those that lose or spoil what it has learned, or leave its
+database locked, in a setup such as Maia Mailguard's: Bayes and TxRep kept
+in SQL, by several processes that run for a long time.
+
+They are changes of SpamAssassin's development version, in the order they
+were made there, unchanged, but for its tests:
+
+  r1942282  bug 8633  TxRep: no warnings of an uninitialized $rule when it
+                      learns a message
+  r1942437  bug 8636  Bayes, the logger: a flag that an error left set, for
+                      every message after it
+  r1942440  bug 8639  TxRep: a message's relays are read before it is
+                      forgotten
+  r1942448  bug 8640  TxRep: a message is learned for the DKIM or SPF signer
+                      that its scan found (Maia's settings leave both out);
+                      without its part in sa-awl, which is for a TxRep that
+                      is kept in a file
+  r1942450  bug 8641  TxRep learns after Bayes, whichever is loaded first: a
+                      message learned as spam, and then as ham, counted three
+                      times for its sender (-60 points, for -20)
+  r1942572  bug 6710  sa-learn --restore: a line that fails takes none of the
+                      good ones with it
+  r1942581  bug 7363  Bayes, TxRep: a scan that runs into its time limit
+                      leaves no session with a lock behind, on which every
+                      other would wait: without end, in PostgreSQL
+  r1942600  bug 8072  TxRep, AWL: the count of a sender's messages is added
+                      to, not written over with another record's. 51 messages
+                      of -5 points came to an average of -130
+  r1942602  bug 4642  Bayes in PostgreSQL: the words of a message are not lost
+                      when another process stores one of them first, or in a
+                      deadlock
+  r1942603  bug 7014  Bayes in PostgreSQL: no deadlocks between a scan and a
+                      message that is learned
+  r1942628  bug 8653  a flag that learning by itself left set (it turned the
+                      ASN plugin's lookups off)
+  r1942646  bug 8658  the score of --add-addr-to-welcomelist is kept
+  r1942844  bug 8692  Bayes: a message that is learned right after its scan, as
+                      SpamAssassin does by itself, is learned with the links
+                      of its HTML part. They were left out, though every scan
+                      looks for them
+  r1942870  bug 8691  TxRep: a message is learned, and forgotten, for the
+                      relay that its scan chose. A scan goes by the message's
+                      score there: the first relay that is not trusted, or
+                      the last of all at less than 2 points. Learning went by
+                      its own points instead: spam that had passed more than
+                      one relay, and was learned as ham, had its points taken
+                      from a relay that was never given them (found by Maia
+                      Mailguard, and in its patch since 28 December 2026)
+
+And one line: the version, where SpamAssassin has room for more than its
+number, ends in the date of this set of fixes, so that "spamassassin -V", and
+the X-Spam-Checker-Version of a message, tell it from the release:
+4.0.3-maia20261229. (Its number, which rules and sa-update go by, is the
+release's.) The pin's PATCH_TAG says the same.
+
+From https://svn.apache.org/repos/asf/spamassassin/trunk, under
+SpamAssassin's license, the Apache License 2.0. A release that has them all
+needs no patch.
+
+--- a/lib/Mail/SpamAssassin/BayesStore/MySQL.pm
++++ b/lib/Mail/SpamAssassin/BayesStore/MySQL.pm
+@@ -205,12 +205,12 @@
+   
+   unless (defined($rows)) {
+     warn("bayes: seen_put: SQL error: ".$self->{_dbh}->errstr());
+-    $self->{_dbh}->rollback();
++    $self->{_dbh}->rollback() unless $self->{_in_restore};
+     return 0;
+   }
+ 
+   dbg("bayes: seen ($msgid) put");
+-  $self->{_dbh}->commit();
++  $self->{_dbh}->commit() unless $self->{_in_restore};
+   return 1;
+ }
+ 
+@@ -1011,7 +1011,7 @@
+ 
+     unless ($rc) {
+       warn("bayes: _put_token: SQL error: ".$self->{_dbh}->errstr());
+-      $self->{_dbh}->rollback();
++      $self->{_dbh}->rollback() unless $self->{_in_restore};
+       return 0;
+     }
+ 
+@@ -1071,7 +1071,7 @@
+     }
+   }
+ 
+-  $self->{_dbh}->commit();
++  $self->{_dbh}->commit() unless $self->{_in_restore};
+   return 1;
+ }
+ 
+--- a/lib/Mail/SpamAssassin/BayesStore/PgSQL.pm
++++ b/lib/Mail/SpamAssassin/BayesStore/PgSQL.pm
+@@ -83,7 +83,8 @@
+               WHERE id  = ?
+                 AND atime > ?";
+ 
+-  my $rows = $self->{_dbh}->do($sql, undef, $vars[10], $self->{_userid}, $vars[10]);
++  my $rows = $self->_lock_tokens("atime > ?", [$vars[10]])
++    && $self->{_dbh}->do($sql, undef, $vars[10], $self->{_userid}, $vars[10]);
+ 
+   unless (defined($rows)) {
+     dbg("bayes: token_expiration: SQL error: ".$self->{_dbh}->errstr());
+@@ -92,6 +93,9 @@
+     goto token_expiration_final;
+   }
+ 
++  # release the locks before the expire needs others
++  $self->{_dbh}->commit();
++
+   # Check to make sure the expire won't remove too many tokens
+   $sql = "SELECT count(token) FROM bayes_token
+            WHERE id = ?
+@@ -132,7 +136,8 @@
+              WHERE id = ?
+                AND atime < ?";
+ 
+-    $rows = $self->{_dbh}->do($sql, undef, $self->{_userid}, $too_old);
++    $rows = $self->_lock_tokens("atime < ?", [$too_old])
++      && $self->{_dbh}->do($sql, undef, $self->{_userid}, $too_old);
+ 
+     unless (defined($rows)) {
+       dbg("bayes: token_expiration: SQL error: ".$self->{_dbh}->errstr());
+@@ -200,17 +205,21 @@
+   my $sql = "INSERT INTO bayes_seen (id, msgid, flag)
+              VALUES (?,?,?)";
+   
++  # a line that fails must not undo the lines of a restore before it
++  $self->{_dbh}->do("SAVEPOINT seen_put") if $self->{_in_restore};
+   my $rows = $self->{_dbh}->do($sql,
+ 			       undef,
+ 			       $self->{_userid}, $msgid, $flag);
+   
+   unless (defined($rows)) {
+     dbg("bayes: seen_put: SQL error: ".$self->{_dbh}->errstr());
+-    $self->{_dbh}->rollback();
++    $self->{_in_restore} ? $self->{_dbh}->do("ROLLBACK TO SAVEPOINT seen_put")
++      : $self->{_dbh}->rollback();
+     return 0;
+   }
+ 
+   dbg("bayes: seen ($msgid) put");
++  $self->{_dbh}->do("RELEASE SAVEPOINT seen_put") if $self->{_in_restore};
+   $self->{_dbh}->commit() unless $self->{_in_restore};
+   return 1;
+ }
+@@ -750,7 +759,8 @@
+ 
+   $sth->bind_param($bindcount, $atime);
+ 
+-  my $rc = $sth->execute();
++  my $rc = $self->_lock_tokens("atime < ?", [$atime], \@bindings)
++    && $sth->execute();
+ 
+   unless ($rc) {
+     dbg("bayes: tok_touch_all: SQL error: ".$self->{_dbh}->errstr());
+@@ -818,7 +828,8 @@
+                 AND spam_count <= 0
+                 AND ham_count <= 0";
+ 
+-  my $toks_deleted = $self->{_dbh}->do($sql, undef, $self->{_userid});
++  my $toks_deleted = $self->_lock_tokens("spam_count <= 0 AND ham_count <= 0")
++    && $self->{_dbh}->do($sql, undef, $self->{_userid});
+ 
+   unless (defined($toks_deleted)) {
+     dbg("bayes: cleanup: SQL error: ".$self->{_dbh}->errstr());
+@@ -827,7 +838,10 @@
+   }       
+ 
+   # check to see if any tokens where deleted
+-  return 1 if ($toks_deleted eq '0E0');
++  if ($toks_deleted eq '0E0') {
++    $self->{_dbh}->commit();
++    return 1;
++  }
+ 
+   $sql = "UPDATE bayes_vars SET token_count = token_count - ? WHERE id = ?";
+ 
+@@ -1059,6 +1073,14 @@
+   }
+ 
+   my $rc = $sth->execute();
++  # try again if another process inserted one of the tokens first (bug 4642)
++  # or after a deadlock (bug 7014)
++  for (1..10) {
++    # unique_violation, deadlock_detected
++    last if $rc || $sth->state !~ /^(?:23505|40P01)$/;
++    $self->{_dbh}->rollback();
++    $rc = $sth->execute();
++  }
+ 
+   unless ($rc) {
+     dbg("bayes: _put_tokens: SQL error: ".$self->{_dbh}->errstr());
+@@ -1072,6 +1094,40 @@
+ 
+   return 1;
+ }
++
++=head2 _lock_tokens
++
++private instance (Boolean) _lock_tokens (String $where, \@values, \@tokens)
++
++Description:
++This method locks the rows of C<bayes_token> that match C<$where> (and
++C<@tokens>, if given) in token order, as put_tokens does.  The statement that
++then changes these rows rarely deadlocks with another process.  This method
++returns undef on an SQL error.
++
++=cut
++
++sub _lock_tokens {
++  my ($self, $where, $values, $tokens) = @_;
++
++  $where .= " AND token IN (" . join(",", ("?") x @$tokens) . ")" if $tokens;
++
++  my $sth = $self->{_dbh}->prepare_cached(
++    "SELECT count(*) FROM (SELECT token FROM bayes_token
++                            WHERE id = ? AND $where
++                            ORDER BY token FOR UPDATE) AS locked");
++  return unless $sth;
++
++  my $bindcount = 1;
++  $sth->bind_param($bindcount++, $_) for ($self->{_userid}, @{$values || []});
++  $sth->bind_param($bindcount++, $_, { pg_type => DBD::Pg::PG_BYTEA })
++    for @{$tokens || []};
++
++  $sth->execute() or return;
++  $sth->finish();
++
++  return 1;
++}
+ 
+ =head2 _token_select_string
+ 
+--- a/lib/Mail/SpamAssassin/DBBasedAddrList.pm
++++ b/lib/Mail/SpamAssassin/DBBasedAddrList.pm
+@@ -179,4 +179,24 @@
+ 
+ ###########################################################################
+ 
++sub get_signer {
++  my ($self, $addr) = @_;
++
++  return $self->{accum}->{$addr.'|signer'};
++}
++
++###########################################################################
++
++sub set_signer {
++  my ($self, $addr, $signer) = @_;
++
++  if (defined $signer) {
++    $self->{accum}->{$addr.'|signer'} = $signer;
++  } else {
++    delete $self->{accum}->{$addr.'|signer'};
++  }
++}
++
++###########################################################################
++
+ 1;
+--- a/lib/Mail/SpamAssassin/Logger.pm
++++ b/lib/Mail/SpamAssassin/Logger.pm
+@@ -185,7 +185,7 @@
+   }
+ 
+   return if $LOG_ENTERED;  # avoid recursion on die or warn from within logging
+-  $LOG_ENTERED = 1;  # no 'returns' from this point on, must clear the flag
++  local $LOG_ENTERED = 1;  # cleared on leaving, after a die too
+ 
+   my $message = join(" ", @message);
+   $message =~ s/[\r\n]+$//;		# remove any trailing newlines
+@@ -239,7 +239,8 @@
+       $line =~ s/^([^:]+?):/$1: [...]/;
+     }
+ 
+-    while (my ($name, $object) = each %{ $LOG_SA{method} }) {
++    # not each: its place in the hash would be kept after a die
++    foreach my $object (values %{ $LOG_SA{method} }) {
+       $object->log_message($_[0], $line, $_[2]);
+     }
+   }
+--- a/lib/Mail/SpamAssassin/Message.pm
++++ b/lib/Mail/SpamAssassin/Message.pm
+@@ -774,6 +774,7 @@
+   delete $self->{'pristine_headers'};
+   delete $self->{'line_ending'};
+   delete $self->{'missing_head_body_separator'};
++  delete $self->{'handler_uris'};
+ 
+   # Remove the queue variable, in case the body has not been parsed
+   delete $self->{'parse_queue'};
+@@ -1424,7 +1425,16 @@
+ 
+ sub apply_handlers {
+   my ($self, $permsgstatus) = @_;
+-  return if $self->{handlers_applied}++;
++  return if $permsgstatus->{handlers_applied}++;
++
++  # The parts are handled once.  A later PerMsgStatus, such as that of a Bayes
++  # learn after the scan, gets the URIs that the handlers found.  Their anchor
++  # text and later types are not kept.
++  if ($self->{handlers_applied}++) {
++    $permsgstatus->add_uri_detail_list(@$_) for @{$self->{handler_uris}};
++    return;
++  }
++  local $permsgstatus->{handlers_running} = 1;
+ 
+   my $conf = $permsgstatus->{conf};
+ 
+--- a/lib/Mail/SpamAssassin/PerMsgStatus.pm
++++ b/lib/Mail/SpamAssassin/PerMsgStatus.pm
+@@ -428,6 +428,10 @@
+       $self->{is_spam} = $self->is_spam();
+     }
+   }
++
++  # a check that ended early may have left the databases locked (bug 7363)
++  $self->{main}->call_plugins("learner_close", { quiet => 1 })
++    unless $self->{main}->{learn_caller_will_untie};
+ }
+ 
+ sub check_timed {
+@@ -673,6 +677,7 @@
+ 
+   # reset learner options to their original values
+   $self->{main}->init_learner($orig_learner);
++  delete $self->{main}->{learning};  # init_learner has set it again
+ 
+   if (defined $eval_stat) {
+     dbg("learn: auto-learning failed: $eval_stat");
+@@ -3016,6 +3021,11 @@
+   # Bail out if no domains/hosts found?
+   return if $valid_domain && !%domains;
+ 
++  # Keep a new URI for a later PerMsgStatus of the message, see
++  # Message::apply_handlers
++  push @{$self->{msg}->{handler_uris}}, [$uri, $types, $source, $valid_domain]
++    if $self->{handlers_running} && !exists $udl->{$uri};
++
+   # Merge cleaned
+   if (!$types->{noclean}) {
+     if ($udl->{$uri}->{cleaned}) {
+--- a/lib/Mail/SpamAssassin/PersistentAddrList.pm
++++ b/lib/Mail/SpamAssassin/PersistentAddrList.pm
+@@ -142,6 +142,33 @@
+ 
+ ###########################################################################
+ 
++=item $signer = $addrlist-E<gt>get_signer ($addr);
++
++Return what C<set_signer> stored for C<$addr>, or C<undef>.
++
++=cut
++
++sub get_signer {
++  my ($self, $addr) = @_;
++  return;	# override this
++}
++
++###########################################################################
++
++=item $addrlist-E<gt>set_signer ($addr, $signer);
++
++Store the string C<$signer> for C<$addr>, or remove it if C<$signer> is
++C<undef>.  TxRep uses this to record the DKIM or SPF result of a message.
++
++=cut
++
++sub set_signer {
++  my ($self, $addr, $signer) = @_;
++  return;	# override this
++}
++
++###########################################################################
++
+ =item $entry = $addrlist-E<gt>finish ();
+ 
+ Clean up, if necessary.  Called by SpamAssassin when it has finished
+--- a/lib/Mail/SpamAssassin/Plugin/Bayes.pm
++++ b/lib/Mail/SpamAssassin/Plugin/Bayes.pm
+@@ -450,7 +450,7 @@
+   # do a sanity check here.  Weird things happen if we remain tied
+   # after compiling; for example, spamd will never see that the
+   # number of messages has reached the bayes-scanning threshold.
+-  if ($self->{store}->db_readable()) {
++  if ($self->{store} && $self->{store}->db_readable()) {
+     warn "bayes: oops! still tied to bayes DBs, untying\n" unless $quiet;
+     $self->{store}->untie_db();
+   }
+@@ -563,7 +563,7 @@
+ 
+         # kluge so that forget() won't untie the db on us ...
+         my $orig = $self->{main}->{learn_caller_will_untie};
+-        $self->{main}->{learn_caller_will_untie} = 1;
++        local $self->{main}->{learn_caller_will_untie} = 1;
+ 
+         my $fatal = !defined $self->{main}->{bayes_scanner}->forget ($msg);
+ 
+@@ -765,7 +765,7 @@
+ 
+   # We need the DB to stay tied, so if the journal sync occurs, don't untie!
+   my $caller_untie = $self->{main}->{learn_caller_will_untie};
+-  $self->{main}->{learn_caller_will_untie} = 1;
++  local $self->{main}->{learn_caller_will_untie} = 1;
+ 
+   # Do a journal sync if necessary.  Do this before the nspam_nham_get()
+   # call since the sync may cause an update in the number of messages
+@@ -805,7 +805,7 @@
+   # When we're doing a scan, we'll guarantee that we'll do the untie,
+   # so override the global setting until we're done.
+   my $caller_untie = $self->{main}->{learn_caller_will_untie};
+-  $self->{main}->{learn_caller_will_untie} = 1;
++  local $self->{main}->{learn_caller_will_untie} = 1;  # restored after a die too
+ 
+   goto skip if ($self->{main}->{bayes_scanner}->ignore_message($permsgstatus));
+ 
+@@ -1103,18 +1103,20 @@
+ 
+   my $permsgstatus =
+         Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $msg);
+-  $msg->extract_message_metadata ($permsgstatus);
+   # Run the MIME-part handlers, so that the text they extract (PDF, OCR'd
+   # images, calendar invites) is part of what Bayes learns, the same text body
+   # rules match against.  _get_msgdata_from_permsgstatus() below already brings
+   # these about by way of get_uri_list(), but only as a side effect of wanting
+   # URIs; ask for them directly so the token stream does not quietly depend on
+-  # that.  Idempotent, so the later call is a no-op.
+-  # (Note extract_message_metadata() above is Message::, which does not run
++  # that.  Idempotent, so the later call is a no-op.  They run before
++  # extract_message_metadata(), because plugins such as TextCat read the body
++  # text there.  The text is cached at the first read.
++  # (Note extract_message_metadata() below is Message::, which does not run
+   # handlers; the PerMsgStatus:: method of the same name does, but also fires
+   # the parsed_metadata plugin callbacks -- DNS lookups the learn path has no
+   # use for.)
+   $msg->apply_handlers($permsgstatus);
++  $msg->extract_message_metadata ($permsgstatus);
+   my $msgdata = $self->_get_msgdata_from_permsgstatus ($permsgstatus);
+   $permsgstatus->finish();
+ 
+--- a/lib/Mail/SpamAssassin/Plugin/TxRep.pm
++++ b/lib/Mail/SpamAssassin/Plugin/TxRep.pm
+@@ -226,6 +226,9 @@
+   $self->{conf}          = $main->{conf};
+   $self->{factor}        = $main->{conf}->{txrep_factor};
+   $self->register_eval_rule("check_senders_reputation", $Mail::SpamAssassin::Conf::TYPE_HEAD_EVALS);
++  # learn after Bayes, which first makes every plugin forget a message that
++  # it has learned as the opposite class
++  $self->register_method_priority("learn_message", 1);
+   $self->set_config($main->{conf});
+ 
+   # only the default conf loaded here, do nothing here requiring
+@@ -455,6 +458,12 @@
+ and to allow proper relearning of messages that were either previously wrongly
+ learned, or need to be relearned after modifying the learn penalty or bonus.
+ 
++The DKIM signer or SPF pass that a scan found is recorded too, and which
++relay's IP address it used when the message passed more than one. sa-learn
++does no DKIM or SPF checks, and does not know the score of the scan, by which
++the relay is chosen. It uses what is recorded to change the same reputations
++as the scan did.
++
+ =cut
+ 
+   push (@cmds, {
+@@ -1404,7 +1413,7 @@
+   $domain =~ s/^.+@//;
+ 
+   # Find the last untrusted relay and populate helo and original IP
+-  my ($origip, $helo);
++  my ($origip, $helo, $lowip, $highip);
+   if (defined $pms->{relays_trusted} || defined $pms->{relays_untrusted}) {
+     my $trusteds = @{$pms->{relays_trusted}};
+     foreach my $rly ( @{$pms->{relays_trusted}}, @{$pms->{relays_untrusted}} ) {
+@@ -1432,8 +1441,25 @@
+ 	# at low spam scores (<2) ignore trusted/untrusted
+ 	# set IP to 127.0.0.1 for any internal IP, so that it can be distinguished from none (AWL bug 6357)
+ 	if ((--$trusteds >=  0 || $msgscore<2) && !$msg_id && $rly->{id})            {$msg_id = $rly->{id};}
+-	if (($trusteds   >= -1 || $msgscore<2) && !$rly->{ip_private} && $rly->{ip}) {$origip = $rly->{ip};}
+-	if ( $trusteds   >=  0     && !$origip &&  $rly->{ip_private} && $rly->{ip}) {$origip = '127.0.0.1';}
++	if (!$rly->{ip_private} && $rly->{ip}) {
++	    $lowip  = $rly->{ip};
++	    $highip = $rly->{ip} if $trusteds >= -1;
++	} elsif ($trusteds >= 0 && $rly->{ip}) {
++	    $lowip  ||= '127.0.0.1';
++	    $highip ||= '127.0.0.1';
++	}
++    }
++    $origip = $msgscore<2 ? $lowip : $highip;
++  }
++
++  # only a scan has DKIM and SPF results and the score that chose the relay,
++  # get those stored for the message
++  my $signer;
++  if (($self->{learning} || $self->{forgetting}) && $self->{conf}->{txrep_track_messages} && $msg_id) {
++    $signer = $self->message_signer($msg_id);
++    if (defined $signer && $signer =~ s/^ip=(\S+) ?//) {
++      $origip = $1 eq 'none' ? undef : $1;
++      dbg("TxRep: relay used by the scan: $1");
+     }
+   }
+ 
+@@ -1507,15 +1533,21 @@
+   if ($signedby) {
+     $ip       = undef;
+     $domain   = $signedby;
++    $signer   = 'dkim-'.$signedby;
+   } elsif ($pms->{spf_pass} && $self->{conf}->{txrep_spf} && defined $pms->{spf_sender}) {
+     $ip       = undef;
+     $spf_domain = $pms->{spf_sender};
+     $spf_domain =~ s/^.+@//;
+-    $signedby   = 'spf-'.$spf_domain;
++    $signer = $signedby = 'spf-'.$spf_domain;
+     dbg("TxRep: email signed by spf domain $spf_domain");
+   } elsif ($pms->{spf_pass} && $self->{conf}->{txrep_spf}) {
+     $ip       = undef;
+-    $signedby = 'spf';
++    $signer = $signedby = 'spf';
++  } elsif ($signer) {
++    dbg("TxRep: signer stored by the scan: $signer");
++    $ip       = undef;
++    $signedby = $signer;
++    $domain   = $signedby if $signedby =~ s/^dkim-//;
+   }
+ 
+   my $totalweight      = 0;
+@@ -1549,7 +1581,7 @@
+         $delta = $self->{conf}->{txrep_max_score};
+       }
+       my $rulename = $pms->get_current_eval_rule_name();
+-      $pms->got_hit($rulename, "TXREP: ", ruletype => 'eval', score => sprintf("%0.3f", $delta));
++      $pms->got_hit($rulename, "TXREP: ", ruletype => 'eval', score => sprintf("%0.3f", $delta)) if defined $rulename;
+     }
+     $msgscore += $delta;
+     if (defined $pms->{score}) {
+@@ -1559,6 +1591,12 @@
+   # Track message ID
+   if ($self->{conf}->{txrep_track_messages} && $msg_id) {
+     $self->check_reputations($pms, 'MSG_ID', $msg_id, undef, $date, $msgscore);
++    # keep it when the message is forgotten too, to learn it again as another class
++    # a scan that has nothing to store removes an old one
++    my @stored = $signer ? $signer : ();
++    unshift(@stored, 'ip='.($origip || 'none')) if ($lowip || '') ne ($highip || '');
++    $self->message_signer($msg_id, @stored ? join(' ', @stored) : undef)
++      if @stored || !($self->{learning} || $self->{forgetting});
+   }
+   # Close any open resources
+   if (!defined $self->{txKeepStoreTied}) {
+@@ -1742,6 +1780,28 @@
+ 
+ 
+ 
++###########################################################################
++sub message_signer {      # get, or with a second argument set, the signer
++###########################################################################
++  my ($self, $msg_id, @signer) = @_;
++
++  return unless $self->open_storages();
++  my $addr = $self->pack_addr($msg_id);
++  my @storages = $self->{conf}->{txrep_user2global_ratio} && $self->{user_storage} != $self->{global_storage}
++    ? ($self->{user_storage}, $self->{global_storage}) : ($self->{default_storage});
++
++  foreach my $storage (grep { defined } @storages) {
++    if (@signer) {
++      $storage->set_signer($addr, @signer);
++    } else {
++      my $signer = $storage->get_signer($addr);
++      return $signer if defined $signer;
++    }
++  }
++  return;
++}
++
++
+ #--------------------------------------------------------------------------
+ # Database handler subroutines
+ #--------------------------------------------------------------------------
+@@ -2083,6 +2143,9 @@
+     $self->{last_pms} = $self->{autolearn} = undef;
+     $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $msg);
+   }
++  if (!defined $pms->{relays_internal} && !defined $pms->{relays_external}) {
++    $pms->extract_message_metadata();
++  }
+   return $pms;
+ }
+ 
+@@ -2095,9 +2158,6 @@
+ 
+   dbg("TxRep: learning a message");
+   my $pms = $self->_learn_pms($params->{msg});
+-  if (!defined $pms->{relays_internal} && !defined $pms->{relays_external}) {
+-    $pms->extract_message_metadata();
+-  }
+ 
+   if ($params->{isspam})
+         {$self->{learning} =      $self->{conf}->{txrep_learn_penalty};}
+--- a/lib/Mail/SpamAssassin/SQLBasedAddrList.pm
++++ b/lib/Mail/SpamAssassin/SQLBasedAddrList.pm
+@@ -258,6 +258,7 @@
+         $cnt ? "found $cnt entries" : 'no entries found',
+         join('|',@args) );
+   }
++  $entry->{stored_msgcount} = $entry->{msgcount};
+   $sth->finish();
+ 
+   # tests t/sql_based_w*.t look for this dbg line in this format
+@@ -290,7 +291,12 @@
+   my ($email, $ip) = $self->_unpack_addr($entry->{addr});
+ 
+   $entry->{msgcount} += 1;
++  # add this change to the row, its count can differ from the count read
++  my $delta = $entry->{msgcount} - ($entry->{stored_msgcount} || 0);
++  $entry->{stored_msgcount} = $entry->{msgcount};
+   $entry->{totscore} += $score;
++  # without a row, all of the entry is new, also what check_address moved to it
++  my ($newcount, $newscore) = $entry->{exists_p} ? (1, $score) : ($delta, $entry->{totscore});
+   my $signedby = $entry->{signedby};
+   
+   return $entry  unless $email ne '' && (defined $ip || defined $signedby);
+@@ -307,13 +313,13 @@
+       @signedby = !defined $signedby ? () : split(' ', lc $signedby);
+       @signedby = ( '' )  if !@signedby;
+     }
+-    my @args = ($self->{_username}, $email, $ip, 1, $score);
++    my @args = ($self->{_username}, $email, $ip, $newcount, $newscore);
+     my $sql = sprintf("INSERT INTO %s (%s) VALUES (%s)", $self->{tablename},
+                       join(',', @fields),  join(',', ('?') x @fields));
+     if ($self->{dsn} =~ /^DBI:(?:pg|SQLite)/i) {
+-       $sql .= " ON CONFLICT (username, email, signedby, ip) DO UPDATE set msgcount = ?, totscore = " . $self->{tablename} . ".totscore + ?";
++       $sql .= " ON CONFLICT (username, email, signedby, ip) DO UPDATE set msgcount = " . $self->{tablename} . ".msgcount + ?, totscore = " . $self->{tablename} . ".totscore + ?";
+     } elsif ($self->{dsn} =~ /^DBI:(?:mysql|MariaDB)/i) {
+-       $sql .= " ON DUPLICATE KEY UPDATE msgcount = ?, totscore = totscore + ?";
++       $sql .= " ON DUPLICATE KEY UPDATE msgcount = msgcount + ?, totscore = totscore + ?";
+     }
+ 
+     my $sth = $self->{dbh}->prepare($sql);
+@@ -327,7 +333,7 @@
+     if (!$self->{_with_awl_signer} && !(defined $signedby and $signedby =~ /^spf\-/)) {
+       my $rc;
+       if ($self->{dsn} =~ /^DBI:(?:pg|SQLite|mysql|MariaDB)/i) {
+-          $rc = $sth->execute(@args, $entry->{msgcount}, $score);
++          $rc = $sth->execute(@args, $delta, $newscore);
+       } else {
+           $rc = $sth->execute(@args);
+       }
+@@ -343,7 +349,7 @@
+       for my $s (@signedby) {
+         my $rc;
+ 	if ($self->{dsn} =~ /^DBI:(?:pg|SQLite|mysql|MariaDB)/i) {
+-          $rc = $sth->execute(@args, $s, $entry->{msgcount}, $score);
++          $rc = $sth->execute(@args, $s, $delta, $newscore);
+ 	} else {
+ 	  $rc = $sth->execute(@args, $s);
+ 	}
+@@ -363,9 +369,9 @@
+     # insert failed, assume primary key constraint, so try the update
+ 
+     my $sql = "UPDATE $self->{tablename} ".
+-              "SET msgcount = ?, totscore = totscore + ? ".
++              "SET msgcount = msgcount + ?, totscore = totscore + ? ".
+               "WHERE username = ? AND email = ?";
+-    my(@args) = ($entry->{msgcount}, $score, $self->{_username}, $email);
++    my(@args) = ($delta, $newscore, $self->{_username}, $email);
+     if ($self->{_with_awl_signer}) {
+       my @signedby = !defined $signedby ? () : split(' ', lc $signedby);
+       if (!@signedby) {
+@@ -468,6 +474,55 @@
+   $entry = undef; # slight cleanup since it is now gone
+ }
+ 
++=head2 get_signer
++
++public instance (String) get_signer (String $addr)
++
++Description:
++This method returns the signer that set_signer stored for C<$addr>.
++
++=cut
++
++sub get_signer {
++  my ($self, $addr) = @_;
++
++  my ($email) = $self->_unpack_addr($addr);
++  my ($signer) = $self->{dbh}->selectrow_array(
++    "SELECT signedby FROM $self->{tablename} ".
++    "WHERE username = ? AND email = ? AND ip = 'signer'",
++    undef, $self->{_username}, $email);
++  dbg("auto-welcomelist: sql-based get_signer $email: SQL error: %s",
++      $self->{dbh}->errstr) if $self->{dbh}->err;
++
++  return $signer;
++}
++
++=head2 set_signer
++
++public instance () set_signer (String $addr, String $signer)
++
++Description:
++This method stores C<$signer> for C<$addr> in a row of its own, with the
++ip "signer".  If C<$signer> is undefined, it only removes that row.
++
++=cut
++
++sub set_signer {
++  my ($self, $addr, $signer) = @_;
++
++  my ($email) = $self->_unpack_addr($addr);
++  my @key = ($self->{_username}, $email);
++  $self->{dbh}->do("DELETE FROM $self->{tablename} ".
++    "WHERE username = ? AND email = ? AND ip = 'signer'", undef, @key);
++  if (defined $signer) {
++    $self->{dbh}->do("INSERT INTO $self->{tablename} ".
++      "(username, email, ip, signedby) VALUES (?, ?, 'signer', ?)",
++      undef, @key, $signer)
++      or dbg("auto-welcomelist: sql-based set_signer $email: SQL error: %s",
++             $self->{dbh}->errstr);
++  }
++}
++
+ =head2 finish
+ 
+ public instance () finish ()
+--- a/lib/Mail/SpamAssassin.pm
++++ b/lib/Mail/SpamAssassin.pm
+@@ -94,7 +94,7 @@
+ # Used during the prerelease/release-candidate part of the official release
+ # process. If you hacked up your SA, you should add a version_tag to your .cf
+ # files; this variable should not be modified.
+-our @EXTRA_VERSION = qw();
++our @EXTRA_VERSION = qw(maia20261229);
+ 
+ our @ISA = qw();
+ 

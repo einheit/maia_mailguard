@@ -91,6 +91,8 @@
     sub get_single_value_from_db($$$);
     sub get_module_filepath($);
     sub maiad_layout_warnings($$);
+    sub spamassassin_copies();
+    sub spamassassin_tag($);
 
     # name of this script
     my $script_name = "configtest";
@@ -197,6 +199,9 @@
         {component => "Mail::DKIM", type => "module", regexp => "", minver => "0.31",
          reason => "SpamAssassin's optional DKIM plugin requires this"},
 
+        {component => "Mail::DMARC::PurePerl", type => "module", regexp => "", minver => "",
+         reason => "SpamAssassin's DMARC plugin checks nothing without this"},
+
         {component => "Mail::Internet", type => "module", regexp => "", minver => "1.58",
          reason => "required by Maia Mailguard"},
 
@@ -262,7 +267,7 @@
 	     verquery => "SELECT VERSION()", regexp => '^(\d+\.\d+\.\d+)'},
 	
 	    {product => "PostgreSQL Server", minver => "8.4", 
-	     verquery => "SELECT VERSION()", regexp => '^PostgreSQL (\d+(?:\.\d+)*)'},
+	     verquery => "SELECT VERSION()", regexp => '^PostgreSQL (\d+\.\d+\.\d+)'},
 	
 	);
 	
@@ -340,6 +345,9 @@
 
         if (defined $version && $version ne "") {
             $version = decode_version_string($version);
+            # (Maia's own SpamAssassin has a tag after its number, as its
+            # programs give it: 4.0.3-maia20261227)
+            $version .= spamassassin_tag($INC{"Mail/SpamAssassin.pm"}) if ($component eq "Mail::SpamAssassin");
             $min_version = decode_version_string($min_version);
             if ($version eq $avoid) {
                 print_message($component, $version, "AVOID $min_version : $avoid_reason");
@@ -371,6 +379,22 @@
         }
         printf("%-" . COLUMN_1_WIDTH . "s : %s\n", "maiad install path", "OK")
             if (!@layout && -e '/usr/local/sbin/maiad');
+    }
+
+    # SpamAssassin, installed more than once: maiad uses the one Perl finds
+    # first, and the programs of another (sa-update, sa-learn) use their own,
+    # so that rules are fetched for one and read by the other.  (The system's
+    # package beside a release the installer put in its place, or beside one
+    # from CPAN: docs/spamassassin-source.txt.)
+    {
+        my @copies = spamassassin_copies();
+        if (@copies > 1) {
+            my $used = shift(@copies);
+            printf("%-" . COLUMN_1_WIDTH . "s : %s\n", "SpamAssassin",
+                   "WARNING : installed more than once: maiad uses $used, and there is " .
+                   join(" and ", @copies) . " too (docs/spamassassin-source.txt, " .
+                   "\"Installed twice\")");
+        }
     }
 
     # sa-learn, which maiadbtool.pl --expire-bayes runs: the one $sa_learn in
@@ -420,7 +444,7 @@
 
            $dbversion = get_single_value_from_db($dbh, $db->{verquery}, $db->{regexp});
            if (!defined($dbversion)) {
-              printf("%-" . COLUMN_1_WIDTH . "s : %s\n", $dbtype,
+              printf("%-" . COLUMN_1_WIDTH . "s : %s", $dbtype,
                      "Connection OK, but version information could not be determined");
            } else {
 
@@ -594,6 +618,47 @@
         }
 
         return @warnings;
+    }
+
+
+    # Returns each SpamAssassin Perl can find, as "VERSION (FOLDER)", the one
+    # it uses first.
+    sub spamassassin_copies() {
+        my (@copies, %seen);
+
+        foreach my $dir (@INC) {
+            next if ref($dir);
+            my $file = "$dir/Mail/SpamAssassin.pm";
+            my @st = stat($file) or next;
+            next if $seen{"$st[0]:$st[1]"}++;
+            my $version = "one";
+            if (open(my $fh, '<', $file)) {
+                while (my $line = <$fh>) {
+                    # (written as Perl writes its own: 4.000003 is 4.0.3)
+                    if ($line =~ /^\s*(?:our\s+)?\$VERSION\s*=\s*["']?(\d+)\.(\d{3})(\d{3})/) {
+                        $version = join(".", $1 + 0, $2 + 0, $3 + 0) . spamassassin_tag($file);
+                        last;
+                    }
+                }
+                close($fh);
+            }
+            push(@copies, "$version ($dir)");
+        }
+
+        return @copies;
+    }
+
+
+    # Returns the tag that Maia's patched SpamAssassin gives its version, in
+    # its SpamAssassin.pm, as "-maia20261227"; nothing for any other.
+    sub spamassassin_tag($) {
+        my ($file) = @_;
+
+        return "" if !defined($file);
+        open(my $fh, '<', $file) or return "";
+        my ($tag) = grep { defined } map { /^our \@EXTRA_VERSION = qw\((maia\d+)\);/ ? $1 : undef } <$fh>;
+        close($fh);
+        return defined($tag) ? "-$tag" : "";
     }
 
 

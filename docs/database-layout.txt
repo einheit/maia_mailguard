@@ -31,7 +31,11 @@ the database could not be checked). --upgrade-layout ends with 0 when the
 database has the current layout afterwards, and 1 otherwise.
 
 The current maiad and web interface expect the current layout. Upgrade the
-database before you start them on it.
+database before you start them on it. A new host that is to use a database
+that is there already looks at its layout before it sets anything up: where
+it is an old one, the installer says what would change, and offers to do it,
+after a dump (import.txt). MySQL servers older than 5.5.3, which have no
+utf8mb4, and PostgreSQL servers older than 9.4 are refused.
 
 The layout is about the tables. Whether their rows still point at each
 other (an address at its account, an account at its primary address) is
@@ -65,6 +69,10 @@ Only what is missing or different is done; the check lists it.
   ids given, so the next row added to such a table was refused); and
   maia_mail.subject made text again where the old upgrader left it bytea.
 - schema_info set to version 15.
+
+The table txrep, SpamAssassin's record of senders, is not one of the schema
+files': the installers make it (bayes-txrep-sql.txt), and nothing here looks
+at it.
 
 Left as they are: columns of a wider type than the schema file has (bigint
 for integer, say), defaults that differ, and tables, indexes or triggers

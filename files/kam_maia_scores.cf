@@ -1,0 +1,15 @@
+# kam_maia_scores.cf: lower scores for two of the KAM rules (docs/sa-channels.txt)
+#
+# KAM's rules give 7.0 to mail that fails the DMARC policy of a domain that
+# wants such mail rejected, and 4.0 where it wants it quarantined. That is
+# enough to stop a message by itself, and a mailing list that changes what it
+# sends on, or a server that forwards mail, makes good mail fail. These scores
+# are nearer to those of SpamAssassin's own DMARC rules, which KAM's rules
+# turn down to 0.1.
+#
+# Without KAM's rules on a host, this file does nothing. SpamAssassin reads it
+# after them, also after a KAM.cf in this folder, and before local.cf: scores
+# of your own go there, and count. (That is what the file's name is for: files
+# are read in the order of their names, capitals first.)
+score KAM_DMARC_REJECT      2.0
+score KAM_DMARC_QUARANTINE  1.5

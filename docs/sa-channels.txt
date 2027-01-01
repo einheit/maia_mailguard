@@ -1,0 +1,124 @@
+More rules for SpamAssassin: channels
+=====================================
+
+SpamAssassin gets its own rules from a channel, updates.spamassassin.org,
+with sa-update, each night. Others publish rules the same way. The best known
+are the KAM rules, which Kevin A. McGrail has kept up since 2004.
+
+
+Adding one, and taking it out
+-----------------------------
+
+On a host that has Maia, as root, from the source tree:
+
+   ./install --sa-add-channel=kam
+
+fetches the KAM rules, restarts maiad so that it reads them, has them updated
+each night from then on, and does no more. Each host that scans mail has
+rules of its own: do it on each one. The host with the maintenance jobs, if
+that is another, shows the rules in the web interface: there too.
+
+   ./install --sa-remove-channel=kam
+
+takes them out again.
+
+A new install has them from the start with the same option, or, unattended,
+with a line in installer.tmpl:
+
+   SA_CHANNELS=kam
+
+KAM's rules score a failed DMARC check high: 7 points where the sender's
+domain wants such mail rejected, and 4 where it wants it quarantined. A
+mailing list, or a server that forwards mail, can make good mail fail, so
+Maia lowers the two to 2.0 and 1.5, in kam_maia_scores.cf in SpamAssassin's
+settings folder. For other scores put lines of your own in local.cf, which is
+read after it, such as
+
+   score KAM_DMARC_REJECT 7.0
+
+and restart maiad. (An empty kam_maia_scores.cf stays empty; one that is
+deleted comes back with the next upgrade.) The checks need Perl's
+Mail::DMARC, which the installer and the upgrade install.
+
+
+Another publisher's
+-------------------
+
+Publishers of rules give a small file for Red Hat's channel.d: the channel's
+name, the ID of the key that signs its updates, and the key itself.
+
+   CHANNELURL=kam.sa-channels.mcgrail.com
+   KEYID=24C063D8
+   -----BEGIN PGP PUBLIC KEY BLOCK-----
+   ...
+   -----END PGP PUBLIC KEY BLOCK-----
+
+Save it on the host, and give its full path:
+
+   ./install --sa-add-channel=/root/other-rules.conf
+
+(or SA_CHANNELS=kam /root/other-rules.conf in installer.tmpl). Its name
+without .conf, other-rules here, is the name to remove it by. The file is
+read, never run: only those three things are taken from it.
+
+The name of the channel is all that --sa-add-channel=kam needs, because this
+source tree has KAM's file, in files/sa-channels. To check a file before it
+is added: sh files/maia-sa-update --check /root/other-rules.conf
+
+
+What is where
+-------------
+
+  maia-channels/kam.conf       in SpamAssassin's settings folder
+                               (/etc/mail/spamassassin; on FreeBSD
+                               /usr/local/etc/mail/spamassassin, on NetBSD
+                               /usr/pkg/etc/spamassassin): a file for each
+                               channel that was added
+  /usr/local/sbin/maia-sa-update
+                               updates SpamAssassin's own rules, and then
+                               each channel's
+  root's crontab               runs maia-sa-update each night where it ran
+                               sa-update; where nothing on the host updated
+                               the rules, a line for it is added (below)
+
+maia-sa-update runs sa-update for each channel by itself, so one that does
+not answer stops no other. An update is installed only when the channel's own
+key has signed it, and SpamAssassin can read it; otherwise the rules stay as
+they are, and cron mails root what went wrong. It can be run by hand at any
+time. maiad reads new rules when it is restarted, which the crontab's line
+does where there are any. ./install --sa-add-channel and --sa-remove-channel
+restart a maiad that runs as well, wait until it answers again, and say how to
+start it where it does not.
+
+Where root's crontab has no line for the rules, adding a channel asks whether
+to add one, with yes as the answer offered; unattended, it is added. First it
+looks for what may run maia-sa-update already: cron's own files (/etc/crontab,
+/etc/cron.d), the daily scripts (/etc/cron.daily; on FreeBSD periodic's, where
+the package sa-utils has one) and systemd's timers. One of those that runs
+sa-update by itself fetches no channel's rules, and is named. "sh
+frontend/sa-nightly.sh" adds the line later (cronjob.txt). Where such a job
+fetches rules too and does not restart maiad, a second line is offered, which
+does that when new ones came.
+
+A crontab line of your own that runs sa-update with options is left as it is,
+and the installer says so: have it run maia-sa-update instead.
+
+With the last channel removed, all of this goes, and root's crontab runs
+sa-update again.
+
+
+What to know
+------------
+
+- Rules others publish score mail as they see fit. KAM's give many points to
+  some kinds of marketing mail. Look through the quarantine more often in the
+  first days.
+- Scores of your own go in local.cf, as for any rule: "score KAM_RULE 0"
+  turns one off.
+- A file of your own by the same name as one the channel brings (KAM.cf, a
+  copy fetched by hand) is read after the channel's: where both have a rule,
+  yours counts. Adding the channel offers to move yours to /var/backups, with
+  yes as the answer offered; unattended, it only names it.
+- SpamAssassin's own rules have to be there first. On a host where sa-update
+  has never worked, a channel waits until it does: SpamAssassin would read
+  the channel's rules in place of all of its own.

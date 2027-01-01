@@ -1,0 +1,156 @@
+SpamAssassin's Bayes data and TxRep in Maia's database
+======================================================
+
+SpamAssassin learns two things that change how it scores mail:
+
+- Bayes: which words are in spam and which are not, from the mail that
+  users confirm and that is learned by itself.
+- TxRep: what it has seen of each sender before, by address, domain and
+  network. Mail is scored nearer to what its sender's mail scored so far.
+
+As SpamAssassin comes, Bayes is kept in files in the home folder of the
+account that runs it, and TxRep is off. Maia Mailguard's installers keep both
+in Maia's database, on every new install: every host that scans mail, and the
+one that learns from the quarantine (process-quarantine.pl, one of the
+maintenance jobs), then share them, and a backup of the database has them.
+
+
+What the installer does
+-----------------------
+
+On a host with the scanner, or with the maintenance jobs, once the database
+is there and before maiad starts (frontend/sa-sql.sh, frontend/sa-sql.pl):
+
+- It writes three files into SpamAssassin's settings folder
+  (/etc/mail/spamassassin; /usr/local/etc/mail/spamassassin on FreeBSD,
+  /usr/pkg/etc/spamassassin on NetBSD):
+
+    10_maia_bayes.cf   Bayes in Maia's database
+    10_maia_txrep.cf   TxRep in Maia's database
+    zz_maia.pre        loads TxRep's plugin
+
+  The first two have the database's password: they are root's, readable by
+  Maia's account. SpamAssassin reads them before local.cf, so a line of your
+  own in local.cf has the last word.
+- It makes TxRep's table, txrep, where the database has none. The Bayes
+  tables are among Maia's own.
+- It tries both, as Maia's account. A test message is learned into Bayes,
+  and forty messages of a test sender are counted in TxRep, signed and not
+  signed in the ways real mail is. What does not come out right is left off,
+  and the installer says so. The tests leave nothing in the database.
+
+Both are kept under the name "maia", whichever account SpamAssassin runs as.
+Where the database has them under another name already, a host that joins
+uses that one: every host of one Maia Mailguard has to use the same.
+
+Hosts that have Maia already are left as they are: see "A host from before
+this", below.
+
+
+TxRep, and SpamAssassin's releases
+----------------------------------
+
+SpamAssassin's releases count wrong in TxRep's table, as they come:
+
+- Every one up to 4.0.3 can write the count of one record into another of the
+  same sender: when a message is signed (DKIM) by two domains, a shop and its
+  mailing service, say, or when a sender's mail passes SPF only some of the
+  time. The average is wrong from then on, and mail is scored for it: in a
+  test, 51 messages of -5 points came to an average of -130 after one more.
+- 4.0.1 never reads the record of an address, and starts its count again
+  with each message.
+- 4.0.0 saves nothing in PostgreSQL.
+
+10_maia_txrep.cf has the settings that make them count right:
+
+   auto_welcomelist_distinguish_signed 0
+   txrep_spf 0
+
+With these, a sender is known by address and network, and not by who signed
+a message. For 4.0.1 alone there is a third, txrep_welcomelist_out 0. The
+installer's test finds out whether it all works here, so with 4.0.0 and
+PostgreSQL TxRep stays off, until SpamAssassin is a newer one.
+
+SpamAssassin 4.0.3 as Maia's installer builds it, patched
+(spamassassin-source.txt), has its developers' fix for the first of these,
+and counts right with any settings. The settings are the same on every host
+all the same: hosts that share the table have to agree on them.
+
+The file that loads TxRep is named zz_maia.pre so that it is read last:
+SpamAssassin reads the *.pre files by name, and up to 4.0.3 a TxRep that is
+loaded before Bayes counts a message three times when it is learned as spam
+and then corrected. (Maia's own install of 4.0.3 has SpamAssassin's fix for
+that too; a host that keeps the system's package does not.)
+
+
+Old data
+--------
+
+One of the maintenance jobs removes it, each night (cronjob.txt):
+
+   maiadbtool.pl --expire-bayes --expire-txrep 120
+
+It lets SpamAssassin remove Bayes data that is too old, once there is more
+than SpamAssassin wants to keep, and removes the senders TxRep has not seen
+for 120 days, which SpamAssassin never does itself. bayes_auto_expire is 0,
+so that SpamAssassin does not stop to do this while it scans a message.
+
+
+A host from before this
+-----------------------
+
+An upgrade does not move Bayes or TxRep into the database. To have it done,
+on each host that scans mail or runs the maintenance jobs, as root, from the
+source tree:
+
+   sh frontend/sa-sql.sh
+
+and then restart maiad. The same is for an install whose database was not
+there yet (DB_LATER), or whose SpamAssassin has become a newer one since.
+Add the nightly job above to the crontab of Maia's account, on the host that
+runs the maintenance jobs.
+
+What Bayes learned in files is not carried over by itself. To keep it, on
+the host that has it, as Maia's account (maia; vscan on FreeBSD, _maia on
+OpenBSD and NetBSD):
+
+   sa-learn --backup > /tmp/bayes.txt        before
+   sa-learn --restore /tmp/bayes.txt         after, on one host only
+
+--restore puts it in the place of what the database has.
+
+
+TxRep's records are wrong already
+---------------------------------
+
+A host that has kept TxRep in SQL for a while, set up by hand, can have
+records that are wrong. The upgrade looks (for 30 seconds at most: another
+session can hold a lock on the table): whether SpamAssassin counts right
+there, as it is set, and how many records have averages that no mail can have
+given. It counts those further from 0 than 70 points and 20 times the natural
+logarithm of the number of messages: learning a message adds 20 points and
+the average so far, so an average can honestly grow, but slowly. Five or more
+are taken for damage; a few can be senders listed by hand
+(spamassassin --add-addr-to-welcomelist).
+
+With questions, the upgrade then offers to set TxRep right, with yes as the
+answer offered: it adds the settings above where they are needed, in
+10_maia_txrep_counts.cf, and starts TxRep over. Unattended, it only says so,
+unless installer.tmpl has the line
+
+   TXREP=repair
+
+Starting over takes all of TxRep's records out, as there is no telling which
+others are a little wrong, and records kept by signer do not fit the
+settings. TxRep knows its senders again as their mail comes in. Senders that
+were listed by hand have to be listed again. The records stay in the
+database, in a table named txrep_before_ and the date and time. To look at
+the ones that were wrong:
+
+   SELECT email, ip, signedby, msgcount, totscore FROM txrep_before_...
+   WHERE msgcount > 1 AND abs(totscore / msgcount) > 70 + 20 * ln(msgcount);
+
+Drop that table once it is of no more use. rollback.sh does not undo this.
+
+Every host that shares the database needs the settings: upgrade each. One
+that counts wrong goes on making wrong records for all of them.

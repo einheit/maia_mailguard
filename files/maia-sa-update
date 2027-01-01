@@ -1,0 +1,329 @@
+#!/bin/sh
+# maia-sa-update: SpamAssassin's rules, and those of the channels that were
+# added (./install --sa-add-channel=NAME), updated. Maia Mailguard's installer
+# puts it in /usr/local/sbin with the first channel, and has root's crontab
+# run it each night in place of sa-update. See docs/sa-channels.txt.
+#
+#   maia-sa-update              update all of them. Status, as sa-update's: 0
+#                               when rules were installed or removed (maiad
+#                               has to read them: restart it), 1 when nothing
+#                               changed, 4 when nothing changed and one could
+#                               not be updated
+#   maia-sa-update --check FILE says what the channel file FILE holds, and
+#                               whether it can be used: status 0 or 1. Nothing
+#                               is fetched
+#   maia-sa-update --list       the channels that were added, one a line
+#   maia-sa-update --over       the files of this host's own that SpamAssassin
+#                               reads after one of a channel's by the same
+#                               name: "FILE CHANNEL", a line each
+#
+# 1. SpamAssassin's own channel, updates.spamassassin.org, as sa-update does
+#    by itself.
+# 2. Each channel that was added: maia-channels/*.conf in SpamAssassin's
+#    settings folder, in the form publishers of rules give for Red Hat's
+#    channel.d (a folder that Red Hat's own package has, and reads itself):
+#
+#      CHANNELURL=kam.sa-channels.mcgrail.com
+#      KEYID=24C063D8
+#      ... and the channel's public key, from
+#      -----BEGIN PGP PUBLIC KEY BLOCK----- to its END line
+#
+#    The file is read, never run: those three things alone are taken from it.
+#    Its key goes into a keyring of the channel's own, and has to be the key
+#    that KEYID names. sa-update installs an update only when that key has
+#    signed it, and SpamAssassin can read it (lint).
+#
+# Each channel is a run of sa-update of its own, so that one that fails stops
+# no other, and keeps the rules it has. They wait until SpamAssassin's own
+# rules are in the update folder: SpamAssassin reads that folder alone once it
+# is there, so a channel's rules in it by themselves would take the place of
+# all of SpamAssassin's own. A channel whose file is gone has its rules
+# removed.
+#
+# What it did goes to standard output, and what went wrong to standard error,
+# which cron mails to root.
+set -u
+
+PATH=${MAIA_SA_PATH:+$MAIA_SA_PATH:}/usr/local/sbin:/usr/local/bin:/usr/pkg/sbin:/usr/pkg/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/bin/site_perl:/usr/bin/vendor_perl
+export PATH
+own=updates.spamassassin.org
+own_files=updates_spamassassin_org
+
+say() { echo "maia-sa-update: $*"; }
+wrong() { echo "maia-sa-update: $*" >&2; }
+
+# (MAIA_SA_CONF, MAIA_SA_RULES, MAIA_SA_PATH: other folders, for the tests)
+sa_conf=${MAIA_SA_CONF:-}
+if [ -z "$sa_conf" ]; then
+  case "$(uname -s)" in
+  FreeBSD) sa_conf=/usr/local/etc/mail/spamassassin ;;
+  NetBSD) sa_conf=/usr/pkg/etc/spamassassin ;;
+  *) sa_conf=/etc/mail/spamassassin ;;
+  esac
+fi
+
+# files_name CHANNEL: the name sa-update gives the channel's files
+files_name() { printf '%s' "$1" | tr -c 'A-Za-z0-9-' '_'; }
+
+# rules_out FOLDER NAME: the rules that sa-update keeps under NAME in FOLDER,
+# a version's, go. Both have to be given: the shell stops otherwise.
+rules_out() {
+  rm -rf "${1:?}/${2:?}"
+  rm -f "${1:?}/${2:?}.cf" "${1:?}/${2:?}.pre"
+}
+
+# read_channel FILE KEY: ch_name (CHANNELURL) and ch_keyid (KEYID) from FILE,
+# and its key block into the file KEY. Status 1 when it cannot be used, and
+# ch_why says why.
+read_channel() {
+  ch_name=; ch_keyid=; ch_why=
+  if [ ! -r "$1" ]; then ch_why="it cannot be read"; return 1; fi
+  ch_name=$(tr -d '\r' <"$1" | sed -n 's/^[[:space:]]*CHANNELURL[[:space:]]*=//p' | head -n 1 | tr -d "\"' \t" | tr '[:upper:]' '[:lower:]')
+  ch_keyid=$(tr -d '\r' <"$1" | sed -n 's/^[[:space:]]*KEYID[[:space:]]*=//p' | head -n 1 | tr -d "\"' \t" | tr '[:lower:]' '[:upper:]')
+  case "$ch_name" in
+  '') ch_why="it has no CHANNELURL= line"; return 1 ;;
+  *[!a-z0-9.-]* | .* | *. | -* | *..* | *.-* | *-.*) ch_why="its CHANNELURL, $ch_name, is not a host's name"; return 1 ;;
+  *.*) ;;
+  *) ch_why="its CHANNELURL, $ch_name, is not a host's name"; return 1 ;;
+  esac
+  [ "${#ch_name}" -le 200 ] || { ch_why="its CHANNELURL is too long"; return 1; }
+  [ "$ch_name" != "$own" ] || { ch_why="it names SpamAssassin's own channel, which is always fetched"; return 1; }
+  case "$ch_keyid" in
+  '') ch_why="it has no KEYID= line"; return 1 ;;
+  *[!0-9A-F]*) ch_why="its KEYID, $ch_keyid, is not a key's ID"; return 1 ;;
+  esac
+  case "${#ch_keyid}" in
+  8 | 16 | 40) ;;
+  *) ch_why="its KEYID, $ch_keyid, is not a key's ID: 8, 16 or 40 hexadecimal digits"; return 1 ;;
+  esac
+  tr -d '\r' <"$1" | awk '
+    /^-----BEGIN PGP PUBLIC KEY BLOCK-----/ { inside = 1 }
+    inside { print }
+    inside && /^-----END PGP PUBLIC KEY BLOCK-----/ { exit }' >"$2"
+  grep -q '^-----END PGP PUBLIC KEY BLOCK-----' "$2" || { ch_why="it has no public key in it"; return 1; }
+  return 0
+}
+
+# channel_key KEY HOME: the key block in KEY, in a new keyring of its own,
+# HOME; ch_key is the fingerprint of the key ch_keyid names. Status 1 when it
+# is not that key, and ch_why says so.
+channel_key() {
+  ch_key=
+  mkdir -m 700 "$2" || { ch_why="no keyring could be made for it"; return 1; }
+  "$gpg" --homedir "$2" --batch --quiet --import "$1" >/dev/null 2>&1
+  _keys=$("$gpg" --homedir "$2" --batch --with-colons --fingerprint 2>/dev/null | awk -F: '$1 == "fpr" { print toupper($10) }')
+  [ -n "$_keys" ] || { ch_why="gpg reads no key in it"; return 1; }
+  for _k in $_keys; do
+    case "$_k" in *"$ch_keyid") ch_key=$_k; break ;; esac
+  done
+  [ -n "$ch_key" ] || { ch_why="its key is $(echo "$_keys" | head -n 1), and not the one KEYID names, $ch_keyid"; return 1; }
+  [ "${#ch_key}" = 40 ] || { ch_why="sa-update can check no signature of its kind of key"; return 1; }
+  return 0
+}
+
+# reasons FILE: why sa-update failed, from what it said
+reasons() {
+  _r=$(grep -E 'channel failed|^error:|^gpg: (fatal|error)|lint|cannot|could not' "$1" | head -n 6)
+  [ -n "$_r" ] || _r=$(grep -v '^[[:space:]]*$' "$1" | tail -n 3)
+  [ -z "$_r" ] || echo "$_r" | sed 's/^/  /' >&2
+}
+
+gpg=$(command -v gpg || command -v gpg2)
+work=$(mktemp -d /tmp/maia-sa-update.XXXXXX) || exit 4
+lock=
+finish() {
+  # (gpg leaves an agent running for each keyring)
+  if command -v gpgconf >/dev/null 2>&1; then
+    for _h in "$work"/*.gnupg; do
+      [ -d "$_h" ] && gpgconf --homedir "$_h" --kill all >/dev/null 2>&1
+    done
+  fi
+  rm -rf "${work:?}"
+  [ -z "$lock" ] || rm -rf "${lock:?}"
+}
+trap finish EXIT
+trap 'exit 4' HUP INT TERM
+
+case "${1:-}" in
+--check)
+  [ -n "${2:-}" ] || { echo "usage: maia-sa-update --check FILE" >&2; exit 2; }
+  [ -n "$gpg" ] || { echo "gpg is not installed: it checks who signed a channel's rules" >&2; exit 1; }
+  if read_channel "$2" "$work/key" && channel_key "$work/key" "$work/check.gnupg"; then
+    echo "$ch_name, signed with the key $ch_key"
+    exit 0
+  fi
+  echo "$2 cannot be used: $ch_why" >&2
+  exit 1
+  ;;
+--list)
+  for _f in "$sa_conf"/maia-channels/*.conf; do
+    [ -f "$_f" ] || continue
+    read_channel "$_f" "$work/key" && echo "$(basename "$_f" .conf) $ch_name"
+  done
+  exit 0
+  ;;
+'' | --over) ;;
+*) echo "usage: maia-sa-update [--check FILE | --list | --over]" >&2; exit 2 ;;
+esac
+
+[ "$(id -u)" = 0 ] || [ -n "${MAIA_SA_CONF:-}" ] || { wrong "this has to run as root"; exit 4; }
+sa_update=$(command -v sa-update) || { wrong "sa-update is not installed"; exit 4; }
+
+# where sa-update puts rules, which SpamAssassin reads in place of its own
+# once it is there: /var/lib/spamassassin/4.000003, say (the folder is in
+# sa-update itself, as each system's package was built)
+state=${MAIA_SA_RULES:-$(sed -n "s/^my \$LOCAL_STATE_DIR *= *'\([^']*\)'.*/\1/p" "$sa_update" | head -n 1)}
+version=$(perl -MMail::SpamAssassin -e 'print $Mail::SpamAssassin::VERSION' 2>/dev/null)
+if [ -z "$state" ] || [ -z "$version" ]; then
+  wrong "it cannot be told where SpamAssassin keeps its rules: nothing was updated"
+  exit 4
+fi
+rules=$state/$version
+# which file brought which channel: "FILE CHANNEL", a line each
+record=$state/.maia-channels
+
+# over CHANNEL: the files of this host's own by the same name as one of the
+# channel's: they are read after it, and where both have a rule, theirs counts
+over() {
+  for _r in "$rules/$(files_name "$1")"/*.cf; do
+    if [ -f "$_r" ] && [ -f "$sa_conf/$(basename "$_r")" ]; then echo "$sa_conf/$(basename "$_r")"; fi
+  done
+}
+if [ "${1:-}" = --over ]; then
+  for _f in "$sa_conf"/maia-channels/*.conf; do
+    [ -f "$_f" ] && read_channel "$_f" "$work/key" || continue
+    over "$ch_name" | while IFS= read -r _r; do echo "$_r $ch_name"; done
+  done
+  exit 0
+fi
+
+# one at a time
+_l=/var/run/maia-sa-update.lock
+[ -z "${MAIA_SA_CONF:-}" ] || _l=$MAIA_SA_CONF.lock
+if ! mkdir "$_l" 2>/dev/null; then
+  _other=$(cat "$_l/pid" 2>/dev/null)
+  if [ -n "$_other" ] && kill -0 "$_other" 2>/dev/null; then
+    wrong "the rules are being updated already (process $_other)"
+    exit 4
+  fi
+  # (left by a run that did not come to its end)
+  rm -rf "${_l:?}"
+  mkdir "$_l" 2>/dev/null || { wrong "$_l cannot be made"; exit 4; }
+fi
+lock=$_l
+echo "$$" >"$lock/pid"
+
+changed=0; failed=0
+
+# SpamAssassin's own rules
+"$sa_update" >"$work/out" 2>&1
+_st=$?
+case "$_st" in
+0) say "new rules from SpamAssassin's own channel"; changed=1 ;;
+1) say "SpamAssassin's own rules are current" ;;
+*)
+  wrong "SpamAssassin's own rules could not be updated (sa-update's status is $_st): they stay as they are"
+  reasons "$work/out"
+  failed=1
+  ;;
+esac
+
+# the channels: each file read, and its key checked
+: >"$work/channels"
+for _f in "$sa_conf"/maia-channels/*.conf; do
+  [ -f "$_f" ] || continue
+  _b=$(basename "$_f" .conf)
+  case "$_b" in
+  *[!A-Za-z0-9._-]*)
+    wrong "$_f is not used: its name may have letters, digits and . _ - alone"
+    failed=1
+    continue
+    ;;
+  esac
+  if [ -z "$gpg" ]; then
+    wrong "$_f is not used: gpg, which checks who signed its rules, is not installed"
+    failed=1
+    continue
+  fi
+  if ! read_channel "$_f" "$work/$_b.key" || ! channel_key "$work/$_b.key" "$work/$_b.gnupg"; then
+    wrong "$_f is not used: $ch_why"
+    failed=1
+    continue
+  fi
+  if grep -q " $ch_name " "$work/channels"; then
+    wrong "$_f is not used: another file has the channel $ch_name already"
+    continue
+  fi
+  echo "$_f $ch_name $ch_key $work/$_b.gnupg" >>"$work/channels"
+done
+
+# those whose file is gone: their rules go. (One whose file is there and
+# cannot be used now keeps what it has.)
+: >"$work/record"
+if [ -f "$record" ]; then
+  while read -r _f _c; do
+    [ -n "${_c:-}" ] || continue
+    grep -q " $_c " "$work/channels" && continue
+    if [ -f "$_f" ]; then
+      echo "$_f $_c" >>"$work/record"
+      continue
+    fi
+    _n=$(files_name "$_c")
+    [ -n "$_n" ] && [ "$_n" != "$own_files" ] || continue
+    _gone=0
+    for _v in "$state"/[0-9]*; do
+      [ -f "$_v/$_n.cf" ] || [ -d "$_v/$_n" ] || continue
+      rules_out "$_v" "$_n"
+      _gone=1
+    done
+    if [ "$_gone" = 1 ]; then
+      say "the rules of $_c are removed: its file, $_f, is gone"
+      changed=1
+    fi
+  done <"$record"
+fi
+awk '{ print $1, $2 }' "$work/channels" >>"$work/record"
+if [ -d "$state" ]; then
+  if [ -s "$work/record" ]; then cat "$work/record" >"$record"; else rm -f "${record:?}"; fi
+fi
+
+# those that are here
+if [ -s "$work/channels" ] && [ ! -f "$rules/$own_files.cf" ]; then
+  # (a first download that failed leaves the folder with no rules in it, and
+  # SpamAssassin then reads none at all)
+  for _d in "$rules"/*/; do
+    _d=$(basename "$_d")
+    [ -d "$rules/$_d" ] && [ ! -f "$rules/$_d.cf" ] && rules_out "$rules" "$_d"
+  done
+  rmdir "$rules" 2>/dev/null
+  wrong "the channels that were added wait until SpamAssassin's own rules have come: SpamAssassin would read theirs in place of its own"
+  failed=1
+elif [ -s "$work/channels" ]; then
+  limit=
+  command -v timeout >/dev/null 2>&1 && limit="timeout 900"
+  while read -r _f _c _key _home; do
+    # shellcheck disable=SC2086
+    $limit "$sa_update" --gpghomedir "$_home" --gpgkey "$_key" --channel "$_c" >"$work/out" 2>&1 </dev/null
+    _st=$?
+    case "$_st" in
+    0) say "new rules from $_c"; changed=1 ;;
+    1) say "the rules of $_c are current" ;;
+    124)
+      wrong "$_c did not answer within 15 minutes: its rules stay as they are"
+      failed=1
+      ;;
+    *)
+      wrong "the rules of $_c could not be updated (sa-update's status is $_st): they stay as they are"
+      reasons "$work/out"
+      failed=1
+      ;;
+    esac
+    over "$_c" | while IFS= read -r _r; do
+      say "note: $_r is read after the file of that name from $_c: where both have a rule, that one counts"
+    done
+  done <"$work/channels"
+fi
+
+[ "$changed" = 1 ] && exit 0
+[ "$failed" = 1 ] && exit 4
+exit 1
