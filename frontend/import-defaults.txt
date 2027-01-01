@@ -1,0 +1,203 @@
+# frontend/import-defaults.txt: what Maia's own configuration files said, in
+# every version, for ./install --import (frontend/import-conf.awk). A setting
+# to which an old file gives one of these values was not chosen by its site,
+# and is left to this version. Tab-separated:
+#
+# D  PART  SETTING  VALUE
+#    PART is maiad (maiad.conf), maia (maia.conf) or web (config.php). The value
+#    is written without its spaces and comments. From the git history of Maia
+#    1.0 (github.com/technion/maia_mailguard) and of 1.05 and later
+#    (github.com/einheit/maia_mailguard and maia_mailguard_1.05).
+#
+# Made with, for each of these files:
+#   awk -f frontend/import-conf.awk -v mode=defaults role=PART FILE
+# This version's own values are in it too: add one that changes.
+D	maia	$address_rewriting_type	0
+D	maia	$auth_method	'internal'
+D	maia	$autolearn_ham_threshold	undef
+D	maia	$autolearn_spam_threshold	undef
+D	maia	$autoreport_spam_threshold	undef
+D	maia	$base_url	'http://example.com/'
+D	maia	$default_max_size	512*1024
+D	maia	$dsn	'DBI:mysql:__DBNAME__:__DBHOST__:3306'
+D	maia	$dsn	'DBI:mysql:maia:localhost:3306'
+D	maia	$key_file	undef
+D	maia	$learning_options	1
+D	maia	$local_cf_dir	'/var/db/spamassassin'
+D	maia	$local_cf_dir	undef
+D	maia	$log_dir	'/var/log/maia'
+D	maia	$mail_types	1+2+4+8+16
+D	maia	$password	'__PASSWORD__'
+D	maia	$password	'password'
+D	maia	$pid_dir	'/var/run/maia/'
+D	maia	$pq_log_level	'info'
+D	maia	$preserve_case	0
+D	maia	$report_options	1+2+4+8
+D	maia	$routing_domain	''
+D	maia	$rspamd_timeout	10
+D	maia	$sa_learn	'/usr/bin/sa-learn'
+D	maia	$sa_learn	'/usr/local/bin/sa-learn'
+D	maia	$sa_learn	'/usr/pkg/bin/sa-learn'
+D	maia	$script_dir	'/usr/local/share/maia-mailguard/scripts'
+D	maia	$script_dir	'/var/lib/maia/scripts'
+D	maia	$system_rules_dir	'/var/spamassassin/%%VERSION%%'
+D	maia	$system_rules_dir	undef
+D	maia	$template_dir	'/etc/maia/templates/'
+D	maia	$template_dir	'/usr/local/etc/maia-mailguard/templates/'
+D	maia	$template_dir	'/var/lib/maia/templates/'
+D	maia	$titles	{'spam'=>"Spam Quarantine",'virus'=>"Virus Quarantine",'attachment'=>"Banned File Attachments",'header'=>"Invalid Email Headers",'ham'=>"Delivered Email"}
+D	maia	$user_rules_dir	'/usr/local/share/maia-mailguard/.spamassassin'
+D	maia	$user_rules_dir	'/var/lib/maia/.spamassassin'
+D	maia	$user_rules_dir	'/var/maiad/.spamassassin'
+D	maia	$user_rules_dir	undef
+D	maia	$username	'__DBUSER__'
+D	maia	$username	'maia'
+D	maia	$workers	10
+D	maia	%sort	('ham'=>"score DESC",'spam'=>"score ASC",'virus'=>"received_date DESC",'attachment'=>"received_date DESC",'header'=>"received_date DESC",)
+D	maia	@report_order	('spam','ham','virus','attachment','header')
+D	maiad	$DO_SYSLOG	0
+D	maiad	$DO_SYSLOG	1
+D	maiad	$LOGFILE	"/var/log/maia/maiad.log"
+D	maiad	$MAXFILES	1500
+D	maiad	$MAXLEVELS	14
+D	maiad	$MAX_EXPANSION_QUOTA	300*1024*1024
+D	maiad	$MIN_EXPANSION_QUOTA	100*1024
+D	maiad	$MYHOME	'/var/lib/maia'
+D	maiad	$MYHOME	'/var/maiad'
+D	maiad	$SYSLOG_LEVEL	'mail.debug'
+D	maiad	$TEMPBASE	"$MYHOME/tmp"
+D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.3"
+D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.4"
+D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.4a"
+D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.5"
+D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.6"
+D	maiad	$X_HEADER_TAG	'X-Virus-Scanned'
+D	maiad	$allow_preserving_evidence	0
+D	maiad	$ar	'ar'
+D	maiad	$arc	['nomarch','arc']
+D	maiad	$banned_filename_re	new_RE(qr'\.[^./]*\.(exe|vbs|pif|scr|bat|cmd|com|cpl|dll)\.?$'i,qr'^application/x-msdownload$'i,qr'^application/x-msdos-program$'i,qr'^application/hta$'i,qr'^message/partial$'i,qr'^message/external-body$'i,qr'.\.(ade|adp|app|bas|bat|chm|cmd|com|cpl|crt|exe|fxp|hlp|hta|inf|ins|isp| js|jse|lnk|mda|mdb|mde|mdw|mdt|mdz|msc|msi|msp|mst|ops|pcd|pif|prg| reg|scr|sct|shb|shs|vb|vbe|vbs|wsc|wsf|wsh)$'ix,qr'^\.(exe-ms)$',qr'^\.(exe|lha|cab|dll)$',)
+D	maiad	$bzip2	'bzip2'
+D	maiad	$cabextract	'cabextract'
+D	maiad	$cpio	['gcpio','cpio']
+D	maiad	$daemon_chroot_dir	undef
+D	maiad	$daemon_group	'_maia _clamav'
+D	maiad	$daemon_group	'_maia clamav'
+D	maiad	$daemon_group	'_maia'
+D	maiad	$daemon_group	'maia'
+D	maiad	$daemon_group	'vscan'
+D	maiad	$daemon_user	'_maia'
+D	maiad	$daemon_user	'maia'
+D	maiad	$daemon_user	'vscan'
+D	maiad	$defang_banned	1
+D	maiad	$defang_virus	1
+D	maiad	$dspam	'dspam'
+D	maiad	$enable_db	0
+D	maiad	$enable_db	1
+D	maiad	$enable_global_cache	0
+D	maiad	$enable_global_cache	1
+D	maiad	$file	'/usr/bin/file'
+D	maiad	$forward_method	'smtp:[127.0.0.1]:10025'
+D	maiad	$gzip	'gzip'
+D	maiad	$inet_socket_bind	'127.0.0.1'
+D	maiad	$inet_socket_port	10024
+D	maiad	$lha	'lha'
+D	maiad	$lock_file	"/var/run/maia/maiad.lock"
+D	maiad	$log_level	0
+D	maiad	$log_level	1
+D	maiad	$lzop	'lzop'
+D	maiad	$max_servers	2
+D	maiad	$max_servers	3
+D	maiad	$max_servers	4
+D	maiad	$mydomain	'__DOMAIN__'
+D	maiad	$mydomain	'yourdomain.tld'
+D	maiad	$myhostname	'__HOST__.__DOMAIN__'
+D	maiad	$myhostname	'host.domain.tld'
+D	maiad	$path	'/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin:/usr/bin:/bin'
+D	maiad	$path	'/usr/pkg/sbin:/usr/pkg/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin:/usr/bin:/bin'
+D	maiad	$pax	'pax'
+D	maiad	$pid_file	"/var/run/maia/maiad.pid"
+D	maiad	$ripole	'ripole'
+D	maiad	$rpm2cpio	['rpm2cpio.pl','rpm2cpio']
+D	maiad	$rspamd_timeout	10
+D	maiad	$sa_local_tests_only	0
+D	maiad	$sa_mail_body_size_limit	512*1024
+D	maiad	$sa_spam_subject_tag	'***SPAM*** '
+D	maiad	$sa_timeout	60
+D	maiad	$sevenzip	['7zz','7z','7za','7zr']
+D	maiad	$unarj	['arj','unarj']
+D	maiad	$uncompress	['uncompress','gzip -d','zcat']
+D	maiad	$unfreeze	['unfreeze','freeze -d','melt','fcat']
+D	maiad	$unrar	['rar','unrar v -c- -p- --']
+D	maiad	$unrar	['rar','unrar']
+D	maiad	$zoo	'zoo'
+D	maiad	@av_scanners	(['ClamAV-clamd',\&ask_daemon,["CONTSCAN {}\n","/run/clamav/clamd.ctl"],qr/\bOK$/m,qr/\bFOUND$/m,qr/^.*?: (?!Infected Archive)(.*) FOUND$/m],)
+D	maiad	@av_scanners	(['ClamAV-clamd',\&ask_daemon,["CONTSCAN {}\n","/var/clamav/clamd.sock"],qr/\bOK$/m,qr/\bFOUND$/m,qr/^.*?: (?!Infected Archive)(.*) FOUND$/m],)
+D	maiad	@av_scanners	(['ClamAV-clamd',\&ask_daemon,["CONTSCAN {}\n","/var/db/clamav/clamd.sock"],qr/\bOK$/m,qr/\bFOUND$/m,qr/^.*?: (?!Infected Archive)(.*) FOUND$/m],)
+D	maiad	@av_scanners	(['ClamAV-clamd',\&ask_daemon,["CONTSCAN {}\n","/var/run/clamav/clamd.ctl"],qr/\bOK$/m,qr/\bFOUND$/m,qr/^.*?: (?!Infected Archive)(.*) FOUND$/m],)
+D	maiad	@av_scanners	(['ClamAV-clamd',\&ask_daemon,["CONTSCAN {}\n","/var/run/clamav/clamd.sock"],qr/\bOK$/m,qr/\bFOUND$/m,qr/^.*?: (?!Infected Archive)(.*) FOUND$/m],)
+D	maiad	@av_scanners	(['ClamAV-clamd',\&ask_daemon,["CONTSCAN {}\n","localhost:3310"],qr/\bOK$/m,qr/\bFOUND$/m,qr/^.*?: (?!Infected Archive)(.*) FOUND$/m],)
+D	maiad	@av_scanners_backup	(['ClamAV-clamscan','clamscan',"--stdout --no-summary -r --tempdir=$TEMPBASE {}",[0],qr/:.*\sFOUND$/m,qr/^.*?: (?!Infected Archive)(.*) FOUND$/m],)
+D	maiad	@inet_acl	qw( 127.0.0.1 ::1 )
+D	maiad	@keep_decoded_original_maps	(new_RE(qr'^MAIL$',qr'^MAIL-UNDECIPHERABLE$',qr'^(ASCII(?! cpio)|text|uuencoded|xxencoded|binhex)'i,))
+D	maiad	@keep_decoded_original_maps	(new_RE(qr'^MAIL-UNDECIPHERABLE$',qr'^(ASCII(?! cpio)|text|uuencoded|xxencoded|binhex)'i,))
+D	maiad	@lookup_sql_dsn	(['DBI:mysql:__DBNAME__:__DBHOST__:3306','__DBUSER__','__PASSWORD__'])
+D	maiad	@lookup_sql_dsn	(['DBI:mysql:__DBNAME__:__DBHOST__:3306','maia','__PASSWORD__'])
+D	maiad	@lookup_sql_dsn	(['DBI:mysql:maia:localhost:3306','maia','password'])
+D	maiad	@non_malware_viruses_maps	(new_RE(qr'^(Email|E-Mail)\.(Ecard|Faketube|FreeGame|PornTeaser)',qr'^(Email|E-Mail)\.(Hoax|Phishing)\.',qr'^(HTML|Heuristics)\.Phishing\.',qr'^Sanesecurity\.Junk\.',qr'^Sanesecurity\.Jurlbl\.',qr'^Sanesecurity\.Jurlbl\.Auto\.',qr'^Sanesecurity\.Lott\.',qr'^Sanesecurity\.(Auction|Casino|Doc|Phishing)\.',qr'^Sanesecurity\.(PhishingTestSig|TestSig_Type3_Bdy|TestSig_Type4_Bdy|TestSig_Type4_Hdr)',qr'^Sanesecurity\.(Casino|Cred|Dipl|Hdr|Img|Img0|Job|Loan|Porn|Scam|Scam4|ScamL|Spam|Spam4|SpamL|Stk)\.',qr'^Sanesecurity\.TestSig',qr'^Sanesecurity\.Spam\.',qr'^Sanesecurity\.SpamAttach\.',qr'^Sanesecurity\.SpamImg\.',qr'^Sanesecurity\.Spear\.',qr'^Sanesecurity\.SpearL\.',qr'^MSRBL-Images\.[0-5,S]-',qr'^MSRBL-Images.Test-',qr'^MSRBL-SPAM\.',qr'^Email\.Spam\d+-SecuriteInfo\.com',qr'^Doppelstern\.Attachment\.',qr'^winnow\.(phish|scam)\.',))
+D	maiad	@viruses_that_fake_sender_maps	(new_RE([qr'\bEICAR\b'i=>0],[qr/.*/=>1],))
+D	web	$address_rewriting_type	0
+D	web	$auth_exchange_nt_domain	"NTDomain"
+D	web	$auth_exchange_only_one_domain	False
+D	web	$auth_exchange_params	"{hostname:port/imap/norsh/notls/%%NTDOMAIN%%/%%USER%%}INBOX"
+D	web	$auth_external	"/bin/false"
+D	web	$auth_imap_host	"localhost"
+D	web	$auth_imap_port	143
+D	web	$auth_internal_login	"username"
+D	web	$auth_ldap_attribute	"mailroutingaddress"
+D	web	$auth_ldap_base_dn	"dc=domain, dc=tld"
+D	web	$auth_ldap_bind_dn	"cn=company, dc=domain, dc=tld"
+D	web	$auth_ldap_opt_referrals	1
+D	web	$auth_ldap_password	"password"
+D	web	$auth_ldap_query	"(|(mailLocalAddress=%%USER%%)(mailLocalAddress=%%USER%%@domain.tld))"
+D	web	$auth_ldap_server	"hostname"
+D	web	$auth_ldap_use_tls	"false"
+D	web	$auth_ldap_version	2
+D	web	$auth_method	"internal"
+D	web	$auth_pop3_host	"localhost"
+D	web	$auth_pop3_port	110
+D	web	$auth_sql_dsn	"dbtype://dbuser:passwd@tcp(localhost:3306)/dbname"
+D	web	$auth_sql_email_column	"email"
+D	web	$auth_sql_password_column	"password"
+D	web	$auth_sql_password_type	"plaintext"
+D	web	$auth_sql_table	"auth"
+D	web	$auth_sql_username_column	"username"
+D	web	$bayes_min_ham_num	200
+D	web	$bayes_min_spam_num	200
+D	web	$chart_font	''
+D	web	$debug_popup	false
+D	web	$debuglevel	LOG_ERR
+D	web	$debuglevel	PEAR_LOG_DEBUG
+D	web	$default_display_language	"en"
+D	web	$default_session_timeout	15
+D	web	$enable_public_stats	false
+D	web	$filter_training_stale_days	60
+D	web	$filter_training_warn_days	14
+D	web	$loglevel	LOG_ERR
+D	web	$loglevel	PEAR_LOG_DEBUG
+D	web	$maia_dbuser	'__DBUSER__'
+D	web	$maia_dbuser_pass	'__PASSWORD__'
+D	web	$maia_sql_connect_options	[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false,]
+D	web	$maia_sql_dsn	"mysql://maia:passwd@tcp(localhost:3306)/maia"
+D	web	$maia_sql_dsn	"mysqli://maia:__PASSWORD__@tcp(__DBHOST__:3306)/__DBNAME__"
+D	web	$maia_sql_dsn	"mysqli://maia:passwd@tcp(localhost:3306)/maia"
+D	web	$maia_sql_dsn	'mysql:host=__DBHOST__;dbname=__DBNAME__;charset=utf8mb4'
+D	web	$maia_sql_dsn	'mysql:host=__WEBDBHOST__;dbname=__DBNAME__;charset=utf8mb4'
+D	web	$protection	array('off'=>array('Y','Y','Y','Y','Y','Y','Y','Y','N','N','N','N','N','999','999','999'),'low'=>array('N','Y','Y','Y','N','Y','Y','Y','N','N','N','N','N','999','999','999'),'medium'=>array('N','N','Y','Y','N','N','Y','Y','N','N','N','N','N','-999','7','7'),'high'=>array('N','N','N','N','N','N','N','N','N','N','N','N','N','-999','5','5'))
+D	web	$protection	array('off'=>array('Y','Y','Y','Y','Y','Y','Y','Y','N','N','N','N','N','999','999','999'),'low'=>array('N','Y','Y','Y','N','Y','Y','Y','N','N','N','N','N','999','999','999'),'medium'=>array('N','N','Y','Y','N','N','Y','Y','N','N','N','N','Y','5','999','999'),'high'=>array('N','N','N','N','N','N','N','N','N','N','N','N','N','1','5','5'))
+D	web	$purifier_cache	'/cache'
+D	web	$purifier_cache	'/usr/local/www/maia-mailguard/cache'
+D	web	$purifier_cache	'/var/www/cache'
+D	web	$purifier_cache	null
+D	web	$routing_domain	""
+D	web	$show_filter_training	true
+D	web	$smarty_path	"/usr/local/share/php/Smarty"

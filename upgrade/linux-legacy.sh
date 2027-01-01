@@ -115,18 +115,39 @@ legacy_find() {
 legacy_get() { eval "echo \"\${lg_$1}\""; }
 legacy_set() { eval "lg_$1=\$2"; }
 
-# legacy_confirm: each path shown and confirmed, or corrected; unattended,
-# each taken from installer.tmpl
+# legacy_show: all of them
+legacy_show() {
+    echo "$lg_labels" | while IFS='|' read -r key label; do
+        value=$(legacy_get "$key")
+        printf '  %-52s %s\n' "$label:" "${value:-(none)}"
+    done
+}
+
+# legacy_confirm: the paths, shown and confirmed all at once, or else each one
+# confirmed or corrected; unattended, each taken from installer.tmpl. Then
+# each folder has to be Maia's own (own_check, upgrade/own-files.sh).
 legacy_confirm() {
     stage "Where this install's files are"
-    if [ "$UNATTENDED" = 1 ]; then
-        echo "From installer.tmpl:"
-    else
-        echo "Each path below is what the upgrade found. Press Enter to keep it, or type"
-        echo "the right one; type - for none."
-    fi
     # (the list on its own descriptor: the answers come on the standard input)
     echo "$lg_labels" >"$tmp/legacy-labels"
+    if [ "$UNATTENDED" != 1 ]; then
+        echo "The upgrade looked in the usual places, in what starts the daemon, and in"
+        echo "maia.conf. This is what it found:"
+        echo
+        legacy_show
+        echo
+        ask "Is this right? (Y/n)"
+        read -r answer || answer=
+        case "$answer" in
+        [nN]*)
+            echo "Each one, then. Press Enter to keep what is there, or type the right path;"
+            echo "type - for none."
+            ;;
+        *) : >"$tmp/legacy-labels" ;;
+        esac
+    else
+        echo "From installer.tmpl:"
+    fi
     while IFS='|' read -r key label <&3; do
         tkey=LEGACY_$(echo "$key" | tr '[:lower:]' '[:upper:]')
         if [ "$UNATTENDED" = 1 ]; then
@@ -149,10 +170,8 @@ legacy_confirm() {
         legacy_set "$key" "$value"
     done 3<"$tmp/legacy-labels"
     case "$lg_service" in ''|*.service) ;; *) lg_service=$lg_service.service ;; esac
-    echo
-    echo "$lg_labels" | while IFS='|' read -r key label; do
-        printf '  %-52s %s\n' "$label:" "$(legacy_get "$key")"
-    done
+    # (what was typed, or what installer.tmpl has)
+    if [ -s "$tmp/legacy-labels" ]; then echo; legacy_show; fi
     # what has to be there
     for key in maiad maiad_conf maia_conf scripts templates web; do
         value=$(legacy_get "$key")
@@ -173,6 +192,11 @@ legacy_confirm() {
         fail "were given, so there is nothing to upgrade: nothing was changed"
         exit 1
     fi
+    lg_scripts=${lg_scripts%/}; lg_templates=${lg_templates%/}; lg_web=${lg_web%/}
+    if [ "$UNATTENDED" = 1 ]; then _by=", as installer.tmpl says"; else _by=" that was found, or that you named"; fi
+    [ -z "$lg_scripts" ] || own_check scripts "$lg_scripts" "the scripts' folder" "$_by" "$scripts_dir"
+    [ -z "$lg_templates" ] || own_check templates "$lg_templates" "the mail templates' folder" "$_by" "$templates_dir"
+    [ -z "$lg_web" ] || own_check web "$lg_web" "the web interface's folder" "$_by" "this version's"
     return 0
 }
 
@@ -196,6 +220,8 @@ legacy_announce() {
     [ -n "$lg_maia_conf" ] && echo "  - maia.conf, as it is: $lg_maia_conf -> $conf_dir/maia.conf"
     [ -n "$lg_scripts" ] && echo "  - the scripts: $lg_scripts -> $scripts_dir (this version's)"
     [ -n "$lg_templates" ] && echo "  - the mail templates: $lg_templates -> $templates_dir"
+    own_announce scripts "$lg_scripts" "$scripts_dir"
+    own_announce templates "$lg_templates" "$templates_dir"
     if [ "$has_scanner" = 1 ]; then
         [ -n "$lg_running_pid" ] && echo "  - the daemon running now (pid $lg_running_pid) is stopped"
         if [ -n "$lg_service" ] && [ "$role_scan" = 1 ]; then
@@ -225,8 +251,7 @@ legacy_move() {
     stage "Moving the files to this version's places"
     for p in "$lg_maiad" "$lg_maiad_conf" "$lg_maia_conf" "$lg_scripts" "$lg_templates"; do
         [ -n "$p" ] || continue
-        mkdir -p "$backup/files$(dirname "$p")"
-        cp -Rp "$p" "$backup/files$p"
+        keep_all "$p"
         [ -d "$p" ] && echo "$p" >>"$backup/dirs.txt"
     done
     # each moves; the old place becomes a link
@@ -237,7 +262,12 @@ legacy_move() {
         if [ -d "$1" ]; then
             make_dirs "$2"
         elif [ ! -e "$2" ]; then
-            cp -p "$1" "$2" && echo "$2" >>"$backup/new.txt"
+            if ! { cp -p "$1" "$2" && cmp -s "$1" "$2"; }; then
+                rm -f "$2"
+                fail "$1 could not be copied to $2, so it stays where it is$(room_says "$2")"
+                exit 1
+            fi
+            echo "$2" >>"$backup/new.txt"
         fi
         rm -rf "$1"
         ln -s "$2" "$1" && echo "$1" >>"$backup/new.txt"
@@ -257,6 +287,9 @@ legacy_move() {
         move_to "$lg_templates" "$templates_dir"
     fi
     move_to "$lg_scripts" "$scripts_dir"
+    # what is the site's own in them (upgrade/own-files.sh)
+    own_carry templates "$backup/files$lg_templates" "$templates_dir" "$lg_templates"
+    own_carry scripts "$backup/files$lg_scripts" "$scripts_dir" "$lg_scripts"
     return 0
 }
 

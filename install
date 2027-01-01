@@ -4,40 +4,53 @@
 # host already, the installer upgrades it instead (upgrade/maia-upgrade.sh,
 # see docs/upgrade.txt).
 #
-#   ./install          runs the installer for this system
-#   ./install --fresh  runs it with --fresh: starts over instead of upgrading
-#                      what is installed here (see docs/upgrade.txt)
-#   ./install -n       only says which installer that is
+#   ./install            runs the installer for this system
+#   ./install --help     what it can do, and --help TOPIC the details: plain
+#                        text or menus, an unattended install, a check of what
+#                        is installed, the maintenance jobs, and --rescue, which
+#                        starts over instead of upgrading what is installed here
+#   ./install --import you@web1 you@mx1   a new host takes over an earlier Maia,
+#                        from its old hosts, or from a folder with the files that
+#                        maia-export wrote there; --import-save only fetches them
+#   ./install --import-db   copies the old one's database into the new one's
+#   ./install --sa-add-channel=kam   more rules for SpamAssassin: on a host
+#                        that has Maia, it adds them and stops
+#   ./install -n         only says which installer that is
+#
+# The options are read in frontend/options.sh, for the installers too:
+# they take the same ones, and ./install hands them on.
 #
 # The installer is installers/ID.sh or installers/ID-VERSION.sh, from ID and
 # the major version in /etc/os-release (debian-13.sh, freebsd-15.sh,
 # arch.sh), or from uname on a system without that file. An unattended
-# install (MAIA_INSTALL_UNATTENDED=1, with installer.tmpl) goes through it
-# the same way.
+# install (--unattended or MAIA_INSTALL_UNATTENDED=1, with installer.tmpl)
+# goes through it the same way.
 
+# (where it was called from: a path given to --import is meant from there)
+MAIA_INSTALL_FROM=$PWD
+export MAIA_INSTALL_FROM
 cd "$(dirname "$0")" || exit 1
 
-fresh=
-case "${1:-}" in
--n) only_say=1 ;;
-"") only_say=0 ;;
---fresh) only_say=0; fresh=--fresh ;;
-*) echo "usage: ./install [-n | --fresh]" >&2; exit 2 ;;
+. ./frontend/options.sh
+options_read "$@" || exit 2
+case "$opt_do" in
+help) options_help; exit 0 ;;
+show-roles | check | cron | import-save | import-db) options_do; exit $? ;;
+sa-channels)
+    # (on a host that has no Maia yet: an install, with them)
+    options_do
+    done=$?
+    [ "$opt_do" = install ] || exit "$done"
+    only_say=0
+    ;;
+which) only_say=1 ;;
+*) only_say=0 ;;
 esac
 
-# this system
-id=; ver=; name=
-if [ -r /etc/os-release ]; then
-    id=$(. /etc/os-release; echo "${ID:-}")
-    ver=$(. /etc/os-release; echo "${VERSION_ID:-}")
-    name=$(. /etc/os-release; echo "${PRETTY_NAME:-}")
-fi
-if [ -z "$id" ]; then
-    id=$(uname -s | tr '[:upper:]' '[:lower:]')
-    ver=$(uname -r)
-fi
-major=${ver%%[.-]*}
-[ -n "$name" ] || name="$id $ver"
+# this system (frontend/releases.sh)
+. ./frontend/releases.sh
+release_here
+id=$rel_id; major=$rel_major; name=$rel_name
 
 installer=
 for f in "installers/$id.sh" "installers/$id-$major.sh"; do
@@ -48,6 +61,15 @@ for f in "installers/$id.sh" "installers/$id-$major.sh"; do
 done
 
 if [ -z "$installer" ]; then
+    # one that had an installer once, or would need to be newer
+    case "$rel_state" in
+    past | old)
+        release_say install
+        echo
+        echo "Nothing was installed, and nothing changed."
+        exit 1
+        ;;
+    esac
     echo "There is no installer here for this system, $name."
     others=$(ls installers/"$id"-*.sh 2>/dev/null)
     if [ -n "$id" ] && [ -n "$others" ]; then
@@ -65,10 +87,14 @@ if [ "$only_say" = 1 ]; then
     echo "This system is $name. Its installer is $installer:"
     echo
     echo "  sh $installer"
+    if [ -n "$rel_state" ]; then
+        echo
+        release_say install
+    fi
     exit 0
 fi
 
-echo "This system is $name: running $installer${fresh:+ $fresh}"
+echo "This system is $name: running $installer${*:+ $*}"
 echo "(all it shows is kept in install.log too)"
 echo
 
@@ -82,8 +108,19 @@ if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
     export MAIA_COLOR
 fi
 work=$(mktemp -d) || exit 1
+# A long step that says a lot shows one line of progress on the terminal
+# instead (quietly, in installer-lib.sh), and puts what it said in the log
+# itself: MAIA_INSTALL_LOG is that file, which tee adds to for the same
+# reason (-a), and MAIA_INSTALL_TTY says that a terminal shows all this.
+: >"$work/log"
+MAIA_INSTALL_LOG=$work/log
+export MAIA_INSTALL_LOG
+if [ -t 1 ]; then
+    MAIA_INSTALL_TTY=1
+    export MAIA_INSTALL_TTY
+fi
 trap ':' INT
-{ sh "$installer" $fresh 2>&1; echo $? >"$work/status"; } | tee "$work/log"
+{ sh "$installer" "$@" 2>&1; echo $? >"$work/status"; } | tee -a "$work/log"
 trap - INT
 status=$(cat "$work/status" 2>/dev/null)
 esc=$(printf '\033')

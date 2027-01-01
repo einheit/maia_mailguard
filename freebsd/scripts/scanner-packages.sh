@@ -9,6 +9,11 @@
 # Both database drivers are installed, so maiad and the scripts work with a
 # MySQL, MariaDB or PostgreSQL database; no database server is.
 
+# (sa_no_package)
+. ./frontend/sa-pin.sh
+# (mail_dmarc_install)
+. ./frontend/mail-dmarc.sh
+
 install_scanner_packages() {
   stage "Installing the Perl modules and SpamAssassin"
   pkg install -y p5-Template-Toolkit p5-Archive-Zip \
@@ -21,11 +26,24 @@ install_scanner_packages() {
     p5-MIME-Base64 p5-MIME-Tools p5-Mail-DKIM p5-Mail-SPF \
     p5-NetAddr-IP p5-Net-SSLeay p5-Net-Server p5-NetAddr-IP \
     p5-Net-CIDR-Lite p5-Net-DNS p5-forks p5-Unix-Syslog \
-    p5-Text-CSV spamassassin razor-agents p5-App-cpanminus
+    p5-Text-CSV razor-agents p5-App-cpanminus
+  # (not beside SpamAssassin's own release, where that is installed in the
+  # package's place: frontend/sa-source.sh)
+  sa_no_package || pkg install -y spamassassin
+  # gpg, with which sa-update checks the rules it fetches, and Encode::Detect:
+  # that package brings both, but Maia's SpamAssassin needs them without it
+  pkg install -y gnupg p5-Encode-Detect
+  # for SpamAssassin's DMARC checks
+  mail_dmarc_install
+  # and its Razor checks, with razor-agents (frontend/sa-plugins.sh)
+  sa_razor_on
 
   # needed for maiadbtool
-  cpanm Net/LDAP/LDIF.pm
+  cpan_modules Net/LDAP/LDIF.pm
 
+  # (a host with the maintenance jobs and no scanner has Maia's scripts, and
+  # needs no more than the above: has_part, installer-lib.sh)
+  has_part scan || return 0
   stage "Installing maiad's helper programs"
   # (Not lha: 7-Zip unpacks LHA archives, as maiad prefers)
   pkg install -y arc arj lzop nomarch rar unrar \
@@ -37,7 +55,7 @@ install_scanner_packages() {
   pkg install -y clamav
   # the virus signatures, unless ClamAV has them already
   if ! ls /var/db/clamav/main.c[vl]d >/dev/null 2>&1; then
-    freshclam
+    quietly "ClamAV's signatures (freshclam)" freshclam
   fi
   sigtool -V
 }

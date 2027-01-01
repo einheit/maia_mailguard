@@ -10,6 +10,11 @@
 # Read from the top of the source tree, after installer-lib.sh, with
 # linux/scripts in PATH.
 
+# (sa_no_package)
+. ./frontend/sa-pin.sh
+# (mail_dmarc_install)
+. ./frontend/mail-dmarc.sh
+
 install_scanner_packages() {
   stage "Installing packages"
 
@@ -30,8 +35,11 @@ install_scanner_packages() {
   perl-unix-syslog \
   perl-net-dns \
   perl-template-toolkit \
-  spamassassin \
   cpanminus
+
+  # (not beside SpamAssassin's own release, where that is installed in the
+  # package's place: frontend/sa-source.sh)
+  sa_no_package || pacman -S --noconfirm --needed spamassassin
 
   # are these  equivalent to Debian's libnet-ldap-perl?
   # perl-ldap
@@ -42,17 +50,21 @@ install_scanner_packages() {
   # non-interactive cpan installs
   #
 
-  cpanm LWP
-  cpanm forks
-  cpanm IP::Country::Fast
-  # for SpamAssassin's optional RelayCountry plugin, which reads MaxMind's
-  # GeoIP2 (GeoLite2) databases with it
-  cpanm GeoIP2
-  cpanm Net::LDAP::LDIF
-  cpanm Crypt::Blowfish
-  cpanm Crypt/CBC.pm 
-  cpanm Razor2::Client::Agent
-  cpanm Encode::Detect
+  # (GeoIP2: for SpamAssassin's optional RelayCountry plugin, which reads
+  # MaxMind's GeoIP2 (GeoLite2) databases with it)
+  cpan_modules \
+    LWP \
+    forks \
+    IP::Country::Fast \
+    GeoIP2 \
+    Net::LDAP::LDIF \
+    Crypt::Blowfish \
+    Crypt/CBC.pm \
+    Razor2::Client::Agent \
+    Encode::Detect
+
+  # for SpamAssassin's DMARC checks
+  mail_dmarc_install
 }
 
 install_web_packages() {

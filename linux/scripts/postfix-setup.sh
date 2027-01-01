@@ -6,8 +6,8 @@
 #
 #   postfix-setup.sh --web-only
 #
-# for a host that has the web interface alone (installers/
-# debian-13-web-only.sh): no maiad is there to hand mail to, so there is no
+# for a host that has the web interface alone (PARTS=web in installer.tmpl;
+# has_part, installer-lib.sh): no maiad is there to hand mail to, so there is no
 # content_filter, and Postfix listens on this host only, for the mail it
 # sends. The web interface sends its own mail through 127.0.0.1:10025 (its
 # smtp_server and smtp_port), which is kept.
@@ -93,3 +93,5 @@ if [ $web_only = 0 ]; then
 fi
 
 # the calling script needs to restart postfix after this returns
+# (what stopped it has ended it above)
+exit 0

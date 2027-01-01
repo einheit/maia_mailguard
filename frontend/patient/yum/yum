@@ -1,0 +1,3 @@
+#!/bin/sh
+# yum, with patience: see frontend/patient.sh
+exec sh "$(dirname "$0")/../../patient.sh" yum "$@"

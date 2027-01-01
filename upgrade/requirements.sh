@@ -15,6 +15,9 @@
 # installer-lib.sh); run by itself, the one /etc/os-release names. A system
 # without one gets the list of what is missing.
 
+# (mail_dmarc_here, mail_dmarc_install)
+. ./frontend/mail-dmarc.sh
+
 # packages_find: which installer's package lines this system has. Sets
 # pk_name (debian-12, freebsd-15, ...), pk_scan and pk_web (1 when its
 # install_scanner_packages and install_web_packages are there), and
@@ -93,7 +96,7 @@ scan_missing() {
     sed "s|$conf_dir/maia.conf|$_conf|g" "$scripts_src/configtest.pl" >"$tmp/configtest.pl"
     # (stopped after 45 seconds, as at the end of the upgrade)
     _ct=0
-    timeout 45 perl "$tmp/configtest.pl" </dev/null >"$tmp/configtest-before" 2>&1 || _ct=$?
+    behind "Looking at what maiad and the scripts need" timeout 45 perl "$tmp/configtest.pl" >"$tmp/configtest-before" 2>&1 || _ct=$?
     if [ "$_ct" = 124 ]; then
         warn "configtest.pl did not finish in 45 seconds, so it was stopped: what it"
         warn "had not checked yet is not listed below"
@@ -115,7 +118,15 @@ scan_missing() {
             && grep -q '^Razor2::Client::Agent .*NOT INSTALLED' "$tmp/configtest-before"; then
         echo "Razor2::Client::Agent: NOT INSTALLED (SpamAssassin's Razor checks need it; built from CPAN)" >>"$tmp/scan-missing"
     fi
+    [ "${sa_do:-}" = again ] && scan_missing_but_sa
     return 0
+}
+
+# scan_missing_but_sa: SpamAssassin is taken off that list: the upgrade
+# installs its release again, for a newer Perl (sa_do), and no package of it
+scan_missing_but_sa() {
+    sed '/^Mail::SpamAssassin  *:/d' "$tmp/scan-missing" >"$tmp/scan-missing.new"
+    mv "$tmp/scan-missing.new" "$tmp/scan-missing"
 }
 
 # php_cli: whether PHP's command line is here; sets php_bin (OpenBSD names
@@ -128,6 +139,12 @@ php_cli() {
     php_bin=php
     return 1
 }
+
+# (web_missing's, below: the page, run in its folder)
+web_check_run() (
+    # shellcheck disable=SC2086
+    cd "$tmp/web-check/admin" && "$php_bin" $_ip configtest.php
+)
 
 # web_missing CONFIG: what the web interface needs that is missing, by this
 # version's admin/configtest.php run with PHP's command line on CONFIG; in
@@ -149,8 +166,7 @@ web_missing() {
         [ -d "$_pd" ] || _pd=/usr/local/share/pear
         _ip="-d include_path=.:/var/www$_pd:/var/www/maia-php"
     fi
-    # shellcheck disable=SC2086
-    ( cd "$tmp/web-check/admin" && "$php_bin" $_ip configtest.php ) >"$tmp/web-check.html" 2>&1
+    behind "Looking at what the web interface needs" web_check_run >"$tmp/web-check.html" 2>&1
     {
         # a PHP error stops it: that is missing too
         grep -i -e 'Fatal error' -e 'Uncaught' "$tmp/web-check.html" | head -n 1 | sed 's/<[^>]*>//g'
@@ -203,6 +219,12 @@ web_restart() {
     return 0
 }
 
+# (pkg_plan's, below: one of the functions, with that pkg alone in PATH)
+pkg_plan_run() (
+    PATH=$tmp/dry
+    "$1"
+)
+
 # pkg_plan FUNCTION...: what the package lines in these functions would have
 # pkg do, without doing it. Each "pkg install" in them is run as "pkg install
 # -n" (pkg's dry run); nothing else in them runs, as PATH has only that pkg
@@ -224,7 +246,7 @@ PKG
     chmod 755 "$tmp/dry/pkg"
     : >"$tmp/pkg-plan"
     for _f in "$@"; do
-        ( PATH=$tmp/dry; "$_f" ) >/dev/null 2>&1
+        behind "Asking pkg what it would change" pkg_plan_run "$_f" >/dev/null 2>&1
     done
     pkg_removes=$(awk '/to be REMOVED:/ { r = 1; next }
                        r && /^[ \t]+[^ \t]/ { sub(/^[ \t]+/, ""); sub(/:.*/, ""); print; next }
@@ -259,9 +281,12 @@ pkg_verdict() {
     if [ -n "$_locked" ] && [ "$pkg_unlock_ok" = 0 ]; then
         warn "These packages are locked (pkg lock), and pkg install would not go on with them locked:"
         echo "$_locked" | sed 's/^/  /'
-        echo "pkg install would refuse the whole package line (it asks for them, or would"
-        echo "have to change them). The upgrade can unlock them for the install and lock"
-        echo "them again right after, at the versions they have then."
+        {
+            echo "pkg install would refuse the whole package line (it asks for them, or would"
+            echo "have to change them). The upgrade can unlock them for the install and lock"
+            echo "them again right after, at the versions they have then."
+        } >"$tmp/finding"
+        [ "$UNATTENDED" != 1 ] && [ "$up_menus" = 1 ] || cat "$tmp/finding"
         if [ "$UNATTENDED" = 1 ]; then
             if in_tmpl UPGRADE_UNLOCK; then
                 pkg_unlock_ok=1
@@ -271,6 +296,12 @@ pkg_verdict() {
                 fail "locked again (see docs/upgrade.txt), or unlock them yourself"
                 exit 1
             fi
+        elif [ "$up_menus" = 1 ]; then
+            { echo "These packages are locked (pkg lock), and pkg install would not go on with them locked:"
+              echo "$_locked" | sed 's/^/  /'; echo; } >"$tmp/finding-above"
+            question yes "Locked packages" "Unlock them for the install, and lock them again afterwards?" "Unlock" "Stop here" \
+                || { fail "stopped: $1."; exit 1; }
+            pkg_unlock_ok=1
         else
             ask "Unlock them for the install and lock them again afterwards (Enter), or stop here (s)?"
             read -r answer || answer=

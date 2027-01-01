@@ -1,8 +1,9 @@
 Unattended install on FreeBSD
 =============================
 
-installers/freebsd-14.sh and installers/freebsd-15.sh ask a few questions
-and then wait for Enter before they start. They can also run without
+installers/freebsd-14.sh and installers/freebsd-15.sh ask their questions,
+show a summary, and start once that is answered with yes (see
+installer-questions.txt). They can also run without
 anyone at the terminal: for a scripted install, for building a jail, or
 for an automated test.
 
@@ -32,12 +33,26 @@ How
    DBSERVER  the database server; localhost with DB_INSTALL
    DBUSER    the database account Maia uses
    DBNAME    the database
-   MAIAPASS  that account's password
+   MAIAPASS  that account's password: any characters but spaces, written as
+             they are, with no quotes around them
    WEBSRV    the name the web interface is reached at
 
    DB_INSTALL, a line by itself, installs a database server on this
-   machine and creates the database. Leave the line out when the
-   database is on another server.
+   machine and creates the database: DBNAME, with the account DBUSER and
+   Maia's tables. A database or an account of that name that is there
+   already stays as it is, and is used where it fits. Leave the line out
+   when the database is on another server.
+   ROOTPASS, where a MySQL server is here already whose root has a
+   password, gives it. (Or it is in root's own ~/.my.cnf.)
+
+   PARTS, which the installer's questions write, names the parts on this
+   host: database, mx, scan, web, cron. PARTS=mx scan installs the mail
+   server and its scanner without the web interface, PARTS=web the web
+   interface alone, and cron with either adds the maintenance jobs, which
+   one host only runs (see installer-questions.txt, cronjob.txt). It can be
+   left out, for a host with the mail server, the scanner and the web
+   interface, which gets the maintenance jobs too when it has DB_INSTALL;
+   when it is there, it has to agree with DB_INSTALL.
 
    For a database on another server, two more lines can be given:
 
@@ -56,11 +71,13 @@ How
    that is set up after the install (configtest.pl checks it then).
 
    Once the details reach it, the installer checks that the database has
-   Maia's tables. When it has none of them, the installer asks whether to
-   load them (files/maia-mysql-linux.sql, files/maia-mysql-freebsd.sql
-   or files/maia-pgsql.sql), and stops if the answer is no; unattended,
-   it loads them only when installer.tmpl has a line DB_LOAD_TABLES=yes,
-   and stops otherwise. A database with some of Maia's tables but not all
+   Maia's tables. When it has none of them, it loads them
+   (files/maia-mysql-linux.sql, files/maia-mysql-freebsd.sql or
+   files/maia-pgsql.sql) when installer.tmpl has a line
+   DB_LOAD_TABLES=yes, which the installer's questions write for a new
+   Maia Mailguard on a database server there is already. Without that
+   line it asks whether to load them, and stops if the answer is no;
+   unattended, it stops. A database with some of Maia's tables but not all
    of them stops the install: nothing is loaded over them. When the
    install stops there, nothing has been changed in the database.
 
@@ -69,17 +86,27 @@ How
    MAILDOMAIN  the domain this server takes mail for; DOMAIN when the
                line is left out
    DELIVERY    local: to mailboxes on this host, its system accounts,
-               with Dovecot for IMAP and POP3 and Postfix's port 587;
+               with Dovecot for IMAP and POP3 and Postfix's ports 587, 465;
                server: on to another mail server, which has the mailboxes
                (NEXTHOP); none: Postfix's routing is left as it is, for you
                to set (also when the line is left out)
    NEXTHOP     that mail server: its name or address, with :PORT when it
                is not 25
-   TLS_CERT    with DELIVERY=local, the certificate and its key for
-   TLS_KEY     Postfix and Dovecot, both or neither, which have to be there
-               already. Without them, the installer makes a certificate
+   TLS_CERT    the certificate and its key for the web interface's HTTPS and,
+   TLS_KEY     with DELIVERY=local, for Postfix and Dovecot: both or
+               neither, which have to be there already. Without them, the installer makes a certificate
                signed by itself, at tls/mail.crt and tls/mail.key in Maia's
                configuration folder, for you to replace with a real one.
+   WEB_HTTPS   no: the web interface has http alone. Without the line it has
+               HTTPS too, with the certificate above: see https.txt.
+   FILTER_LEVEL  what is stopped in the mail domain's mail, and kept in the
+               quarantine: one of the web interface's protection levels.
+               off: nothing; low: viruses; medium: viruses, and spam from a
+               score of 7; high: viruses, spam from 5, banned attachments
+               and bad headers. Without the line it is medium, where the
+               install makes a new database (DB_INSTALL, or
+               DB_LOAD_TABLES=yes). It is for domains that the install adds:
+               one that Maia has already stays as it is
    MAIL_SETUP  with DELIVERY=local, where this host has a mail setup of its
                own (its own dovecot.conf, TLS certificate, delivery or
                submission service): keep, the default, which leaves them
@@ -90,6 +117,42 @@ How
                longer served once /maia is Maia's web interface: move
                moves it aside, to /usr/local/www/apache24/maia.moved;
                keep, the default, leaves it where it is.
+
+   SPAMASSASSIN  package: the system's package of SpamAssassin is kept.
+               Without the line, a patched SpamAssassin (the release that
+               files/spamassassin.pin names, with fixes that no release
+               has yet) is built and installed in the package's place, by
+               an unattended install and by an unattended upgrade. source: the
+               same, but an install stops where it cannot be downloaded or
+               built, instead of going on with the package. A package that
+               is locked (pkg lock, apt-mark hold) is replaced only with a
+               line UPGRADE_UNLOCK.
+               See spamassassin-source.txt.
+
+   SA_CHANNELS  rules for SpamAssassin from channels that others publish,
+               with a space between: kam for the KAM rules, or a publisher's
+               channel file by its full path (sa-channels.txt)
+
+   IMPORT      an earlier Maia's settings, for a new host: the folder with the
+               files that maia-export wrote on the old hosts, or such a file;
+               or logins on the old hosts, with a space between, where ssh
+               and sudo ask for nothing: you@web1 you@mx1.
+   IMPORT_FIRST  HOST: the old host that counts, where two of them have the
+               same part of Maia, set up differently.
+   IMPORT_DOMAINS  yes: the domains that the old mail servers took mail for,
+               and that Maia's database does not have, are added to it, each
+               with where its mail went. See import.txt.
+   IMPORT_DB   copy: what the old Maia's database holds is copied into the
+               one that the lines above name; through ssh to an old host
+               that IMPORT names, where its server does not let this one in.
+               keep: they name the old one itself. later: neither, ./install
+               --import-db copies it.
+   IMPORT_DB_FROM  dump: copied from the dump that maia-export --dump wrote,
+               and not from the old database's server.
+   UPGRADE_DB  for a database that has an older Maia's layout already: it is
+               brought up to date where it is, after a dump into
+               /var/backups. Without the line the install stops there.
+               UPGRADE_DB=nodump goes on where no dump can be made.
 
    With DELIVERY=local or server, Postfix reads the domains it takes mail
    for, and where each one's mail goes, from Maia's database, and the
@@ -108,13 +171,20 @@ How
 
      MAIA_INSTALL_UNATTENDED=1 sh installers/freebsd-15.sh
 
+   The option --unattended does the same: ./install --unattended, or
+   sh installers/freebsd-15.sh --unattended.
+
 What is different
 -----------------
 
-- No question is asked and nothing waits for Enter.
+- No question is asked, and no summary waits for its yes.
 - Where the interactive install reports a problem and waits for Enter
   before going on, the unattended install stops with a non-zero exit
-  status.
+  status. Run again, it says that the last one did not finish, and starts it
+  again (see "An install that did not finish" in upgrade.txt).
+- At its end it looks over what it installed (./install --check, check.txt).
+  When something does not work, it says what, last of all, and the exit
+  status is 1. A status of 0 means that no problem was found.
 - The output has no colours (see below).
 
 Without MAIA_INSTALL_UNATTENDED=1 the installers behave as before.
@@ -129,13 +199,30 @@ otherwise it stops having changed nothing. It uses the roles it finds (scan, web
 ROLES= gives them, and leaves an unused web interface from before 1.05
 where it is, unless there is a line OLD_WEB=move or
 OLD_WEB=upgrade. What this version needs that is missing is installed.
+The configuration files are brought up to date ("The configuration files" in
+upgrade.txt), unless there is a line UPGRADE_CONF=no. Accounts with short names
+keep them, unless there is a line MIGRATE_ACCOUNT_NAMES=yes
+(account-names.txt).
 
-To install as on a new host instead, the installer takes --fresh (or
-MAIA_INSTALL_FRESH=1): what Maia has here is moved aside and its database
-dropped. Clearing the database server itself, when it cannot be used as it
-is (MariaDB's packages among them), needs MAIA_INSTALL_FRESH_DBSERVER=erase
-too, and MAIA_INSTALL_FRESH_DUMP=1 dumps Maia's database first. See
-"Starting over" in upgrade.txt.
+For rescue mode instead, the installer takes --rescue (or
+MAIA_INSTALL_RESCUE=1): Maia's folders move aside, and so do the settings of
+Postfix, Dovecot, ClamAV and SpamAssassin, whose packages are removed, and
+installed as on a new host, and the installer's cron jobs. Maia's database
+on this host is kept while it is in order, and the new install uses it: with
+DB_INSTALL in installer.tmpl, --rescue writes the database there and its
+login into installer.tmpl in its place, with DB_KEPT=yes.
+MAIA_INSTALL_RESCUE_MAIADB=wipe has it dropped, and made anew with
+installer.tmpl's own; so does a database that is not in order. If a package
+cannot be downloaded first,
+nothing changes; if one cannot be removed or installed, --rescue stops
+there, and the same command again goes on from it. MAIA_INSTALL_RESCUE_KEEP
+names what to leave alone (MAIA_INSTALL_RESCUE_KEEP="postfix dovecot"),
+MAIA_INSTALL_RESCUE_APACHE=1 adds the web server's settings, and
+MAIA_INSTALL_RESCUE_DUMP=1 dumps Maia's database first. Starting the
+database server itself over, when it cannot be used as it is, needs
+MAIA_INSTALL_RESCUE_DBSERVER=erase too. Packages that are locked (pkg lock)
+and in the way need a line UPGRADE_UNLOCK in installer.tmpl, as they do for
+a new install and for the upgrade. See "Rescue mode" in upgrade.txt.
 
 Colours
 -------

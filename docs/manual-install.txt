@@ -45,6 +45,7 @@ forks
 Geo::IP
 IP::Country::Fast
 LDAP
+Mail::DMARC
 Net::Server
 Net::DNS-Nameserver
 Net::CIDR::Lite
@@ -163,7 +164,7 @@ If clamd doesn't start, or dies quickly, run it by hand to check for
 error messages. If there are no errors evident, it could be that you're
 seeing a problem with systemd. In that case, clamd can be started from rc.local
 
-$ cp clamav.cf sanesecurity.cf /etc/mail/spamassassin/
+$ cp clamav.cf sanesecurity.cf kam_maia_scores.cf /etc/mail/spamassassin/
 
 Once that is all running, you can test what's insstalled so far with:
 

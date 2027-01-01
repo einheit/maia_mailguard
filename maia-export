@@ -1,0 +1,1076 @@
+#!/bin/sh
+# maia-export
+#
+# Run on an old host of Maia Mailguard's: packs what this host's part of Maia
+# is configured with into one file, for a new host: for ./install --import of
+# Maia Mailguard itself, or ./maia-setup --import of its Docker containers.
+# It looks around, says what this host seems to do for Maia, and asks whether
+# that is right. Nothing on this host is changed; the one file is all it writes.
+#
+# Maia Mailguard's own installer fetches it by itself, over ssh:
+#
+#   ./install --import you@old-host you@other-old-host
+#
+# Otherwise it is taken there by hand, as old hosts can rarely fetch it. From
+# where this file is:
+#
+#   scp maia-export root@old-host:
+#   ssh -t root@old-host sh maia-export
+#   scp 'root@old-host:maia-export-*.tar.gz' .
+#
+# Run it on every old host or jail that has a part of Maia, put all the files
+# into one folder on the new host, and give --import that folder. In a FreeBSD
+# jail that has no ssh server, ./install --import you@host/JAIL runs it. By
+# hand, on the jail's host (jls says where the jail's folder is):
+#
+#   cp maia-export /jails/JAIL/root/
+#   jexec JAIL sh /root/maia-export --out /root
+#
+#   sh maia-export                ask
+#   sh maia-export --show         say what it finds, and write nothing
+#   sh maia-export --yes          do not ask: go by what is found
+#
+#   --parts LIST       what this host does, without asking: of scan, mx, web,
+#                      cron and database, separated by commas
+#   --maiad-conf FILE  the filter's configuration (maiad.conf, amavisd.conf)
+#   --maia-conf FILE   the scripts' configuration (maia.conf)
+#   --web DIR          the web interface's folder
+#   --dump, --no-dump  with a dump of the database, or without, without asking
+#   --out DIR          where the file goes (default: the current folder)
+#   --stdout           the file goes to standard output, and nothing is written
+#                      here; what is said goes to standard error
+#   --owner UID        the file belongs to that user afterwards, and what comes
+#                      next is not said (./install --import you@old-host)
+#
+# Its status is 0 when the file was written, 3 when nothing of Maia's was found
+# here, and 1 when something else went wrong.
+#
+# What goes in, for the parts that are here:
+#   scan      maiad.conf or amavisd.conf, SpamAssassin's folder
+#   mx        Postfix's main.cf and master.cf, and the maps they name; where it
+#             asks a database for its domains and routes, a list of them
+#   web       config.php
+#   cron      maia.conf, the mail templates, SpamAssassin's folder, and the
+#             lines of crontabs that run Maia's scripts
+#   database  how the database server can be reached; a dump, if you want one
+# and the key of mail stored encrypted, and the versions of things. The file
+# holds passwords: it is for root only, and should stay that way.
+
+# It is written for shells and tools of about 2008 and later: no local
+# variables, no [[:classes:]] (mawk 1.3.3), no sed -E, no mktemp options; and
+# for the BSDs' as well: grep -E wherever one of several words will do.
+#
+# The original is in Maia Mailguard's repository; maiamailguard-docker has a
+# copy, which has to stay the same.
+set -u
+LC_ALL=C
+export LC_ALL
+umask 077
+PATH=$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin:/usr/bin:/bin:/usr/pkg/sbin:/usr/pkg/bin:/usr/local/pgsql/bin:/usr/local/mysql/bin
+export PATH
+export_format=1
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf '%s\n' "$*" >&2; }
+die()  { warn "maia-export: $*"; exit 1; }
+tab=$(printf '\t')
+
+# The tests lay out an old host in a folder: MAIA_EXPORT_ROOT goes before every
+# path looked at, MAIA_EXPORT_PS names a file in place of what ps says, and
+# MAIA_EXPORT_HOST is the host's name. Databases are not asked then, unless
+# MAIA_EXPORT_ASK is set.
+R=${MAIA_EXPORT_ROOT:-}
+processes() {
+    if [ -n "${MAIA_EXPORT_PS:-}" ]; then cat "$MAIA_EXPORT_PS"
+    elif [ "$(sysctl -n security.jail.jailed 2>/dev/null)" = 0 ]; then
+        # (FreeBSD's shows what runs in this host's jails too, with a J in its
+        # state: that is not this host's)
+        ps axww | awk '$3 !~ /J/'
+    else ps axww 2>/dev/null || ps -ef; fi
+}
+
+# --------------------------------------------------------------------------
+# Command line
+# --------------------------------------------------------------------------
+want_yes=0 want_show=0 want_parts="" want_dump=ask out_dir=$PWD want_stdout=0 owner=""
+scan_conf="" maia_conf="" web_dir=""
+needs() { [ "$2" -ge 2 ] || die "$1 needs a value (see --help)"; }
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --yes) want_yes=1 ;;
+        --show) want_show=1 ;;
+        --dump) want_dump=yes ;;
+        --no-dump) want_dump=no ;;
+        --parts) needs "$1" "$#"; want_parts=$2; shift ;;
+        --parts=*) want_parts=${1#--parts=} ;;
+        --maiad-conf) needs "$1" "$#"; scan_conf=$2; shift ;;
+        --maiad-conf=*) scan_conf=${1#--maiad-conf=} ;;
+        --maia-conf) needs "$1" "$#"; maia_conf=$2; shift ;;
+        --maia-conf=*) maia_conf=${1#--maia-conf=} ;;
+        --web) needs "$1" "$#"; web_dir=$2; shift ;;
+        --web=*) web_dir=${1#--web=} ;;
+        --out) needs "$1" "$#"; out_dir=$2; shift ;;
+        --out=*) out_dir=${1#--out=} ;;
+        --stdout) want_stdout=1 ;;
+        --owner) needs "$1" "$#"; owner=$2; shift ;;
+        --owner=*) owner=${1#--owner=} ;;
+        -h | --help) sed -n '2,/^$/p' "$0" | sed -e '/^$/d' -e 's/^# \{0,1\}//'; exit 0 ;;
+        *) die "unknown option '$1' (see --help)" ;;
+    esac
+    shift
+done
+case "$owner" in *[!0-9]*) die "--owner takes a user's number" ;; esac
+if [ "$want_stdout" = 1 ]; then
+    if [ -t 1 ]; then die "--stdout: standard output is the terminal; send it to a file or through a pipe"; fi
+    exec 3>&1 1>&2
+fi
+[ -d "$out_dir" ] || die "--out: there is no folder $out_dir"
+out_dir=$(cd "$out_dir" && pwd)
+for file in "$scan_conf" "$maia_conf"; do
+    [ -z "$file" ] || [ -f "$R$file" ] || die "there is no file $file"
+done
+web_dir=${web_dir%/config.php}
+[ -z "$web_dir" ] || [ -f "$R$web_dir/config.php" ] || die "--web: there is no config.php in $web_dir"
+case "$(id -u)" in
+    0) ;;
+    *) [ -n "$R" ] || die "run it as root: the files it is to pack are not readable for everyone" ;;
+esac
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/maia-export.XXXXXX") || die "could not make a temporary folder"
+trap 'rm -rf "$work"' 0
+trap 'exit 1' 1 2 15
+[ "$want_stdout" = 0 ] || out_dir=$work
+
+# --------------------------------------------------------------------------
+# Looking around
+# --------------------------------------------------------------------------
+# is_maia FILE: does it name Maia? amavisd-new by itself has files of the same
+# names.
+is_maia() { [ -f "$R$1" ] && grep -i maia "$R$1" >/dev/null 2>&1; }
+# setting FILE NAME: a plain value that a line of Perl or PHP gives it.
+setting() {
+    sed -n "s/^[ $tab]*\\\$$2[ $tab]*=[ $tab]*[\"']\\{0,1\\}\\([^\"';]*\\)[\"']\\{0,1\\}[ $tab]*;.*/\\1/p" "$R$1" 2>/dev/null | tail -n 1
+}
+# words FILE: the words of a script or configuration file that are paths.
+path_words() { sed 's/^[ 	]*#.*//' "$1" 2>/dev/null | tr ' 	"=;,()<>&|\047' '\n\n\n\n\n\n\n\n\n\n\n\n\n' | grep '^/'; }
+# first_word TEXT
+first_word() { set -- $1; printf '%s' "${1:-}"; }
+
+host=${MAIA_EXPORT_HOST:-$(hostname 2>/dev/null || uname -n)}
+case "$host" in
+    *.*) ;;
+    *) full=$(hostname -f 2>/dev/null) && case "$full" in *.*) host=$full ;; esac ;;
+esac
+host=$(printf '%s' "$host" | tr -c 'A-Za-z0-9.-' '-')
+
+system=$(uname -sr)
+if [ -r "$R/etc/os-release" ]; then
+    system=$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$R/etc/os-release" | head -n 1)
+elif [ -r "$R/etc/redhat-release" ]; then
+    system=$(head -n 1 "$R/etc/redhat-release")
+elif [ -r "$R/etc/debian_version" ]; then
+    system="Debian $(head -n 1 "$R/etc/debian_version")"
+fi
+
+processes >"$work/ps"
+# runs WORDS: is one of these (an extended regular expression) among the programs
+# that run?
+runs() { grep -v -E 'maia-export|grep' "$work/ps" | grep -E "$1" >/dev/null; }
+# boots WORDS: is one of these (an extended regular expression) set to start
+# at boot? By links in rc?.d or of systemd's; or by a line in rc.conf: of
+# FreeBSD (maiad_enable="YES"), NetBSD (maiad=YES) or OpenBSD (pkg_scripts).
+boots() {
+    {
+        ls "$R"/etc/rc[2345].d "$R"/etc/rc.d/rc[2345].d 2>/dev/null | grep '^S[0-9]'
+        ls "$R"/etc/systemd/system/*.wants 2>/dev/null | grep '\.service$'
+        sed -n 's/^[ 	]*\([A-Za-z0-9_]*\)_enable=["'"'"']*[Yy].*/\1/p' "$R/etc/rc.conf" "$R/etc/rc.conf.local" 2>/dev/null
+        sed -n 's/^[ 	]*\([A-Za-z0-9_]*\)=["'"'"']*[Yy][Ee][Ss].*/\1/p' "$R/etc/rc.conf" 2>/dev/null
+        sed -n 's/^[ 	]*pkg_scripts=//p' "$R/etc/rc.conf.local" 2>/dev/null
+    } | grep -E "$1" >/dev/null
+}
+
+# --- the filter
+# What starts it names its configuration; else the usual places.
+starters() {
+    for f in "$R"/etc/init.d/* "$R"/etc/rc.d/* "$R"/etc/rc.d/init.d/* "$R"/usr/local/etc/rc.d/* "$R"/usr/pkg/etc/rc.d/* \
+            "$R"/etc/default/* "$R"/etc/sysconfig/* "$R"/etc/systemd/system/*.service "$R"/lib/systemd/system/*.service \
+            "$R"/usr/lib/systemd/system/*.service "$R"/etc/rc.local; do
+        if [ -f "$f" ] && grep -i -E 'amavis|maia' "$f" >/dev/null 2>&1; then printf '%s\n' "$f"; fi
+    done
+}
+starters >"$work/starters"
+if [ -z "$scan_conf" ]; then
+    {
+        while IFS= read -r f; do path_words "$f" | grep -E '(amavisd|maiad)[^/]*\.conf$'; done <"$work/starters"
+        for f in /etc/maia/maiad.conf /etc/maia/amavisd.conf /etc/maiad.conf /etc/amavisd.conf /etc/amavisd/amavisd.conf \
+                /etc/amavis/amavisd.conf /usr/local/etc/maia-mailguard/maiad.conf /usr/local/etc/maia/maiad.conf \
+                /usr/local/etc/maiad.conf /usr/local/etc/amavisd.conf /usr/local/etc/maia/amavisd.conf \
+                /usr/pkg/etc/maiad.conf /usr/pkg/etc/amavisd.conf; do printf '%s\n' "$f"; done
+    } >"$work/confs"
+    while IFS= read -r f; do
+        if is_maia "$f"; then scan_conf=$f; break; fi
+    done <"$work/confs"
+fi
+has_scan=no why_scan="no maiad.conf or amavisd.conf of Maia's was found"
+if [ -n "$scan_conf" ]; then
+    if runs 'maiad|amavisd'; then
+        has_scan=yes why_scan="it runs, with $scan_conf"
+    elif boots 'maia|amavis'; then
+        has_scan=yes why_scan="set to start at boot, with $scan_conf; it does not run now"
+    else
+        why_scan="$scan_conf is here, but nothing runs or starts it"
+    fi
+fi
+
+# --- the maintenance scripts, and what runs them at set times
+scripts='process-quarantine|expire-quarantine-cache|stats-snapshot|send-quarantine-reminders|send-quarantine-digests|load-sa-rules|maiadbtool|expire_quarantine_cache|update-sa-rules'
+job_files() {
+    for f in "$R"/etc/crontab "$R"/etc/cron.d/* "$R"/usr/local/etc/cron.d/* "$R"/var/spool/cron/crontabs/* "$R"/var/spool/cron/* \
+            "$R"/var/cron/tabs/* "$R"/etc/cron.hourly/* "$R"/etc/cron.daily/* "$R"/etc/cron.weekly/* "$R"/etc/systemd/system/*.service; do
+        [ ! -f "$f" ] || printf '%s\n' "$f"
+    done
+}
+: >"$work/cron"
+job_files | while IFS= read -r f; do
+    where=${f#"$R"}
+    # ON or OFF (behind a #), the file, the line
+    sed 's/^[ 	]*//' "$f" 2>/dev/null | while IFS= read -r line; do
+        case "$line" in "#"*) state=off; line=$(printf '%s' "$line" | sed 's/^[# 	]*//') ;; *) state=on ;; esac
+        if printf '%s\n' "$line" | grep -E "$scripts" >/dev/null; then
+            # A comment that only talks about a script is no job.
+            if [ "$state" = off ]; then case "$line" in [0-9*@]*) ;; *) continue ;; esac; fi
+            printf '%s\t%s\t%s\n' "$state" "$where" "$line"
+            continue
+        fi
+        [ "$state" = on ] || continue
+        # A script of the site's own that runs Maia's.
+        for word in $(printf '%s\n' "$line" | tr ' 	;&|()<>' '\n\n\n\n\n\n\n\n\n' | grep '^/' | head -n 6); do
+            [ -f "$R$word" ] && [ "$(wc -c <"$R$word")" -lt 65536 ] && head -n 1 "$R$word" 2>/dev/null | grep '^#!' >/dev/null || continue
+            if grep -E "$scripts" "$R$word" >/dev/null 2>&1; then
+                printf 'on\t%s\t%s\n' "$where" "$line"
+                grep -E "$scripts" "$R$word" | sed 's/^[ 	]*//' | grep -v '^#' | while IFS= read -r inner; do
+                    printf 'on\t%s\t%s\n' "$word, which it runs" "$inner"
+                done
+            fi
+        done
+    done
+done >>"$work/cron"
+
+if [ -z "$maia_conf" ]; then
+    # The scripts name it, too.
+    {
+        awk -F '\t' '{ print $3 }' "$work/cron" | tr ' 	;&|()<>"\047' '\n\n\n\n\n\n\n\n\n\n\n' | grep '^/.*\.pl$' | sort -u | while IFS= read -r f; do
+            path_words "$R$f" | grep '/maia\.conf$'
+        done
+        for f in /etc/maia/maia.conf /etc/maia.conf /usr/local/etc/maia-mailguard/maia.conf /usr/local/etc/maia/maia.conf \
+                /usr/local/etc/maia.conf /usr/pkg/etc/maia.conf /usr/pkg/etc/maia/maia.conf; do printf '%s\n' "$f"; done
+    } >"$work/confs"
+    while IFS= read -r f; do
+        # (Apache can have a maia.conf as well.)
+        if [ -f "$R$f" ] && grep '^[ 	]*\$dsn' "$R$f" >/dev/null 2>&1; then maia_conf=$f; break; fi
+    done <"$work/confs"
+fi
+has_cron=no
+if grep "^on$tab" "$work/cron" >/dev/null; then
+    has_cron=yes
+    why_cron="its scripts run at set times: $(awk -F '\t' '$1 == "on" { print $2 }' "$work/cron" | sort -u | grep -v 'which it runs' | tr '\n' ' ' | sed 's/ $//')"
+elif [ -n "$maia_conf" ]; then
+    why_cron="$maia_conf is here, but nothing runs Maia's scripts at set times"
+else
+    why_cron="no maia.conf was found, and nothing runs Maia's scripts"
+fi
+
+# --- the web interface
+is_web_conf() { [ -f "$R$1" ] && grep -E '^[^#]*\$(maia_sql_dsn|address_rewriting_type)' "$R$1" >/dev/null 2>&1; }
+if [ -z "$web_dir" ]; then
+    {
+        # What a web server here serves
+        for f in "$R"/etc/apache2/*.conf "$R"/etc/apache2/sites-enabled/* "$R"/etc/apache2/conf.d/* "$R"/etc/apache2/conf-enabled/* \
+                "$R"/etc/apache/*.conf "$R"/etc/httpd/conf/*.conf "$R"/etc/httpd/conf.d/*.conf "$R"/usr/local/etc/apache*/*.conf \
+                "$R"/usr/local/etc/apache*/Includes/*.conf "$R"/usr/local/etc/apache*/extra/*.conf "$R"/etc/nginx/*.conf \
+                "$R"/etc/nginx/conf.d/* "$R"/etc/nginx/sites-enabled/* "$R"/usr/local/etc/nginx/*.conf "$R"/etc/lighttpd/*.conf \
+                "$R"/usr/local/etc/lighttpd/*.conf "$R"/usr/local/etc/lighttpd.conf; do
+            [ ! -f "$f" ] || grep -i -E 'root|alias' "$f" >"$work/roots" 2>/dev/null || continue
+            [ ! -f "$f" ] || path_words "$work/roots"
+        done | sort -u | sed 's,/*$,,' | while IFS= read -r d; do printf '%s\n%s\n' "$d" "$d/maia"; done
+        printf '%s\n' /var/www/maia /var/www/html/maia /srv/www/htdocs/maia /srv/www/maia /usr/local/www/maia /usr/local/www/maia-mailguard \
+            /usr/local/www/apache22/data/maia /usr/local/www/apache24/data/maia /usr/local/www/data/maia /usr/local/apache2/htdocs/maia \
+            /usr/pkg/share/httpd/htdocs/maia
+        for d in /var/www /srv/www /srv/http /usr/local/www /home; do
+            [ ! -d "$R$d" ] || find "$R$d" -maxdepth 5 -name config.php -type f 2>/dev/null | sed -e "s,^$R,," -e 's,/config\.php$,,'
+        done
+    } >"$work/webs"
+    while IFS= read -r d; do
+        if is_web_conf "$d/config.php"; then web_dir=$d; break; fi
+    done <"$work/webs"
+fi
+has_web=no why_web="no config.php of Maia's was found"
+if [ -n "$web_dir" ]; then
+    if runs 'httpd|apache|nginx|lighttpd|php-fpm|php-cgi'; then
+        has_web=yes why_web="it is in $web_dir, and a web server runs"
+    elif boots 'httpd|apache|nginx|lighttpd'; then
+        has_web=yes why_web="it is in $web_dir; a web server is set to start at boot, and does not run now"
+    else
+        why_web="it is in $web_dir, but no web server runs or starts at boot"
+    fi
+fi
+
+# --- which host a name is
+# here_address HOST: is that this host?
+here_address() {
+    case "$1" in localhost | 127.* | ::1 | "$host" | "${host%%.*}" | /*) return 0 ;; esac
+    { ifconfig -a 2>/dev/null; ip addr 2>/dev/null; } | tr ' /	' '\n\n\n' | grep -x -F -e "$1" >/dev/null
+}
+# is_address TEXT: an address, and no name
+is_address() { case "$1" in *:*) return 0 ;; *[!0-9.]*) return 1 ;; *) return 0 ;; esac; }
+# addresses NAME: its addresses, a line each
+addresses() {
+    if is_address "$1"; then echo "$1"; return; fi
+    {
+        getent hosts "$1" 2>/dev/null | awk '{ print $1 }'
+        perl -MSocket -e '@a = gethostbyname(shift); print inet_ntoa($_), "\n" for @a[4 .. $#a]' "$1" 2>/dev/null
+    } </dev/null | sort -u
+}
+# here_name NAME: is it this host, by its name or by one of its addresses?
+here_name() {
+    here_address "$1" && return 0
+    for a in $(addresses "$1"); do here_address "$a" && return 0; done
+    return 1
+}
+# mail_hosts NAME: the hosts behind a name, by its MX records, the first ones
+# first
+mail_hosts() {
+    {
+        if command -v host >/dev/null 2>&1; then
+            host -W 5 -t mx "$1" 2>/dev/null | sed -n 's/.* mail is handled by \([0-9]*\) \(.*[^.]\)\.*[ 	]*$/\1 \2/p'
+        elif command -v dig >/dev/null 2>&1; then
+            dig +short +time=5 +tries=1 -t mx "$1" 2>/dev/null | sed -n 's/^\([0-9][0-9]*\) \(.*[^.]\)\.*$/\1 \2/p'
+        elif command -v nslookup >/dev/null 2>&1; then
+            nslookup -type=mx "$1" 2>/dev/null | sed -n 's/.*mail exchanger = \([0-9]*\) \(.*[^.]\)\.*$/\1 \2/p'
+        fi
+    } </dev/null | sort -n | awk '{ print $2 }'
+}
+
+# --- the mail server
+has_mx=no why_mx="Postfix is not here" filters=""
+postfix_dir=""
+if command -v postconf >/dev/null 2>&1; then
+    postfix_dir=$(postconf -h config_directory 2>/dev/null)
+    [ -n "$postfix_dir" ] || postfix_dir=/etc/postfix
+    why_mx="Postfix here hands no mail to a filter such as Maia's"
+    port=""
+    [ -z "$scan_conf" ] || port=$(setting "$scan_conf" inet_socket_port)
+    case "$port" in "" | *[!0-9]*) port=10024 ;; esac
+    {
+        postconf -h content_filter 2>/dev/null
+        sed 's/^#.*//' "$R$postfix_dir/master.cf" 2>/dev/null | tr ' 	' '\n\n' | sed -n 's/^content_filter=//p'
+        # (or in the restrictions, as FILTER transport:host)
+        postconf -n 2>/dev/null | grep -o 'FILTER [^ ,]*' | sed 's/^FILTER //'
+    } | grep . | sort -u >"$work/filters"
+    while IFS= read -r f; do
+        case "$f" in
+            *":$port" | *amavis* | *maia*) has_mx=yes filters="$filters${filters:+ }$f" ;;
+        esac
+    done <"$work/filters"
+    if [ "$has_mx" = yes ]; then
+        why_mx="Postfix hands mail to $filters"
+        runs 'master|postfix' || why_mx="$why_mx; it does not run now"
+        # The filter's host: this one, another, or several behind one name
+        # (Postfix asks for MX records, but not where the name is in brackets)
+        : >"$work/filter-hosts"
+        for f in $filters; do
+            h=$(printf '%s' "$f" | sed -e 's/^[^:]*://' -e 's/:[0-9]*$//')
+            case "$h" in
+                "" | *: | *::*) continue ;;
+                "["*) h=$(printf '%s' "$h" | sed -e 's/^\[//' -e 's/\]$//'); behind="" ;;
+                *) if here_address "$h" || is_address "$h"; then behind=""; else behind=$(mail_hosts "$h"); fi ;;
+            esac
+            for b in ${behind:-$h}; do
+                if here_name "$b"; then is=here; else is=other; fi
+                printf '%s\t%s\t%s\n' "$f" "$b" "$is"
+            done
+        done >>"$work/filter-hosts"
+        for f in $filters; do
+            pool=$(awk -F '\t' -v f="$f" '$1 == f { printf "%s%s%s", (n++ ? ", " : ""), $2, ($3 == "here" ? " (this host)" : "") }' "$work/filter-hosts")
+            [ "$(awk -F '\t' -v f="$f" '$1 == f' "$work/filter-hosts" | wc -l)" -lt 2 ] || why_mx="$why_mx. Behind that name are $pool"
+        done
+    fi
+elif runs 'exim|sendmail'; then
+    why_mx="this host's mail server is not Postfix, so its settings are not packed"
+fi
+
+# --- the database: who has it, by the first of the files that names one. The
+# files of the parts that are in use come first: a host can have the others'
+# as they were installed, never filled in.
+# As TYPE HOST PORT NAME USER PASSWORD, one a line. In Perl, which every host
+# with Maia's filter or scripts has.
+cat >"$work/dsn.pl" <<'PERL'
+local $/; my $t = <>; $t =~ s/^\s*(?:#|\/\/).*$//mg;
+my ($type, $host, $port, $name, $user, $pw, $rest);
+sub un { my $s = shift; $s = '' unless defined $s; $s =~ s/%([0-9A-Fa-f]{2})/chr hex $1/ge; $s }
+my $str = q{(?:"((?:[^"\\\\]|\\\\.)*)"|'((?:[^'\\\\]|\\\\.)*)')};
+sub pick { my ($a, $b) = @_; my $s = defined $a ? $a : $b; $s = '' unless defined $s;
+    if (defined $a) { $s =~ s/\\(.)/$1/g } else { $s =~ s/\\([\\'])/$1/g } $s }
+if ($t =~ /\$dsn\s*=\s*$str/) {
+    $rest = pick($1, $2);
+    $user = pick($1, $2) if $t =~ /\$username\s*=\s*$str/;
+    $pw = pick($1, $2) if $t =~ /\$password\s*=\s*$str/;
+} elsif ($t =~ /\@lookup_sql_dsn\s*=\s*\(\s*\[\s*$str\s*,\s*$str\s*,\s*$str/) {
+    ($rest, $user, $pw) = (pick($1, $2), pick($3, $4), pick($5, $6));
+} elsif ($t =~ /\$maia_sql_dsn\s*=\s*$str/) {
+    $rest = pick($1, $2);
+    if ($rest =~ m{^(\w+)(?:\([^)]*\))?://([^:@/]*)(?::([^@]*))?\@(?:\w+\()?([^:/)]*)(?::(\d+))?\)?/([^?]*)}) {
+        ($type, $user, $pw, $host, $port, $name) = ($1, un($2), un($3), $4, $5, $6); $rest = undef;
+    } else {
+        $user = pick($1, $2) if $t =~ /\$maia_dbuser\s*=\s*$str/;
+        $pw = pick($1, $2) if $t =~ /\$maia_dbuser_pass\s*=\s*$str/;
+    }
+}
+if (defined $rest) {
+    $rest =~ s/^dbi://i;
+    exit 1 unless $rest =~ s/^(\w+)(?:\([^)]*\))?://;
+    $type = $1;
+    if ($rest =~ /=/) {
+        my %v = map { my ($k, $v) = split /=/, $_, 2; (lc $k, $v) } split /;/, $rest;
+        ($host, $port) = ($v{host}, $v{port});
+        for my $k (qw(dbname database db)) { $name = $v{$k} if !defined $name && defined $v{$k} }
+    } else { ($name, $host, $port) = split /:/, $rest }
+}
+exit 1 unless defined $type;
+$type = $type =~ /^(?:pg|pgsql|postgres)/i ? 'pgsql' : $type =~ /^(?:mysqli?|mariadb)$/i ? 'mysql' : lc $type;
+for ($host, $port, $name, $user, $pw) { $_ = '' unless defined; s/[\t\n]//g }
+$host = 'localhost' if $host eq '';
+print join("\t", $type, $host, $port, $name, $user, $pw), "\n";
+PERL
+find_database() {
+    db_type="" db_host="" db_port="" db_name="" db_user="" db_password="" db_from=""
+    command -v perl >/dev/null 2>&1 || return 0
+    for in_use in yes no; do
+        for part in cron scan web; do
+            eval "has=\$has_$part"
+            [ "$has" = "$in_use" ] || continue
+            case "$part" in cron) f=$maia_conf ;; scan) f=$scan_conf ;; web) f=${web_dir:+$web_dir/config.php} ;; esac
+            [ -n "$f" ] || continue
+            if perl "$work/dsn.pl" "$R$f" >"$work/dsn" 2>/dev/null && [ -s "$work/dsn" ]; then
+                db_type=$(cut -f 1 "$work/dsn") db_host=$(cut -f 2 "$work/dsn") db_port=$(cut -f 3 "$work/dsn")
+                db_name=$(cut -f 4 "$work/dsn") db_user=$(cut -f 5 "$work/dsn") db_password=$(cut -f 6 "$work/dsn")
+                db_from=$f
+                return 0
+            fi
+        done
+    done
+}
+find_database
+db_server=""
+if runs 'mysqld|mariadbd'; then db_server=mysql; fi
+if runs 'postgres|postmaster'; then db_server=$db_server${db_server:+ }pgsql; fi
+has_database=no
+if [ -n "$db_type" ]; then
+    if here_name "$db_host"; then
+        has_database=yes why_database="Maia's database is on this host ($db_type, $db_name), as $db_from says"
+        case " $db_server " in *" $db_type "*) ;; *) why_database="$why_database; the server does not run now" ;; esac
+    else
+        why_database="Maia's database is on $db_host ($db_type), as $db_from says"
+    fi
+elif [ -n "$db_server" ]; then
+    why_database="a database server runs here ($db_server), but no file of Maia's here names a database"
+elif [ -n "$maia_conf$scan_conf$web_dir" ] && ! command -v perl >/dev/null 2>&1; then
+    why_database="there is no Perl here to read the files with that name it"
+else
+    why_database="no file here names it"
+fi
+
+# --------------------------------------------------------------------------
+# What this host does: shown, and confirmed
+# --------------------------------------------------------------------------
+all_parts="scan mx web cron database"
+part_name() {
+    case "$1" in
+        scan) echo "mail filter" ;;
+        mx) echo "mail server" ;;
+        web) echo "web interface" ;;
+        cron) echo "maintenance" ;;
+        database) echo "database" ;;
+    esac
+}
+# fold_at INDENT: its input, wrapped, with every line but the first set in.
+fold_at() {
+    awk -v w=78 -v in_="$1" '{
+        pad = sprintf("%" in_ "s", ""); line = ""; n = split($0, f, " ")
+        for (i = 1; i <= n; i++) {
+            if (line != "" && length(line) + 1 + length(f[i]) > w - in_) { print (first++ ? pad : "") line; line = "" }
+            line = line (line == "" ? "" : " ") f[i]
+        }
+        print (first ? pad : "") line }'
+}
+show_parts() {
+    for part in $all_parts; do
+        eval "has=\$has_$part why=\$why_$part"
+        printf '  %-9s %-14s %-4s ' "$part" "$(part_name "$part")" "$has"
+        printf '%s\n' "$why" | fold_at 31
+    done
+}
+# set_parts LIST: exactly these.
+set_parts() {
+    for word in $(printf '%s' "$1" | tr ',' ' '); do
+        case " $all_parts " in *" $word "*) ;; *) problem="there is no part '$word': they are scan, mx, web, cron and database"; return 1 ;; esac
+        case "$word" in
+            scan) [ -n "$scan_conf" ] || { problem="no maiad.conf or amavisd.conf of Maia's was found here: name it with --maiad-conf FILE"; return 1; } ;;
+            web) [ -n "$web_dir" ] || { problem="no config.php of Maia's was found here: name its folder with --web DIR"; return 1; } ;;
+            cron) [ -n "$maia_conf" ] || { problem="no maia.conf of Maia's was found here: name it with --maia-conf FILE"; return 1; } ;;
+            mx) [ -n "$postfix_dir" ] || { problem="Postfix was not found here"; return 1; } ;;
+            database) [ -n "$db_server$db_type" ] || { problem="no database server was found here"; return 1; } ;;
+        esac
+    done
+    for part in $all_parts; do
+        case " $(printf '%s' "$1" | tr ',' ' ') " in *" $part "*) eval "has_$part=yes" ;; *) eval "has_$part=no" ;; esac
+    done
+}
+the_parts() {
+    list=""
+    for part in $all_parts; do eval "has=\$has_$part"; [ "$has" = no ] || list="$list${list:+,}$part"; done
+    printf '%s' "$list"
+}
+answer() {
+    printf '%s' "$1"
+    IFS= read -r reply || { say ""; die "no answer; nothing was written"; }
+}
+
+say "maia-export, on $host ($system)"
+say ""
+if [ -z "$want_parts$scan_conf$maia_conf$web_dir$postfix_dir$db_server" ]; then
+    say "Nothing of Maia's is on this host: none of its files, no Postfix, and no"
+    say "database server that runs. Nothing was written."
+    exit 3
+fi
+say "What this host does for Maia, as far as it can be seen:"
+say ""
+show_parts
+say ""
+if [ -n "$want_parts" ]; then
+    set_parts "$want_parts" || die "$problem"
+    say "Exported as you say: $(the_parts | sed 's/,/, /g')."
+elif [ "$want_show" = 1 ] || [ "$want_yes" = 1 ]; then
+    [ -z "$(the_parts)" ] || say "That is: $(the_parts | sed 's/,/, /g')."
+else
+    found=$(the_parts)
+    if [ -n "$found" ]; then
+        say "So this host is $(printf '%s' "$found" | sed 's/,/, /g'), and that is what is exported."
+    fi
+    while :; do
+        if [ -n "$found" ]; then
+            answer "Is that right? Enter for yes, or name the parts it has: "
+            case "$reply" in "" | [Yy] | [Yy][Ee][Ss]) break ;; [Nn] | [Nn][Oo]) reply="" ; say "Then name them, separated by spaces: scan, mx, web, cron, database."; continue ;; esac
+        else
+            answer "Nothing of Maia's is in use here, it seems. Name the parts it has, or press Enter to leave: "
+            [ -n "$reply" ] || { say "Nothing was written."; exit 3; }
+        fi
+        if set_parts "$reply"; then break; fi
+        say "$problem."
+    done
+fi
+parts=$(the_parts)
+# (with the parts as they were named, the database is the one of their files)
+find_database
+if [ -z "$parts" ]; then
+    say "Nothing of Maia's is in use on this host. If that is wrong, name what it has:"
+    say "--parts, with --maiad-conf, --maia-conf or --web for a file in an unusual place."
+    exit 3
+fi
+is_part() { case ",$parts," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+
+# --------------------------------------------------------------------------
+# The database server: can a new host read from it?
+# --------------------------------------------------------------------------
+# db_ask SQL: Maia's own account asks; nothing is changed.
+db_ask() { return 1; }
+db_client=""
+if [ -n "$db_type" ] && [ -z "$R${MAIA_EXPORT_NO_DB:-}" ]; then
+    case "$db_type" in
+        mysql)
+            if command -v mysql >/dev/null 2>&1; then
+                db_client=mysql
+                {
+                    echo "[client]"
+                    echo "user=\"$(printf '%s' "$db_user" | sed 's/[\\"]/\\&/g')\""
+                    echo "password=\"$(printf '%s' "$db_password" | sed 's/[\\"]/\\&/g')\""
+                    [ "$db_host" = localhost ] || echo "host=\"$db_host\""
+                    [ -z "$db_port" ] || echo "port=$db_port"
+                } >"$work/my.cnf"
+                db_ask() { mysql --defaults-extra-file="$work/my.cnf" -N -B "$db_name" -e "$1" 2>>"$work/db.err" </dev/null; }
+            fi ;;
+        pgsql)
+            if command -v psql >/dev/null 2>&1; then
+                db_client=psql
+                db_ask() {
+                    PGPASSWORD=$db_password psql ${db_host:+-h "$db_host"} ${db_port:+-p "$db_port"} -U "$db_user" -d "$db_name" \
+                        -A -t -q -c "$1" 2>>"$work/db.err" </dev/null
+                }
+            fi ;;
+    esac
+fi
+: >"$work/database"
+db_put() { [ -z "$2" ] || printf '%s\t%s\n' "$1" "$2" >>"$work/database"; }
+db_size=""
+db_put type "$db_type"; db_put host "$db_host"; db_put port "$db_port"; db_put name "$db_name"; db_put user "$db_user"
+db_put password "$db_password"; db_put from "$db_from"
+if is_part database; then db_put here yes; else db_put here no; fi
+# listening PORT: the addresses this host listens on there
+listening() {
+    { netstat -an 2>/dev/null || ss -ltn 2>/dev/null; } | grep -i listen | awk -v p="$1" '
+        { for (i = 1; i <= NF; i++) if ($i ~ ("[.:]" p "$")) { a = $i; sub("[.:]" p "$", "", a); if (a !~ /\//) print a; break } }' | sort -u | tr '\n' ' ' | sed 's/ $//'
+}
+db_answers=no
+if [ -n "$db_client" ]; then
+    if version=$(db_ask "SELECT version()") && [ -n "$version" ]; then
+        db_answers=yes
+        db_put version "$version"
+        db_put schema "$(db_ask 'SELECT version FROM schema_info' | tail -n 1)"
+        db_put mails "$(db_ask 'SELECT COUNT(*) FROM maia_mail')"
+        if [ "$db_type" = mysql ]; then
+            db_size=$(db_ask "SELECT CEILING(SUM(data_length + index_length) / 1048576) FROM information_schema.tables WHERE table_schema = DATABASE()")
+            db_put charset "$(db_ask "SHOW VARIABLES LIKE 'character_set_database'" | cut -f 2)"
+            # A password as MySQL 4.0 kept it has 16 characters: today's clients refuse it.
+            hash=$(db_ask "SHOW GRANTS" | sed -n "s/.*IDENTIFIED BY PASSWORD '\([^']*\)'.*/\1/p" | head -n 1)
+            # (MySQL 5.5's last versions do not show it.)
+            case "$hash" in "" | "*"*) ;; *) [ "${#hash}" != 16 ] || db_put old_password yes ;; esac
+            db_put skip_networking "$(db_ask "SHOW VARIABLES LIKE 'skip_networking'" | cut -f 2)"
+        else
+            db_size=$(db_ask "SELECT pg_database_size(current_database()) / 1048576")
+            db_put charset "$(db_ask 'SHOW server_encoding')"
+            db_put listen_addresses "$(db_ask 'SHOW listen_addresses')"
+        fi
+        db_put size_mb "$db_size"
+    else
+        db_put error "$(grep . "$work/db.err" 2>/dev/null | tail -n 1 | cut -c1-300)"
+    fi
+fi
+if is_part database && [ -z "$R" ]; then
+    case "$db_type" in mysql) p=${db_port:-3306} ;; pgsql) p=${db_port:-5432} ;; *) p="" ;; esac
+    if [ -n "$p" ] && { command -v netstat || command -v ss; } >/dev/null 2>&1; then
+        addresses=$(listening "$p")
+        db_put listens "${addresses:-none}"
+    fi
+fi
+db_value() { sed -n "s/^$1$tab//p" "$work/database" | tail -n 1; }
+# access: what lets the new host read the database (--import-db)
+access() {
+    # (68 columns at most, but for names: the installer shows it in a box)
+    say "To let the new host read the database, or go on with it, this server"
+    say "has to let it in. NEW-HOST is its address."
+    say ""
+    listens=$(db_value listens)
+    only_local=yes
+    case " $listens " in *" 0.0.0.0 "* | *" * "* | *" :: "* | *" ::: "* | *" [::] "*) only_local=no ;; esac
+    if [ "$db_type" = mysql ]; then
+        if [ "$only_local" = yes ]; then
+            case "$listens" in
+                "") say "  - If MySQL listens on this host's own address only: in my.cnf," ;;
+                none) say "  - MySQL listens on no network address. In my.cnf," ;;
+                *) say "  - MySQL listens only on $listens. In my.cnf," ;;
+            esac
+            say "    under [mysqld], and restart it:"
+            say "      bind-address = 0.0.0.0"
+            say "    (and no line skip-networking there)"
+        fi
+        say "  - As root of MySQL, an account that may only read, enough for a"
+        say "    copy, with Maia's name and password, from that host alone:"
+        case "$(db_value version)" in
+            *[Mm]aria* | [0-7].* | "")
+                say "      SET SESSION old_passwords = 0;"
+                say "      GRANT SELECT ON $db_name.* TO '$db_user'@'NEW-HOST'"
+                say "        IDENTIFIED BY 'its password';"
+                ;;
+            *)
+                # (MySQL 8 makes no account with GRANT)
+                say "      CREATE USER '$db_user'@'NEW-HOST'"
+                say "        IDENTIFIED BY 'its password';"
+                say "      GRANT SELECT ON $db_name.* TO '$db_user'@'NEW-HOST';"
+                ;;
+        esac
+        if [ "$(db_value old_password)" = yes ]; then
+            say "    (The account here has a password in the form of MySQL 4.0,"
+            say "    which today's programs refuse. The first line gives the new"
+            say "    one today's form.)"
+        fi
+    else
+        if [ "$only_local" = yes ]; then
+            case "$listens" in
+                "" | none) say "  - If PostgreSQL listens on this host's own address only: in" ;;
+                *) say "  - PostgreSQL listens only on $listens. In" ;;
+            esac
+            say "    postgresql.conf, and restart it:"
+            say "      listen_addresses = '*'"
+        fi
+        hba=""
+        for f in /etc/postgresql/*/main/pg_hba.conf /usr/local/pgsql/data/pg_hba.conf /var/lib/pgsql/data/pg_hba.conf \
+                /var/lib/pgsql/*/data/pg_hba.conf /var/db/postgres/data*/pg_hba.conf; do [ ! -f "$f" ] || hba=$f; done
+        say "  - In ${hba:-pg_hba.conf}, then a reload:"
+        say "      host  $db_name  $db_user  NEW-HOST/32  md5"
+    fi
+    say "  - The firewall, if there is one, lets that host reach port ${db_port:-$( [ "$db_type" = mysql ] && echo 3306 || echo 5432)}."
+    say ""
+    say "The connection may not be encrypted (an old server cannot do it in a"
+    say "way that today's programs accept): do this on a network of your own,"
+    say "or through a tunnel."
+}
+
+if [ "$want_show" = 1 ]; then
+    if is_part database && [ -n "$db_type" ]; then say ""; access; fi
+    say ""
+    say "Only looked: nothing was written."
+    exit 0
+fi
+
+# A dump, where the new host cannot reach the server
+if [ "$want_dump" = yes ] && [ "$db_answers" = no ]; then
+    die "--dump: the database did not answer${db_type:+: $(db_value error)}"
+fi
+if [ "$want_dump" = ask ]; then
+    if [ "$want_yes" = 1 ] || [ "$db_answers" = no ] || ! is_part database; then
+        want_dump=no
+    else
+        say ""
+        say "The new host can copy the database from here itself, later. Only where it cannot"
+        say "reach this one, a dump can go into the file${db_size:+ (the database has $db_size MB)}."
+        answer "Include a dump? [y/N]: "
+        case "$reply" in [Yy]*) want_dump=yes ;; *) want_dump=no ;; esac
+    fi
+fi
+
+# --------------------------------------------------------------------------
+# Packing
+# --------------------------------------------------------------------------
+stamp=$(date '+%Y%m%d')
+name=maia-export-$host
+stage=$out_dir/.$name.$$
+trap 'rm -rf "$work" "$stage"' 0
+mkdir -p "$stage/$name" || die "cannot write to $out_dir"
+box=$stage/$name
+manifest=$box/manifest
+{
+    printf 'format\t%s\n' "$export_format"
+    printf 'host\t%s\n' "$host"
+    printf 'date\t%s\n' "$(date '+%Y-%m-%d %H:%M')"
+    printf 'system\t%s\n' "$system"
+    printf 'parts\t%s\n' "$parts"
+    [ -z "$filters" ] || printf 'filters\t%s\n' "$filters"
+    # The hosts behind these: FILTER, HOST, and whether that is this one
+    [ ! -s "$work/filter-hosts" ] || sed 's/^/filter_host	/' "$work/filter-hosts"
+} >"$manifest"
+note() { printf 'left\t%s\t%s\n' "$1" "$2" >>"$manifest"; }
+# pack FILE PLACE WHAT: a copy of FILE, unless it is there already
+pack() {
+    [ -f "$R$1" ] || { note "$1" "it is not there"; return 1; }
+    [ ! -f "$box/$2" ] || return 0
+    if [ "$(wc -c <"$R$1")" -gt 5242880 ]; then note "$1" "it is larger than 5 MB"; return 1; fi
+    mkdir -p "$(dirname "$box/$2")"
+    if cat "$R$1" >"$box/$2" 2>/dev/null; then
+        printf 'file\t%s\t%s\t%s\n' "$2" "$1" "$3" >>"$manifest"
+    else
+        rm -f "$box/$2"
+        note "$1" "it could not be read"
+        return 1
+    fi
+}
+# pack_key FILE: the key that a configuration file names
+pack_key() {
+    key=$(setting "$1" key_file)
+    [ -n "$key" ] || return 0
+    home=$(setting "$1" MYHOME)
+    key=$(printf '%s' "$key" | sed "s,\\\$MYHOME,$home,")
+    case "$key" in /*) pack "$key" "$(basename "$key")" "the key of mail stored encrypted" ;; esac
+}
+spamassassin_dir=""
+pack_spamassassin() {
+    [ -z "$spamassassin_dir" ] || return 0
+    d=""
+    if [ -z "$R" ] && command -v perl >/dev/null 2>&1; then
+        d=$(perl -MMail::SpamAssassin -e '$f = Mail::SpamAssassin->new; print $f->first_existing_path(@Mail::SpamAssassin::site_rules_path)' 2>/dev/null)
+    fi
+    for f in "$d" /etc/mail/spamassassin /etc/spamassassin /usr/local/etc/mail/spamassassin /usr/pkg/etc/spamassassin /etc/opt/spamassassin; do
+        if [ -n "$f" ] && [ -d "$R$f" ]; then spamassassin_dir=$f; break; fi
+    done
+    [ -n "$spamassassin_dir" ] || { note "SpamAssassin's folder" "none was found"; return 0; }
+    # (sa-update's keys are its own)
+    ( cd "$R$spamassassin_dir" && find . -type f ! -name '*.gpg*' ! -name '*~' ! -path './sa-update-keys/*' ) | sed 's,^\./,,' | sort >"$work/sa"
+    while IFS= read -r f; do pack "$spamassassin_dir/$f" "spamassassin/$f" "SpamAssassin's settings"; done <"$work/sa"
+}
+
+if is_part scan; then
+    # Maia 1.0 called it amavisd.conf
+    case "$(basename "$scan_conf")" in *amavis*) pack "$scan_conf" amavisd.conf "the filter's configuration" ;; *) pack "$scan_conf" maiad.conf "the filter's configuration" ;; esac
+    pack_key "$scan_conf"
+    pack_spamassassin
+fi
+if is_part cron; then
+    pack "$maia_conf" maia.conf "the scripts' configuration"
+    pack_key "$maia_conf"
+    pack_spamassassin
+    if [ -s "$work/cron" ]; then
+        cp "$work/cron" "$box/cron"
+        printf 'file\tcron\t\tthe jobs that run its scripts\n' >>"$manifest"
+    fi
+    templates=$(setting "$maia_conf" template_dir)
+    for d in "$templates" /var/lib/maia/templates /var/amavisd/maia/templates /usr/local/etc/maia-mailguard/templates \
+            /usr/local/etc/maia/templates /usr/local/share/maia-mailguard/templates; do
+        d=${d%/}
+        if [ -n "$d" ] && ls "$R$d"/*.tpl >/dev/null 2>&1; then
+            for f in "$R$d"/*.tpl; do pack "${f#"$R"}" "templates/$(basename "$f")" "a mail template"; done
+            break
+        fi
+    done
+fi
+if is_part web; then
+    pack "$web_dir/config.php" config.php "the web interface's configuration"
+fi
+# What a mysql: or pgsql: map of Postfix's says, for its domains and routes:
+# from the query for one domain, the one for all of them. Lines of a name, a tab
+# and a value: host (each of them), user, password, name, sql and format; or
+# "cannot" and the reason.
+cat >"$work/map.awk" <<'AWK'
+function trim(s) { sub(/^[ \t\r]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
+function no(why) { print "cannot\t" why; exit }
+BEGIN {
+    while ((getline line < file) > 0) {
+        if (line ~ /^[ \t]*(#|$)/) continue
+        if (line ~ /^[ \t]/ && name != "") { v[name] = v[name] " " trim(line); continue }
+        at = index(line, "=")
+        if (!at) continue
+        name = trim(substr(line, 1, at - 1)); v[name] = trim(substr(line, at + 1))
+    }
+    q = v["query"]
+    # (Postfix before 2.2)
+    if (q == "" && v["table"] != "" && v["where_field"] != "" && v["select_field"] != "" && v["select_function"] == "")
+        q = "SELECT " v["select_field"] " FROM " v["table"] " WHERE " v["where_field"] " = '%s' " v["additional_conditions"]
+    gsub(/[ \t\r]+/, " ", q); sub(/ *;? *$/, "", q)
+    u = toupper(q)
+    if (q == "") no("it names no query")
+    from = index(u, " FROM "); where = index(u, " WHERE ")
+    if (u !~ /^SELECT / || !from || where < from || u ~ /[ )](UNION|OR|EXCEPT|INTERSECT|GROUP|HAVING)[ (]/)
+        no("its query is more than a look into a table")
+    what = substr(q, 8, from - 8); sub(/^[Dd][Ii][Ss][Tt][Ii][Nn][Cc][Tt] /, "", what)
+    tables = substr(q, from + 6, where - from - 6)
+    rest = substr(q, where + 7)
+    u = toupper(rest)
+    if (match(u, / (LIMIT|ORDER BY|OFFSET) /)) { at = RSTART; rest = substr(rest, 1, at - 1) }
+    # The place that takes the domain: "domain = '%s'", with lower() or without
+    if (match(rest, /[A-Za-z0-9_."`]+\)? *(=|[Ii]?[Ll][Ii][Kk][Ee]) *([A-Za-z]+\()?'%[sd]'\)?/)) {
+        m = substr(rest, RSTART, RLENGTH); before = substr(rest, 1, RSTART - 1); after = substr(rest, RSTART + RLENGTH)
+        if (m ~ /\)$/ && m !~ /\('%[sd]'\)$/) after = ")" after
+        column = m; sub(/[^A-Za-z0-9_."`].*$/, "", column)
+        if (substr(m, length(column) + 1, 1) == ")") sub(/[A-Za-z_]*\($/, "", before)
+    } else if (match(rest, /'%[sd]' *= *[A-Za-z0-9_."`]+/)) {
+        m = substr(rest, RSTART, RLENGTH); before = substr(rest, 1, RSTART - 1); after = substr(rest, RSTART + RLENGTH)
+        column = m; sub(/^'%[sd]' *= */, "", column)
+    } else no("its query does not ask for a domain by its name")
+    rest = before column " IS NOT NULL" after
+    t = what " " tables " " rest; gsub(/%%/, "", t)
+    if (index(t, "%")) no("its query asks for more than the name of a domain")
+    sql = "SELECT " column ", " what " FROM " tables " WHERE " rest
+    gsub(/%%/, "%", sql)
+    how = v["result_format"] != "" ? v["result_format"] : v["result_filter"]
+    t = how; gsub(/%s/, "", t)
+    if (index(t, "%")) no("it changes what the database answers (" how ")")
+    n = split(v["hosts"] == "" ? "localhost" : v["hosts"], h, /[ \t,]+/)
+    for (i = 1; i <= n; i++) {
+        if (h[i] == "") continue
+        if (h[i] ~ /:\/\//) no("its database is named by an address of its own kind (" substr(h[i], 1, index(h[i], ":")) ")")
+        sub(/^(inet|unix):/, "", h[i])
+        print "host\t" h[i]
+    }
+    print "user\t" v["user"]; print "password\t" v["password"]; print "name\t" v["dbname"]
+    print "sql\t" sql; print "format\t" how
+    exit
+}
+AWK
+map_value() { sed -n "s/^$1$tab//p" "$work/map.said" | head -n 1; }
+# ask_map KIND HOST: that question, put to the database with Postfix's own
+# account, which only reads. Rows on standard output.
+ask_map() {
+    m_host=$2 m_port=""
+    case "$m_host" in /*) ;; *:*) m_port=${m_host##*:} m_host=${m_host%:*} ;; esac
+    m_user=$(map_value user) m_password=$(map_value password) m_name=$(map_value name) m_sql=$(map_value sql)
+    if [ "$1" = pgsql ] && command -v psql >/dev/null 2>&1; then
+        # (Never to ask for a password: from 8.4 on it can be told so.)
+        m_quiet=""
+        if psql --help 2>/dev/null | grep -e --no-password >/dev/null; then m_quiet=-w; fi
+        printf 'BEGIN READ ONLY;\n%s;\nCOMMIT;\n' "$m_sql" \
+            | PGPASSWORD=$m_password PGCONNECT_TIMEOUT=10 psql -h "$m_host" ${m_port:+-p "$m_port"} -U "$m_user" -d "$m_name" \
+                -X -A -t -q $m_quiet -v ON_ERROR_STOP=1 -F "$tab"
+    elif [ "$1" = mysql ] && command -v mysql >/dev/null 2>&1; then
+        {
+            echo "[client]"
+            echo "user=\"$(printf '%s' "$m_user" | sed 's/[\\"]/\\&/g')\""
+            echo "password=\"$(printf '%s' "$m_password" | sed 's/[\\"]/\\&/g')\""
+            case "$m_host" in /*) echo "socket=\"$m_host\"" ;; localhost) ;; *) echo "host=\"$m_host\"" ;; esac
+            [ -z "$m_port" ] || echo "port=$m_port"
+        } >"$work/map.cnf"
+        mysql --defaults-extra-file="$work/map.cnf" --connect-timeout=10 -N -B "$m_name" -e "$m_sql" </dev/null
+    elif command -v perl >/dev/null 2>&1; then
+        case "$1" in pgsql) m_dsn="dbi:Pg:dbname=$m_name;host=$m_host" ;; *) m_dsn="dbi:mysql:database=$m_name;host=$m_host" ;; esac
+        case "$1$m_host" in mysql/*) m_dsn="dbi:mysql:database=$m_name;mysql_socket=$m_host" ;; esac
+        M_DSN=$m_dsn${m_port:+;port=$m_port} M_USER=$m_user M_PASSWORD=$m_password M_SQL=$m_sql perl -e '
+            eval { require DBI; 1 } or die "there is no program here to ask it with\n";
+            my $d = eval { DBI->connect(@ENV{qw(M_DSN M_USER M_PASSWORD)}, { RaiseError => 1, PrintError => 0 }) } or die "$@\n";
+            my $r = eval { $d->selectall_arrayref($ENV{M_SQL}) } or die "$@\n";
+            print join("\t", map { defined $_ ? $_ : "" } @$_), "\n" for @$r;' </dev/null
+    else
+        echo "there is no program here to ask it with" >&2
+        return 1
+    fi
+}
+# list_map SETTING KIND FILE: the domains that SETTING asks a database for, as
+# a list beside the map, for whoever has no such database.
+list_map() {
+    [ ! -f "$box/postfix/files$3.list" ] || return 0
+    [ -z "$R" ] || [ -n "${MAIA_EXPORT_ASK:-}" ] || return 0
+    awk -v file="$R$3" -f "$work/map.awk" </dev/null >"$work/map.said"
+    m_why=$(map_value cannot)
+    if [ -z "$m_why" ]; then
+        say "Listing what Postfix asks a database for ($1)."
+        for m_at in $(sed -n "s/^host$tab//p" "$work/map.said"); do
+            if ask_map "$2" "$m_at" >"$work/map.rows" 2>"$work/map.err"; then
+                # (The mysql client writes NULL for a value that is not there.)
+                awk -F '\t' -v how="$(map_value format)" '$1 != "" && $2 != "" && $2 != "NULL" {
+                    s = $2; if (how != "" && how != "%s") { s = ""; r = how; while (i = index(r, "%s")) { s = s substr(r, 1, i - 1) $2; r = substr(r, i + 2) }; s = s r }
+                    print $1 "\t" s }' "$work/map.rows" >"$box/postfix/files$3.list"
+                printf 'file\t%s\t%s\t%s\n' "postfix/files$3.list" "$3" "$1, as the database has it" >>"$manifest"
+                return 0
+            fi
+            m_why="$m_at did not answer it: $(tr '\n\t' '  ' <"$work/map.err" | cut -c1-200)"
+        done
+    fi
+    note "$3" "$1: its domains could not be listed. ${m_why:-It names no database}"
+}
+if is_part mx; then
+    pack "$postfix_dir/main.cf" postfix/main.cf "Postfix's settings"
+    pack "$postfix_dir/master.cf" postfix/master.cf "Postfix's services"
+    mkdir -p "$box/postfix"
+    postconf -n >"$box/postfix/postconf-n" 2>/dev/null
+    printf 'file\tpostfix/postconf-n\t\tPostfix'"'"'s settings, as postconf -n says them\n' >>"$manifest"
+    # The maps and lists that they name, as text. Not the passwords for other
+    # servers and databases, and no certificates or keys: these are named, no more.
+    {
+        cat "$box/postfix/postconf-n"
+        sed 's/^#.*//' "$R$postfix_dir/master.cf" 2>/dev/null | tr ' 	' '\n\n' | sed -n 's/^\([a-z0-9_]*\)=\(.*\)$/\1 = \2/p'
+    } | while IFS= read -r line; do
+        setting_name=${line%% =*}
+        value=${line#*=}
+        for word in $(printf '%s\n' "$value" | tr ', 	{}' '\n\n\n\n\n' | sed "s,\\\$config_directory,$postfix_dir,"); do
+            case "$word" in
+                *:/*) f=/${word#*:/} ;;
+                /*) f=$word ;;
+                *) continue ;;
+            esac
+            case "$setting_name" in
+                *_directory | *_path | *_command | daemon_* | *_program | sample_* | manpage_* | mailbox_* | *session_cache* | *random*) continue ;;
+                *sasl_password*) note "$f" "$setting_name: it holds passwords for other mail servers"; continue ;;
+                *tls*file | *tls*path | *key_file | *cert_file) note "$f" "$setting_name: certificates and keys stay here"; continue ;;
+            esac
+            if [ ! -f "$R$f" ]; then
+                # (Not a socket, and not a folder)
+                case "$word" in
+                    *hash:/* | *btree:/* | *cdb:/* | *dbm:/* | *lmdb:/* | *regexp:/* | *pcre:/* | *cidr:/* | *sql:/* | *ldap:/*)
+                        note "$f" "$setting_name: $(if [ -f "$R$f.db" ] || [ -f "$R$f.cdb" ] || [ -f "$R$f.lmdb" ]; then echo "only its table is there, not the text it was made from"; else echo "it is not there"; fi)" ;;
+                esac
+                continue
+            fi
+            pack "$f" "postfix/files$f" "$setting_name" || continue
+            case "$word" in
+                *mysql:* | *pgsql:* | *ldap:*)
+                    # (how a database is asked, not with which password)
+                    sed -e 's/^\([ 	]*[a-z_]*password[ 	]*=\).*/\1 (left out)/' -e 's/^\([ 	]*[a-z_]*bind_pw[ 	]*=\).*/\1 (left out)/' "$box/postfix/files$f" >"$work/map" \
+                        && cat "$work/map" >"$box/postfix/files$f"
+                    case "$setting_name" in
+                        relay_domains | virtual_mailbox_domains | virtual_alias_domains | mydestination | transport_maps)
+                            case "$word" in *mysql:*) list_map "$setting_name" mysql "$f" ;; *pgsql:*) list_map "$setting_name" pgsql "$f" ;; esac ;;
+                    esac ;;
+            esac
+        done
+    done
+fi
+
+# --- the database, how it was found, and a dump
+cp "$work/database" "$box/database"
+printf 'file\tdatabase\t\thow the database is reached\n' >>"$manifest"
+if is_part database && [ -n "$db_type" ]; then access >"$box/database-access.txt"; fi
+if [ "$want_dump" = yes ]; then
+    say ""
+    say "Dumping the database; this can take a while."
+    st=0
+    if [ "$db_type" = mysql ]; then
+        # (as bytes: the texts are not converted on their way. Without locks, so
+        # that no mail waits for it.)
+        { mysqldump --defaults-extra-file="$work/my.cnf" --skip-lock-tables --skip-add-locks --single-transaction --quick --hex-blob \
+                --complete-insert --default-character-set=binary "$db_name" 2>"$work/dump.err" || echo failed >"$work/dump.failed"; } \
+            | gzip -c >"$box/database.sql.gz"
+    else
+        { PGPASSWORD=$db_password pg_dump ${db_host:+-h "$db_host"} ${db_port:+-p "$db_port"} -U "$db_user" -O -x "$db_name" 2>"$work/dump.err" || echo failed >"$work/dump.failed"; } \
+            | gzip -c >"$box/database.sql.gz"
+    fi
+    if [ -f "$work/dump.failed" ] || ! gzip -dc <"$box/database.sql.gz" >/dev/null 2>&1; then
+        die "the dump did not work: $(tail -n 2 "$work/dump.err")"
+    fi
+    printf 'file\tdatabase.sql.gz\t\ta dump of the database\n' >>"$manifest"
+fi
+
+# --- versions
+version() { [ -z "$2" ] || printf 'version\t%s\t%s\n' "$1" "$2" >>"$manifest"; }
+if command -v perl >/dev/null 2>&1; then
+    version perl "$(perl -e 'printf "%vd", $^V' 2>/dev/null)"
+    version spamassassin "$(perl -MMail::SpamAssassin -e 'print Mail::SpamAssassin->VERSION' 2>/dev/null)"
+fi
+if command -v php >/dev/null 2>&1; then version php "$(php -r 'echo PHP_VERSION;' 2>/dev/null)"; fi
+[ -z "$postfix_dir" ] || version postfix "$(postconf -h mail_version 2>/dev/null)"
+version database "$(db_value version)"
+version schema "$(db_value schema)"
+
+file=$out_dir/$name-$stamp.tar.gz
+( cd "$stage" && tar cf - "$name" ) | gzip -9 >"$stage/file" || die "the file could not be made"
+gzip -dc <"$stage/file" >/dev/null 2>&1 || die "the file could not be made"
+mv -f "$stage/file" "$file" || die "could not write $file"
+chmod 600 "$file"
+[ -z "$owner" ] || chown "$owner" "$file" || die "could not give $file to the user $owner"
+if [ "$want_stdout" = 1 ]; then cat "$file" >&3 || die "the file could not be written to standard output"; fi
+
+# --------------------------------------------------------------------------
+# What it was, and what comes next
+# --------------------------------------------------------------------------
+say ""
+say "Packed:"
+awk -F '\t' '$1 == "file" && $2 !~ /^(spamassassin|templates|postfix\/files)\// { print "  " ($3 != "" ? $3 : $2) " (" $4 ")" }' "$manifest"
+count() { awk -F '\t' -v p="$1" '$1 == "file" && index($2, p) == 1 { n++ } END { print n + 0 }' "$manifest"; }
+n=$(count spamassassin/); [ "$n" = 0 ] || say "  $spamassassin_dir: $n of SpamAssassin's files"
+n=$(count templates/); [ "$n" = 0 ] || say "  mail templates: $n"
+n=$(count postfix/files/); [ "$n" = 0 ] || say "  maps and lists that Postfix's settings name: $n"
+if grep "^left$tab" "$manifest" >/dev/null; then
+    say "Left out:"
+    sort -u "$manifest" | awk -F '\t' '$1 == "left" { print "  " $2 ": " $3 }'
+fi
+# (for ./install --import over ssh, which goes on by itself)
+[ -z "$owner" ] || exit 0
+say ""
+if [ "$want_stdout" = 1 ]; then say "Written to standard output."; else say "Written: $file"; fi
+say "It holds passwords: keep it for root only, and delete it once the new host is"
+say "set up."
+say ""
+say "On the new host, with the files of all old hosts in one folder there:"
+say "  ./install --import FOLDER       for Maia Mailguard, from its source tree"
+say "  ./maia-setup --import FOLDER    for its Docker containers"
+others=""
+if ! is_part database && [ -n "$db_type" ]; then others="$db_host (the database)"; fi
+if is_part mx; then
+    for h in $(awk -F '\t' '$3 == "other" { print $2 }' "$work/filter-hosts" | sort -u); do
+        others="$others${others:+, }$h (a filter)"
+    done
+fi
+if [ -n "$others" ] || { ! is_part cron || ! is_part web || ! is_part scan; }; then
+    say ""
+    say "Run maia-export on the other old hosts too, if they have a part of Maia.${others:+ From here, these can be seen: $others.}" | fold_at 0
+fi
+if [ -f "$box/database-access.txt" ] && [ "$want_dump" = no ]; then
+    say ""
+    cat "$box/database-access.txt"
+fi
+exit 0

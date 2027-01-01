@@ -168,9 +168,9 @@ CREATE TABLE maia_config (
    ham_cache_expiry_period		INTEGER DEFAULT '5', -- days
    reminder_threshold_count		INTEGER DEFAULT '100', -- items
    reminder_threshold_size		INTEGER DEFAULT '500000', -- bytes
-   reminder_template_file		VARCHAR(255) DEFAULT 'reminder.tpl',
+   reminder_template_file		VARCHAR(255) DEFAULT '/var/lib/maia/templates/reminder.tpl',
    reminder_login_url			VARCHAR(255),
-   newuser_template_file		VARCHAR(255) DEFAULT 'newuser.tpl',
+   newuser_template_file		VARCHAR(255) DEFAULT '/var/lib/maia/templates/newuser.tpl',
    smtp_server				VARCHAR(255) DEFAULT 'localhost',
    smtp_port				INTEGER DEFAULT '10025',
    currency_label			VARCHAR(15) DEFAULT '$',

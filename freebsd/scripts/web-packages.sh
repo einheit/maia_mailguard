@@ -100,7 +100,7 @@ apache_other_alias() {
 # a redirect or a rewrite of the site's own can be in its way, which only a
 # request shows. It warns, and changes nothing.
 apache_answers() {
-  grep -q -i '^apache24_enable="*yes' /etc/rc.conf 2>/dev/null || return 0
+  service apache24 enabled 2>/dev/null || return 0
   _n=0
   until fetch -q -o - http://127.0.0.1/maia/login.php 2>/dev/null | grep -q 'id="loginform"'; do
     if [ "$_n" -ge 15 ]; then

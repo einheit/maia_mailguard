@@ -1,28 +1,138 @@
-After the install is complete, you'll want to update the maia rules database:
+Maia's cron jobs
+================
 
-$ /var/lib/maia/scripts/load-sa-rules.pl
+Two kinds of cron job keep Maia up to date, and the installers set both
+up (cron_install, in installer-lib.sh), by the parts a host has
+(installer-questions.txt):
 
-And put that in a cron job to run periodocally.
+- The maintenance jobs, in the crontab of Maia's own account. They work on
+  the database, which every host of a Maia Mailguard shares, and mail the
+  digests: they run on ONE host only. Twice, everything is done twice, and
+  every digest is mailed twice. It is the host whose PARTS in installer.tmpl
+  has cron: the one that has everything; or, with several hosts, the one
+  the installer's questions were told runs them, the web interface's as a
+  rule. A host with the web interface and no scanner gets Maia's account,
+  its scripts and the Perl modules they need for them.
+- sa-update, in root's crontab, on every host that has SpamAssassin's
+  rules: each one that scans, and the one with the maintenance jobs.
 
-In addition, you will want to set up cron jobs to maintain the
-spaamassassin rulesets & maia DB, report spam, & send notifications.
+  The upgrade looks whether anything does this on a host that scans, and
+  offers to add the line where nothing does: an install from before 1.0.6
+  has none, and the timer or daily script of the system's package of
+  SpamAssassin (spamassassin-maintenance.timer on Debian and Ubuntu, say)
+  goes with that package when Maia's takes its place. It knows root's
+  crontab, cron's other files, the daily scripts, periodic's on FreeBSD
+  (the package sa-utils), and systemd's timers. Unattended, it only warns.
+  (Fedora and the RHEL family have sa-update.timer, which is on, and still
+  does not count: its script updates the rules only where it finds mimedefang,
+  spamd, amavisd or spampd, and it does not know maiad. It does count with
+  SAUPDATE=yes in /etc/sysconfig/sa-update.)
+  To add it by itself, from the source tree, as root:
 
-Here is an example crontab for the maia user -
+     sh frontend/sa-nightly.sh
+
+  which adds nothing where the rules are updated already, and says by what.
+
+  maiad reads the rules when it starts, so the line restarts it when it
+  fetched new ones. A job of the system's own that is on (a timer that was
+  enabled, sa-utils on FreeBSD, or a line of your own) does not, unless it
+  names maiad: maiad then goes on with the old rules until it is restarted
+  for another reason. Such a job is left as it is, and the upgrade offers a
+  second line, which looks each hour whether new rules came since maiad was
+  last restarted for them, and restarts it then:
+
+     23 * * * *  d=/var/lib/spamassassin; [ -f $d/.maia-read ] || touch ...
+
+  Unattended, it only warns; the command above adds that line too, where it
+  is what is missing.
+
+An installer.tmpl written by hand, without PARTS, gets the maintenance
+jobs when it has DB_INSTALL (everything on this host); with the database
+on another server, add PARTS=mx scan web cron to have them here.
+
+To move the maintenance jobs to another host, or to set them up on an
+install from before 1.0.6, which has none: take them out of the crontab of
+the host that ran them (crontab -u ACCOUNT -e: the lines from
+# begin_maia_cron to # end_maia_cron, or its own), and on the host that is
+to run them, which needs Maia's scripts, run from the source tree
+
+  ./install --cron
+
+which sets them up as the installers do; or add them by hand, as below.
+It shows the jobs first, and asks before it adds them: with them on two
+hosts, every user gets each digest and reminder twice. (Unattended, with
+MAIA_INSTALL_UNATTENDED=1 or --unattended, it does not ask.)
+
+In the crontab of Maia's own account (maia on Linux, vscan on FreeBSD,
+_maia on OpenBSD and NetBSD: crontab -u ACCOUNT -l), between two marker
+lines, # begin_maia_cron and # end_maia_cron:
+
 --
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # m h dom mon dow  	command
 3 * * * *	/var/lib/maia/scripts/process-quarantine.pl > /dev/null
 2 * * * *	/var/lib/maia/scripts/stats-snapshot.pl > /dev/null
 7 23 * * *	/var/lib/maia/scripts/expire-quarantine-cache.pl > /dev/null
-#9 21 * * 1	/var/lib/maia/scripts/send-quarantine-reminders.pl > /dev/null
+33 3 * * *	/var/lib/maia/scripts/load-sa-rules.pl > /dev/null
+13 4 * * *	/var/lib/maia/scripts/maiadbtool.pl --expire-bayes --expire-txrep 120 > /dev/null
 5 11,17 * * *	/var/lib/maia/scripts/send-quarantine-digests.pl > /dev/null
+#9 21 * * 1	/var/lib/maia/scripts/send-quarantine-reminders.pl > /dev/null
 --
 
-Here is an example crontab for root - 
+  process-quarantine.pl          trains the Bayes database with what users have
+                                 confirmed, and reports the spam among it; with
+                                 $autolearn_ham_threshold and
+                                 $autolearn_spam_threshold in maia.conf, also
+                                 with suspected spam and delivered mail that
+                                 nobody has confirmed, by its score alone
+  stats-snapshot.pl              takes a snapshot of the statistics, for the
+                                 web interface's charts
+  expire-quarantine-cache.pl     removes unconfirmed spam and cached mail
+                                 older than the age set in the web interface
+  load-sa-rules.pl               SpamAssassin's rules, into Maia's database
+  maiadbtool.pl                  removes Bayes data that is too old, and the
+                                 senders TxRep has not seen for 120 days: where
+                                 SpamAssassin keeps both in Maia's database, as
+                                 on a new install (bayes-txrep-sql.txt)
+  send-quarantine-digests.pl     mails each user the digest of their quarantine
+  send-quarantine-reminders.pl   the weekly reminder of what waits there:
+                                 commented out; without the #, it is sent
+
+On a host that takes an old one's place (./install --import), the lines of the
+last two have "#held: " in front until ./install --import-db says that it does
+(import.txt).
+
+The scripts are in /usr/local/share/maia-mailguard/scripts on FreeBSD. The
+PATH is the system's: /usr/pkg/sbin and /usr/pkg/bin first on NetBSD, and
+/usr/bin/site_perl and /usr/bin/vendor_perl as well on Arch. It holds for
+the lines after it, so lines of your own go above the block.
+
+In root's crontab, SpamAssassin's rules, updated each night (sa-update by
+its full path: /usr/local/bin/sa-update on FreeBSD and OpenBSD,
+/usr/pkg/bin/sa-update on NetBSD, /usr/bin/vendor_perl/sa-update on Arch):
+
 --
 # m h dom mon dow       command
-3 3 * * * /usr/bin/sa-update
+3 3 * * *	/usr/bin/sa-update > /dev/null && /usr/bin/systemctl try-restart maiad
 --
 
+maiad reads SpamAssassin's rules when it starts. sa-update's status is 0
+when it fetched new ones, and a maiad that runs is restarted then: with
+systemctl try-restart on Linux, service maiad restart on FreeBSD, rcctl
+restart maiad on OpenBSD and /etc/rc.d/maiad restart on NetBSD, each after
+a check that it runs. The installers, and ./install --cron, add
+that on a host that scans. On one that does not, the line is sa-update
+alone.
+load-sa-rules.pl, half an hour later, loads the rules into Maia's
+database.
+
+Where a channel of rules that others publish was added (./install
+--sa-add-channel=kam, say), the line runs /usr/local/sbin/maia-sa-update in
+place of sa-update: it updates SpamAssassin's own rules and the channels'.
+See sa-channels.txt.
+
+A crontab that runs Maia's scripts already (root's: sa-update) is left as
+the installer finds it. Where a Linux system has no cron (Arch, a container
+image), the installer installs it (cron, or cronie) and sets it to run.
+
 The original install document is available in contrib/Install-maia-56e6.txt
-
-

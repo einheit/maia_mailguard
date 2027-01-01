@@ -1,0 +1,398 @@
+Taking over an earlier Maia Mailguard
+=====================================
+
+A new host can take over what an old Maia Mailguard was set up with, on
+whatever system that ran. The old hosts stay as they are, and can work on
+until the new one takes their place.
+
+In short:
+
+ 1. On the new host, in the source tree of this version, name each old host
+    with your login there:
+
+        ./install --import you@web1 you@mx1
+
+    It reads over ssh what they are set up with, and then asks its questions
+    with the old hosts' answers filled in.
+
+ 2. When the new host is to take over: stop Maia and Postfix on the old
+    ones, and where the database was copied, bring over what has come in
+    since:
+
+        ./install --import-db
+
+Where the new host cannot log in on the old ones, run maia-export on each of
+them (below), put the files that it writes into one folder on the new host,
+and name that instead: ./install --import /root/exports
+
+This is for a new host. A Maia Mailguard is upgraded where it is with
+./install alone, see upgrade.txt.
+
+./install --import you@old-host: over ssh
+-----------------------------------------
+
+    ./install --import you@web1 you@mx1
+
+Name every old host or jail that has a part of Maia, with an account that you
+log in with there. ssh://you@web1:2222 has a port, and ssh://web1 is a name
+from your ~/.ssh/config. A FreeBSD jail without an ssh server goes behind its
+host, you@host/JAIL (below). Files and folders of maia-export can be among
+them. "Take over an earlier Maia Mailguard", in the installer's first
+question, takes the same.
+
+On each of them:
+
+ 1. ssh logs in, once. It asks for a password, or whether the host's key is
+    right, as it always does.
+ 2. maia-export (below) is put into a folder of that account's own in
+    /var/tmp, and run as root. Where the account is not root's, sudo or doas
+    is used, or su, whichever works there. They ask for the password
+    themselves, on your terminal: the installer never sees it, and keeps none.
+ 3. maia-export says what the host seems to do for Maia, and asks whether that
+    is right.
+ 4. What it packed comes back over the same connection, and the folder is
+    removed. Nothing is changed on the old host, and nothing of it is left
+    there.
+
+Many systems let nobody log in as root over ssh, so name your own account.
+
+Where one of several old hosts does not work, as with a mistyped name or a
+wrong password, the installer says why and asks for that one again. What the
+others gave is kept. You can also leave it out, or stop.
+
+Where you started the installer with sudo or doas, ssh runs as you: with your
+keys, your agent if sudo lets SSH_AUTH_SOCK through, and your ~/.ssh/config.
+Otherwise it runs as root, with root's.
+
+An old host's ssh server may know only methods that ssh does not use by itself
+any more, as they are weak: those of Debian 5 and 6 do, for one. The installer
+says so, and asks whether to allow them for this connection alone. Some
+systems allow them for nobody, such as Rocky Linux 9 and later as they come:
+use files then (below).
+
+A jail on a FreeBSD host. If it has an ssh server of its own, it is an old host
+like any other. If not, log in on its host, and name the jail behind that:
+
+    ./install --import you@host/mailfilter
+    ./install --import ssh://you@host:2222/mailfilter you@host/web
+
+Its name is the one it has in jail.conf or rc.conf; jls -N shows it. Its number
+or its host name will do as well. maia-export runs in that jail, started from
+its host with jexec, which takes root there. Two jails are two logins, over one
+connection. If the jail does not run, or Maia is not in it, the installer says
+so, and lists the jails that do run. It looks into no jail but the one you
+name.
+
+If the old database is in the jail too, it is read through ssh to the jail's
+host. That does not work for a jail with a network of its own (vnet) whose
+database answers at 127.0.0.1 alone: have a dump made then, which the installer
+offers.
+
+The old database, too. The installer asks its server itself first. Where that
+does not let the new host in, as many listen for their own host alone, it is
+read through ssh to the old host, over the connection that is open already.
+The old host reaches the database as it always did, so nothing has to be
+changed on the database's server. The account there needs no root for that,
+but the ssh server has to forward ports, which it does unless
+AllowTcpForwarding is off in its sshd_config. Where that does not work either,
+the installer offers to have a dump made on the old host, and fetches it to
+/var/backups. ./install --import-db goes the same ways later. It logs in
+again, as the connection is closed once the database has been copied.
+
+This is for copying the database. A new host that goes on with the old one,
+where it is, needs its server's leave (below).
+
+An unattended install takes logins too, in its line IMPORT= or with the option
+--import, where nothing has to be asked: with a key, a host key that is known,
+and root there with no password (root's own login, or sudo or doas without
+one). MAIA_IMPORT_OLD_SSH=1 in the environment allows the old methods.
+
+./install --import-save: only fetch it
+--------------------------------------
+
+    ./install --import-save /root/exports you@web1
+    ./install --import-save /root/exports you@host/mail you@host/web
+
+This logs in on the old hosts and fetches the same files into the folder
+/root/exports, and does nothing else: nothing is installed, and no question of
+the installer's is asked. Use it to look at what there is first, to fetch from
+one old host after another, or for a site with several new hosts. Run it as
+often as you like. What the folder has stays, and of two files of the same host
+the newest counts later. Then:
+
+    ./install --import /root/exports
+
+The folder also keeps how each old host was reached (ssh-logins, no passwords
+in it), as the old database can be read through it. The files themselves do
+hold passwords: they are for root alone, and you delete them once the new hosts
+are set up.
+
+On a host with the old database, maia-export asks whether to put a dump of it
+into the file. You need that only if the new host cannot reach the database,
+not even over ssh.
+
+With --unattended it asks nothing, and a login that does not work leaves the
+others to go on. The exit status is 1 then.
+
+maia-export: what the old hosts are set up with
+-----------------------------------------------
+
+maia-export, in the top folder of the source tree, packs what a host's part
+of Maia is configured with into one file. It is one shell script with
+nothing beside it, for systems from about 2008 on, of any kind. The installer
+runs it over ssh by itself (above). By hand, from the folder it is in:
+
+    scp maia-export root@old-host:
+    ssh -t root@old-host sh maia-export
+    scp 'root@old-host:maia-export-*.tar.gz' .
+
+In a FreeBSD jail without an ssh server, on the jail's host (jls says where the
+jail's folder is):
+
+    cp maia-export /jails/JAIL/root/
+    jexec JAIL sh /root/maia-export --out /root
+
+It says what the host seems to do for Maia (scanner, mail server, web
+interface, maintenance jobs, database), and asks whether that is right.
+Nothing on the host is changed. With --show it only says what it finds; with
+--help it says what else it can do.
+
+For a pipe of your own, --stdout sends the file to standard output, and what
+it says to standard error.
+
+Run it on every old host or jail that has a part of Maia, and put the files
+into one folder. They hold passwords: keep them for root only, and delete
+them once the new host is set up.
+
+Where the old Postfix asks MySQL or PostgreSQL for the domains it takes mail
+for and where it sends it, maia-export puts that question to the database
+once, for all domains, with the account that Postfix has for it, and packs the
+list. It only reads. Other maps that are kept in a database, such as those of
+aliases, are not listed: they hold people's addresses.
+
+Not in the file: mailboxes, TLS certificates and keys, and passwords for
+other mail servers or for Postfix's databases. It names what it left out.
+
+./install --import: the new host
+--------------------------------
+
+    ./install --import you@web1 you@mx1
+    ./install --import FOLDER
+
+FOLDER has the files that maia-export wrote; one or more such files can be
+named as well. The installer asks its questions as on any new
+host (installer-questions.txt), with the old hosts' answers filled in:
+
+- what runs on this host: the parts of the old host by this host's name, or
+  else of all old hosts together;
+- the names: this host's own, and the web interface's old one, where that had
+  a name of its own;
+- the mail domain, and where its filtered mail went;
+- the old Maia Mailguard's database: copied into a new one, or gone on with,
+  or left for later (below);
+- the domains that the old mail servers took mail for: those that Maia's
+  database does not have are added, with where their mail went. Postfix here
+  takes the domains it takes mail for from that database, and their routes
+  (mail-routing.txt).
+
+Each of them can be answered otherwise. Nothing is changed before the summary
+is answered with yes.
+
+A site with several old hosts: each part's settings come from the host that
+had it, the web interface's from one, say, and the scanner's from another.
+Where two hosts have the same part, set up differently, the installer asks
+which one counts, and takes from the others what that one does not have. The
+domains of all the mail servers are read.
+
+A site with several new hosts: name the same old hosts, or the same folder, on
+each of them. The first one is "the first new host", and the others join it.
+
+What the installer says, where it is so:
+
+- The mail server and the scanner go together on a host here. Where the old
+  mail server handed its mail to a scanner on another host, or to several,
+  this one has a scanner of its own. You are free to set that up again once
+  the install is done.
+- Mailboxes are not in what was exported, and nor is Dovecot's setup. Copy
+  the mail over yourself.
+- Postfix is set up as on any new host. The old one's own settings,
+  blocklists for instance, are listed in the report, with their maps in
+  /var/backups/maia-import: take over what you still need.
+
+What it takes over by itself:
+
+- maiad.conf, maia.conf and config.php: the files are this version's own, for
+  this host. What the old site had set otherwise than Maia ever shipped it is
+  put into them, each setting below the text that explains it, marked "(from
+  HOST)". Left out are what belongs to the old host (paths, accounts, ports,
+  programs), what this version does not know any more, and what is no plain
+  setting. The old files are read as text, and never run.
+- The mail templates that the site had changed. This version's own is beside
+  each, as NAME.pkgnew. A digest.tpl from before Maia Mailguard 1.05 is only
+  put beside the new one, as its links do not work any more.
+- SpamAssassin's files, where they still make sense to the SpamAssassin here:
+  without its own .pre files, rules that it has itself by now, lines it
+  cannot read, and where the old host kept its data. A local.cf that was here
+  is kept as local.cf.before-import.
+- Whether digests and reminders of the quarantine go out, and when the
+  reminders do. The other jobs run at this version's times. With a database
+  of its own beside the old one, a new host does not send them yet, as people
+  would get them from the old hosts too: ./install --import-db turns them on
+  when the new hosts take over (below).
+- The key of mail that is stored encrypted ($key_file).
+
+The end of the install says what was taken over. What was left out, and why,
+is in /var/backups/maia-import/report.txt: look it over.
+
+What was exported is kept in /var/backups/maia-import, for root alone. It
+holds passwords: delete it, and the files of maia-export, once the new host
+does all it should.
+
+An unattended install (linux-unattended-install.txt,
+freebsd-unattended-install.txt) takes its answers from installer.tmpl as
+always. A line IMPORT= with the folder or the file there, or with logins on
+the old hosts, or the option --import, adds the old hosts' settings. Where two
+hosts differ, it stops, unless a line IMPORT_FIRST=HOST names the one that
+counts. With a line IMPORT_DOMAINS=yes, the old mail servers' domains are
+added. IMPORT_DB=copy copies the old database into the one that installer.tmpl
+names; it stops before anything of Maia's is set up where the old one cannot
+be read. IMPORT_DB=keep says that installer.tmpl names the old one itself.
+
+The old database
+----------------
+
+The first new host asks what becomes of it.
+
+Copy it into a new database (the answer that is offered). The new one is made
+on this host, or is an empty one on a database server that you have, of either
+kind. The old one is only read from, and is not changed: the old hosts work on
+as long as you like, and are the way back. The old database's server has to
+let the new host in, or an old host that is reached over ssh (above).
+maia-export says how, when it ran there; the installer shows that again where
+it cannot get in. Before anything of Maia's is set up, the installer looks
+whether the old database can be read, and says how much is in it. With a large
+quarantine the copy takes a while.
+
+Where the server lets no other host in, let maia-export make a dump, on the
+old database's host:
+
+    sh maia-export --dump
+
+The dump is in its file then, and is copied from there.
+
+Go on with it, where it is. Nothing is copied. A database of an older Maia
+Mailguard mostly has an older layout, which this version cannot use: the
+installer says so before anything of Maia's is set up, and offers to bring it
+up to date (database-layout.txt). Old hosts cannot use it any more after that.
+So it offers a dump first, into /var/backups on the new host. A large
+quarantine makes that take long, and gigabytes; it says how large the database
+is, and what room there is. At the end it says the command that puts the dump
+back. Where no dump can be made from the new host, one can be made on the
+database's server while the installer waits, or it goes on without one, once
+you have typed that you want it so. A server older than MySQL 5.5.3 or
+PostgreSQL 9.4 cannot be gone on with; copy the database.
+
+Begin with an empty one. It can be copied later, with ./install --import-db.
+
+Copied or gone on with, the settings in the database (System Configuration, in
+the web interface) are the old site's, but for those that say where things
+are on a host: the mail server that Maia's own mail goes through, the
+templates' files, and the key. Where the old site left the largest message
+that maiad scans at the 1 MB of older versions, it is this version's 25 MB, as
+Postfix here takes. The administrators are those of the old site: none is to
+register.
+
+Old and new hosts that work on the same database both send people their
+digests and reminders: stop Maia on the old ones, its maintenance jobs above
+all.
+
+The same question about the layout comes on any new host that is to use a
+database that is there already, also without --import.
+
+./install --import-db: the old database once more
+-------------------------------------------------
+
+What the old hosts take in after the copy is in the old database alone. When
+the new hosts take over:
+
+ 1. On the old hosts, stop Postfix, maiad, the web interface and the
+    maintenance jobs.
+ 2. On every new host but one, stop maiad and the web interface.
+ 3. On that one, a host with the mail server or the maintenance jobs:
+
+        ./install --import-db
+
+ 4. Send the mail to the new hosts (the MX records, or what stands before
+    them), and start maiad and the web interface on the others again.
+
+It says what both databases hold, and asks. What the new database has is
+replaced by all that the old one holds: what came in on the new hosts since
+the first copy goes. But a domain's mail goes where the new hosts send it, and
+a domain that only the new hosts had is added again. maiad, the web server and
+cron on this host stand still meanwhile, and start again. When the copy does
+not come to its end, the new database is as it was.
+
+It also asks whether the new hosts take over now. With a yes, digests and
+reminders of the quarantine are sent from here on, those that the old site
+sent. Where no old host's export says which, it asks. With a no, they go on
+waiting: so the switch can be tried before, as often as you like. They wait
+in the crontab of Maia's account, on the host with the maintenance jobs, as
+lines with "#held: " in front. Where that is another host than the one that
+copies, take that off there yourself: it says how.
+
+It knows from the install how the old database is reached. Without that, it
+reads it from the old host (./install --import-db --import you@old-host, or a
+folder of files), or asks, also for a host to go through with ssh.
+With no one to answer, --unattended needs MAIA_IMPORT_REPLACE=1 in the
+environment where the new database has accounts or mail already, and
+MAIA_IMPORT_SWITCH=1 says that the new hosts take over: without it, digests
+and reminders go on waiting.
+
+What was copied is listed in /var/backups/maia-import/database-copy.txt.
+
+maia-db-import.pl: one database's contents into another
+-------------------------------------------------------
+
+maia-db-import.pl, with Maia's other scripts, copies all that an old Maia's
+database holds into the one that maia.conf names: accounts, addresses,
+domains, lists, statistics, the quarantine, and what SpamAssassin has
+learned. The old one can be of any layout from that of Maia 1.0.2a on, and of
+the other kind: MySQL or MariaDB, and PostgreSQL. It is only read from.
+
+So it also moves a Maia that is up to date from one kind of server to the
+other:
+
+ 1. Stop maiad on every host, the web interface, and the jobs of cron.
+ 2. Make a database on the new server, and load Maia's tables into it:
+    files/maia-pgsql.sql, files/maia-mysql-linux.sql or
+    files/maia-mysql-freebsd.sql.
+ 3. Name the new one in maia.conf ($dsn, $username, $password).
+ 4. Say how the old one is reached, in a file for root only (old-database
+    here), with a tab after each name:
+
+        type	mysql
+        host	sql1.example.com
+        port	3306
+        name	maia
+        user	maia
+        password	its password
+
+    and look at both, which changes nothing, then copy:
+
+        maia-db-import.pl --report <old-database
+        maia-db-import.pl --copy <old-database
+
+ 5. Name the new one in maiad.conf (@lookup_sql_dsn) and config.php
+    ($maia_sql_dsn) on every host too, and in SpamAssassin's settings where
+    it keeps Bayes and TxRep in Maia's database (bayes-txrep-sql.txt). Start
+    everything again.
+
+It is done completely or not at all: when it fails, the new database is as
+it was. One that has accounts or mail already is only replaced with
+--replace. Its exit status is 0 when all was copied, 2 when rows were left
+out, which it names, 1 when nothing was changed, and 3 when a database could
+not be reached.
+
+SpamAssassin's Bayes data and its record of senders are kept under the
+account that maiad ran as (vscan, amavis, maia). --sa-user NAME files them
+under NAME, where the new host looks for another one.

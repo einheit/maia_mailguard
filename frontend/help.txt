@@ -1,0 +1,175 @@
+# frontend/help.txt: what ./install --help shows, and each installer's --help in
+# installers/. A line "= NAME" begins a topic, which --help NAME shows; "main" is
+# --help alone, and "all" shows every one (options_help, frontend/options.sh).
+# The first page is for one look: what ./install can do, a line or two each, and
+# the topics. All else goes into a topic. Lines are 79 characters long at most.
+= main
+usage: ./install [options]
+
+Installs Maia Mailguard on this host, or upgrades the one that is here. It asks
+its questions first, and changes nothing before its summary is answered with
+yes.
+
+  ./install                  install Maia Mailguard, or upgrade it
+  ./install --check          look over the Maia on this host; changes nothing
+    ./install --check --mail=you@example.com
+                             and see what becomes of three test messages:
+                             worth doing after every install and upgrade
+  ./install --rescue         start over, where an upgrade no longer helps
+
+A new host that replaces old ones:
+  ./install --import you@old-host...
+                             take over what they are set up with
+  ./install --import-save FOLDER you@old-host...
+                             only fetch that, for later
+  ./install --import-db      copy the old database, now or once more
+
+Smaller jobs:
+  ./install --cron           set up the maintenance jobs
+  ./install --sa-add-channel=kam
+                             more rules for SpamAssassin
+  ./install --show-roles     say which parts of Maia this host has
+
+More: ./install --help TOPIC
+  options    menus or plain text, colours, running without questions
+  check      what it looks at, and the test messages
+  rescue     what it moves aside, and what it never touches
+  import     old hosts, jails, saving for later, the old database
+  cron       the maintenance jobs
+  rules      more rules for SpamAssassin
+  all        all of these
+= options
+How ./install asks and what it shows:
+
+  --text          ask as plain text, without menus
+  --menus=NAME    draw the menus with NAME: whiptail, dialog, bsddialog, or cui
+                  (the Perl module Curses::UI)
+  --no-color      no colour in what the installer shows
+  --verbose       show all that the long steps say, as it comes, in place of
+                  their line of progress (it is in install.log either way)
+  --unattended    ask nothing: the answers are in installer.tmpl
+                  (docs/linux-unattended-install.txt, and
+                  docs/freebsd-unattended-install.txt)
+
+What it only says, changing nothing:
+
+  -h, --help [TOPIC]  the help
+  -n              which installer in installers/ this system gets
+  --show-roles    the roles found on this host: mail server, scanner, web
+                  interface, database, maintenance jobs
+
+The installers in installers/ take the same options, but for -n.
+
+See docs/installer-questions.txt.
+= check
+--check looks at Maia's files, configuration, database, jobs and daemons on
+this host, at SpamAssassin, the virus scanner, the web interface and what they
+need, and changes nothing. The report has a line for each: ok, a warning, or a
+problem, with what helps.
+
+    ./install --check
+    ./install --check --mail=you@example.com
+
+  --mail=ADDRESS  send three messages to an address that this host filters mail
+                  for, and say what became of each: a clean one, and the
+                  samples that spam filters and virus scanners are tried with,
+                  GTUBE and EICAR. Both are harmless, and stay in the
+                  address's quarantine. This is the quickest way to see that
+                  mail gets through after an install or an upgrade
+
+  --parts=scan,web,cron,mx  what this host is to do, where that is not what was
+                  found: a maiad that is off counts as not in use
+  --url=ADDRESS   the web interface's address, where that is not
+                  http://localhost/maia/
+
+Its exit status is 0 when all is well, 1 with a warning, 2 with a problem, and
+3 when nothing could be checked.
+
+See docs/check.txt.
+= rescue
+--rescue, rescue mode, is for a host whose Maia Mailguard, or the mail setup
+around it, is past upgrading. Files and config are moved aside, and Maia is
+installed as if new:
+
+  - it shows what it found, then a list to tick: Maia's folders, the
+    database server, Maia's database, Postfix, Dovecot, ClamAV,
+    SpamAssassin, the installer's cron jobs, and the web server. What is
+    here comes ticked, but for the web server, and for the databases as
+    long as they work
+  - nothing changes until the word "rescue" is typed
+  - the folders and settings that are ticked move to
+    /var/backups/maia-rescue-DATE, and are not deleted; their packages
+    are removed, and installed as on a new host, with their own settings
+    (downloaded first: if they cannot be, nothing changes)
+  - Maia's database, with its users, their settings and the quarantine,
+    is kept, and the new install uses it, unless its line is ticked (a
+    dump first, if asked for). It logs in as Maia does; an administrator's
+    login is asked for only where that and root's do not work
+  - the whole database server, if ticked, is started over empty, its data
+    moved aside: with other databases in it, only after a second word
+  - never touched: mailboxes, the mail in Postfix's queue, a database on
+    another host; ClamAV's signatures and SpamAssassin's rules are kept
+  - then the installer asks its questions, as on a new host
+
+See "Rescue mode" in docs/upgrade.txt.
+= import
+--import FROM... is for a new host that replaces an old one, or several. Name
+each old host, with an account that you log in with over ssh:
+
+    ./install --import you@web1 you@mx1
+
+On each of them, maia-export says what the host's part of Maia is, asks whether
+that is right, and packs what it is set up with. It changes nothing there, and
+leaves nothing. It has to be root for that: where you do not log in as root, it
+uses sudo, doas or su.
+
+A FreeBSD jail that has no ssh server is named behind its host, with the name
+or number that jls has for it (jls -N shows the names):
+
+    ./install --import you@host/JAIL
+
+Where the new host cannot log in, run maia-export, which is beside ./install,
+on each old host yourself. Put the files that it writes into one folder on the
+new host, and name that:
+
+    ./install --import /root/exports
+
+The installer asks its questions as on any new host, with the old hosts'
+answers filled in. Every new host of a site takes what is for its parts.
+
+--import-save FOLDER FROM... fetches the same files, and does nothing with
+them: to look at them first, to fetch from several hosts or jails one after
+another, or for several new hosts. More can be added to it at any time.
+
+    ./install --import-save /root/exports you@host/mail you@host/web
+    ./install --import /root/exports
+
+--import-db copies what the old Maia Mailguard's database holds into the one
+that this host uses. An install with --import does it too; what comes in on the
+old hosts after that is only in the old one. So when you switch, stop them, and
+run this once more. It shows what both hold, and asks. The old database is only
+read from; what the new one has is replaced.
+
+See docs/import.txt.
+= cron
+--cron puts Maia's maintenance jobs in the crontab of Maia's account, and
+sa-update in root's, and does no more. It shows the jobs first, and asks.
+
+ONE host of a Maia Mailguard runs them, as a rule the one with the web
+interface: on two hosts, every user gets each quarantine digest and reminder
+twice.
+
+See docs/cronjob.txt.
+= rules
+--sa-add-channel=NAME adds more rules to SpamAssassin, from a channel that
+others publish, and updates them each night:
+
+  kam             the KAM rules (kam.sa-channels.mcgrail.com)
+  /path/FILE      any other publisher's channel file, by its full path
+
+On a host that has Maia it does that and stops. On a new one, Maia is installed
+with the rules.
+
+--sa-remove-channel=NAME takes them out again.
+
+See docs/sa-channels.txt.

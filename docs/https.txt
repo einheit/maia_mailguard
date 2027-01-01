@@ -1,0 +1,87 @@
+HTTPS for the web interface
+===========================
+
+A new install with the web interface gives it HTTPS, on port 443, beside http
+on port 80:
+
+  https://HOST/maia/
+
+Passwords are typed there: those of Maia's users, and with mailboxes on the
+host (mail-routing.txt) those of the mailboxes. Over http, anyone on the way
+can read them.
+
+
+The certificate
+---------------
+
+It is the one for mail, which Postfix and Dovecot use too:
+
+  /etc/maia/tls/mail.crt and mail.key
+  (FreeBSD: /usr/local/etc/maia-mailguard/tls/mail.crt and mail.key)
+
+or the one that TLS_CERT and TLS_KEY in installer.tmpl name, or Postfix's own,
+where the host has one. The installer makes one that is signed by itself, for
+the host's full name and the web interface's (WEBSRV). Browsers do not trust
+such a one, and ask, until there is one from a certificate authority (Let's
+Encrypt, for one).
+
+Put that and its key in the place of the two files: the certificate file has
+the host's certificate, followed by the intermediate certificates (Let's
+Encrypt's fullchain.pem). Or change the paths, in the file below, and in
+Postfix's and Dovecot's settings. Then restart what reads them:
+
+  Debian, Ubuntu        systemctl restart apache2 postfix dovecot
+  RHEL family, Fedora,
+  Arch                  systemctl restart httpd postfix dovecot
+  FreeBSD               service apache24 restart; service postfix restart;
+                        service dovecot restart
+  OpenBSD               rcctl restart httpd postfix dovecot
+  NetBSD                /etc/rc.d/apache restart; /etc/rc.d/postfix restart;
+                        /etc/rc.d/dovecot restart
+
+What renews it has to do that too (certbot's --deploy-hook, for one).
+
+
+The web server's settings
+-------------------------
+
+They are in a file of their own:
+
+  Debian, Ubuntu        /etc/apache2/sites-available/maia-ssl.conf
+  RHEL family, Fedora   /etc/httpd/conf.d/maia-ssl.conf (with the package
+                        mod_ssl, which the installer installs)
+  Arch                  /etc/httpd/conf/conf.d/maia-ssl.conf
+  FreeBSD               /usr/local/etc/apache24/Includes/maia-ssl.conf
+  NetBSD                /usr/pkg/etc/httpd/maia-ssl.conf, which httpd.conf
+                        reads by its last line
+  OpenBSD               /etc/httpd-maia-https.conf, which /etc/httpd.conf
+                        reads by its last line
+
+A web server that has HTTPS already is left as it is, and the installer says
+so. When the settings do not work, they are put away, as the same name with
+.failed, and the web interface has http alone: the installer says so, too.
+
+WEB_HTTPS=no in installer.tmpl leaves HTTPS out: where another host in front
+of this one has it, for instance.
+
+
+From http to https
+------------------
+
+http://HOST/maia/ goes on to work, as long as browsers do not trust the
+certificate. Once they do, everyone can be sent on to https: the file above
+has the lines for that, to be turned on by taking their # away (on OpenBSD,
+to be put in /etc/httpd.conf). The addresses in the mail that Maia sends, the
+quarantine's digest and reminder, are http's too: $base_url in maia.conf is
+where they come from.
+
+
+A host that was installed before
+--------------------------------
+
+The upgrade does not change the web server's settings. ./install --check says
+whether the web interface has HTTPS. To give it, set it up in the web server by
+hand, as its own documentation says: Maia needs nothing for it. (The folder
+or alias that serves http://HOST/maia/ serves https://HOST/maia/ as well, in
+all of the installers' layouts, but for OpenBSD's httpd: there the two
+locations go in the server for port 443 too.)
