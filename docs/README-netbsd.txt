@@ -187,8 +187,14 @@ NetBSD 10.2 and 11.1 that is MariaDB 11.4.
 An install made before this has the newest server with the other
 release's client, as installing postfix-mysql replaced the client. It
 works, and the installer leaves it as it is: a server's data does not go
-back to an earlier release. A MariaDB package that is installed already is
-never replaced.
+back to an earlier release.
+
+Such a pair cannot make a new database, though. What makes a server's first
+tables needs my_print_defaults, which is in 11.4's server package and in
+11.8's client package: 11.8's server beside 11.4's client has neither. So
+where the server has no databases, as after rescue mode has emptied it, the
+installer puts the client's release of the server in its place. What a start
+that failed has left in /var/db/mariadb goes to a folder beside it.
 
 The PostgreSQL driver, p5-DBD-postgresql, is pkgsrc's package.
 
