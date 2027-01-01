@@ -24,7 +24,9 @@ without a $routing_domain) goes by:
 
 The setting is in config.php and in maia.conf, for the accounts that
 maiadbtool.pl adds, and should be the same in both, on every host that uses
-the database. As shipped it is 0.
+the database. The installer sets 4 on a new host that has mailboxes of its own
+(DELIVERY=local), unless the database that it joins has accounts with short
+names.
 
 Where Maia filters mail for several domains, and the same name can be
 different people in them, use 4. With 0 the password of one joe is good for
@@ -47,6 +49,12 @@ Migrating
                                             migration would do
     maiadbtool.pl --migrate-account-names   does it
     maiadbtool.pl --restore-account-names   the way back
+
+An upgrade (./install on a host that has Maia, see upgrade.txt) offers it
+where the web interface is in use and there are such accounts. It sets
+$address_rewriting_type in this host's config.php and maia.conf too, and its
+rollback.sh takes both back. Unattended, it does so only with a line
+MIGRATE_ACCOUNT_NAMES=yes in installer.tmpl.
 
 Before it:
 

@@ -1,0 +1,279 @@
+The installer's questions
+=========================
+
+./install, and each installer in installers/, asks the same questions on
+every system, before it installs anything (frontend/ in the source tree).
+
+
+What Maia Mailguard is made of
+------------------------------
+
+Five parts, which can all be on one host or be spread over several:
+
+  mx        the mail server, Postfix, which hands mail to the scanner
+  scan      the scanner, maiad, with ClamAV and SpamAssassin
+  web       the web interface
+  database  Maia's database: one, wherever it is
+  cron      the maintenance jobs and notices: one host only runs them
+
+The installers set up the mail server and the scanner together.
+
+
+A system that is too old
+------------------------
+
+A release whose support has ended (Debian 11, Ubuntu 20.04, CentOS 7,
+Fedora 43 or FreeBSD 13, say) no longer gets the regular security fixes,
+and its packages leave the mirrors. A new install stops there before it
+asks anything: it says since when, and which releases Maia has installers
+for. Nothing is installed or changed. So does --rescue, which is a new
+install. RHEL 8 and its relatives are too old for this version of Maia too.
+
+A Maia Mailguard that is on such a host already is upgraded still, with a
+warning, where there is an installer that serves the system (Fedora,
+OpenBSD, NetBSD).
+
+The releases are listed in frontend/releases.sh.
+
+
+An install that did not finish
+------------------------------
+
+The next run says that it did not, and offers to start it again, with the
+answers that were given (upgrade.txt).
+
+
+On a host that has no Maia Mailguard
+------------------------------------
+
+1. How this host begins: a new Maia Mailguard; or one more host for a Maia
+   Mailguard that works already, whose database is on another host; or one
+   that takes over an earlier Maia Mailguard, from its old hosts: over ssh, with
+   your login on each, or from the files that maia-export wrote there
+   (./install --import does the same, import.txt). Then it asks what becomes of the old database: copied into a new one, gone
+   on with, or left for later.
+
+2. What runs on this host.
+
+   For a new Maia Mailguard on one host: everything; or everything but the
+   database, which is on a database server there is already. For a new
+   Maia Mailguard on several hosts: the mail server and scanner, or the web
+   interface, here; this installer, run on the other hosts, sets up theirs.
+   The database is then on a database server there is already, and the
+   first host installed loads Maia's tables into it when it is empty.
+
+   A host that joins gets the mail server and scanner (one more mail
+   server), the web interface, or both, and uses the database the other
+   hosts use: nothing is made or changed there.
+
+   The database is made by the installer only on a host that has
+   everything. Where hosts share it, it is a database server's own: Maia's
+   database and its account are made there by hand, reachable from each
+   host.
+
+3. The maintenance jobs, for a host of several: whether this host runs
+   them. One host only does (cronjob.txt). Where everything is on this
+   host, they are its own, unasked. For a new Maia Mailguard on several
+   hosts the answer offered is yes with the web interface, no with the
+   mail server; for a host that joins it is no, as a Maia Mailguard that
+   works has that host already: yes moves them here, and they are then to
+   be taken out of the other host's crontab.
+
+4. What those parts need: the database server and its kind and port (when
+   it is on another server), the database's name, its account and
+   password; this host's full name, and the name the web interface is
+   reached at; the mail domain, and where filtered mail goes (see
+   mail-routing.txt). An answer that cannot be used is said, and asked
+   again. The password can have any characters but spaces.
+
+5. SpamAssassin, for a host that gets it: whether the installer installs
+   Maia's patched one, Apache's release with fixes that no release has yet,
+   in place of the system's package.
+   The answer offered is yes. See spamassassin-source.txt.
+
+6. A summary of all this, and one question: install Maia Mailguard on this
+   host now? Only yes starts the install. Until then nothing is installed,
+   written or changed: no, Cancel, Esc or Ctrl-C at any question leaves.
+   (Esc not with whiptail, but on Debian and Ubuntu; Ctrl-C with plain text.)
+
+The answers are written to installer.tmpl, in the source tree, readable by
+root alone (it holds the database password): the file an unattended install
+is given (linux-unattended-install.txt, freebsd-unattended-install.txt, and
+the OpenBSD and NetBSD READMEs). Its line PARTS names the parts on this
+host:
+
+  PARTS=database mx scan web cron    everything on this host
+  PARTS=mx scan web cron             the same, the database on another server
+  PARTS=mx scan web                  a host that joins, with both
+  PARTS=mx scan                      the mail server and its scanner
+  PARTS=mx scan cron                 the same, with the maintenance jobs
+  PARTS=web                          the web interface alone
+  PARTS=web cron                     the web interface, and the maintenance jobs
+
+An installer.tmpl written by hand needs no PARTS line: without one, the host
+gets the mail server, the scanner and the web interface, and, with DB_INSTALL,
+the database and the maintenance jobs. With one: mx and scan go together; a
+host has them, web, or both; and database, which goes with DB_INSTALL, is for
+a host that has every part.
+
+What a host with some of the parts gets:
+
+- The mail server and its scanner, without web: Postfix, ClamAV,
+  SpamAssassin, maiad and Maia's scripts; no web server, no PHP and none of
+  the web interface's files. The web interface's name is still asked for:
+  the links in the mail Maia sends point there.
+- The web interface alone: the web server, PHP and the web interface; no
+  maiad, no ClamAV, no SpamAssassin, and no account for Maia (the themes'
+  compiled folders and the cache are the web server's own). Postfix there
+  takes mail only from the host itself (inet_interfaces = loopback-only)
+  and has no content_filter, as there is no maiad to hand mail to: the web
+  interface sends its mail through 127.0.0.1:10025, as on a host with
+  everything, and the host's own mail (cron's, the system's) is delivered
+  as it would be without Maia.
+- The web interface with the maintenance jobs: the same, and Maia's
+  account, its scripts and templates, maia.conf, and the Perl modules and
+  SpamAssassin they need; the jobs in that account's crontab, and sa-update
+  in root's. Still no maiad and no ClamAV. The scripts' lock files are in
+  a folder of that account's own (run, in its home: $pid_dir in
+  maia.conf), as /var/run/maia is maiad's to make. Such a host loads
+  Maia's tables into an empty database, as one with the scanner does.
+- Every host that scans gets sa-update in root's crontab, each night, with
+  maiad restarted when it fetched new rules. Only the host with the
+  maintenance jobs gets those.
+
+An upgrade keeps the parts a host has: see upgrade.txt.
+
+
+On a host that has Maia Mailguard already
+-----------------------------------------
+
+The installer shows which of the five parts it found here, and asks what
+it is here for: to upgrade what is here (upgrade.txt), whose next screen
+lets each part be corrected; to check it, which says what is wrong and
+changes nothing (check.txt); for rescue mode ("Rescue mode" in upgrade.txt,
+the installer's --rescue); or to leave.
+
+  ./install --show-roles
+
+shows the same list by itself, and changes nothing.
+
+
+Menus, or plain text
+--------------------
+
+The questions come as menus when the system has a program for them:
+bsddialog, which FreeBSD has in its base system, whiptail, or dialog. On
+NetBSD it is the Perl module Curses::UI (the package p5-Curses-UI), which
+the installer's own frontend/cui.pl draws the same boxes with, plainly:
+no colours, and borders of +, - and |. NetBSD's dialog draws its boxes
+with pieces of their borders missing; it is used there when Curses::UI is
+not installed and dialog is.
+
+A password is shown as a star for each character as it is typed, with
+menus and as plain text.
+
+The boxes are as wide as the terminal allows: 74 columns on one of 80, up to
+110 on a wider one. On a terminal with a second screen for programs like
+this one (xterm and its relatives, tmux, screen), they are drawn there, and
+what was said before them is still there after them. Elsewhere, on a
+system's own console, the screen is cleared after them.
+
+The upgrade asks in the same way (upgrade.txt): which parts this host has, as
+a list to tick; its questions; and what it is going to do, with "Go ahead" and
+"Leave". What was asked, and the answers, are printed as well. While it works,
+and at its end, it prints plain text.
+
+Without one, on a terminal, the installer says so first, between lines of
+stars (and in colour, unless NO_COLOR is set), names the package that
+brings menus, and offers three answers: install that package now and go
+on with menus, go on as plain text, or leave. The package is the one
+thing an installer installs before the summary's yes, and only on that
+answer; an installer that is left afterwards says that it stays.
+
+  Debian, Ubuntu           apt install whiptail
+  Fedora, RHEL and alike   dnf install newt       (whiptail is in it)
+  Arch                     pacman -S libnewt      (whiptail is in it)
+  OpenBSD                  pkg_add dialog
+  NetBSD                   pkgin install p5-Curses-UI
+  FreeBSD                  bsddialog is in the base system: nothing to
+                           install
+
+  MAIA_INSTALL_PLAIN=1      asks as plain text, also where there are menus
+  MAIA_INSTALL_MENUS=NAME   uses that program (whiptail, dialog, bsddialog,
+                            or cui for Curses::UI), of those that are here
+  MAIA_INSTALL_MENUS=none   shows the offer above on a system that has a
+                            program for menus, as if it had none
+
+The answers on standard input, with no terminal, are taken as plain text,
+and no menus are offered: a menu's answer is its number, and Enter alone
+keeps what is offered in brackets. The summary's question takes yes or no,
+and nothing else.
+
+An unattended install (--unattended, or MAIA_INSTALL_UNATTENDED=1) asks
+nothing: it takes installer.tmpl as it is.
+
+
+Long steps
+----------
+
+Some steps take minutes and say a great deal: building Perl modules from
+CPAN, fetching SpamAssassin's rules and ClamAV's signatures, loading the
+rules into Maia's database, and Composer. Run with ./install at a
+terminal, each shows one line instead:
+
+  Perl modules from CPAN: 3 of 9 (GeoIP2)  /  1:42
+
+what is done of what there is to do, where that can be counted, a mark
+that turns while the step runs, and the time it has taken. What the step
+said is in install.log, under a line that names the step; when a step
+fails, the last lines of it are shown as well. The package managers (apt,
+dnf, pacman, pkg, pkgin, pkg_add) are left as they are: they show their
+own progress.
+
+./install --verbose shows all that these steps say, as it comes. So does
+an unattended install, one whose output is not a terminal, and an
+installer in installers/ run by itself, which keeps no install.log.
+
+
+The options
+-----------
+
+./install --help shows what it can do, on one page, and ./install --help TOPIC
+the details: options, check, rescue, import, cron, rules, or all. --help --rescue
+is the same as --help rescue. The installers in installers/ take the same
+options, but for -n.
+
+  -h, --help [TOPIC]  the help
+  -n              only says which installer in installers/ this system
+                  gets
+  --text          asks as plain text, without menus (MAIA_INSTALL_PLAIN=1)
+  --menus=NAME    draws the menus with whiptail, dialog, bsddialog or cui
+                  (MAIA_INSTALL_MENUS=NAME)
+  --no-color      no colour in what the installer shows (NO_COLOR=1)
+  --verbose       shows all that the long steps say, as it comes, in
+                  place of their line of progress (MAIA_INSTALL_VERBOSE=1)
+  --unattended    asks nothing: the answers are in installer.tmpl
+                  (MAIA_INSTALL_UNATTENDED=1)
+  --show-roles    shows the roles found on this host, and changes nothing
+  --check         looks over the Maia Mailguard on this host, says what is
+                  wrong and what helps, and changes nothing (check.txt);
+                  with --parts=LIST, what the host is to do
+                  (MAIA_CHECK_PARTS); --url=ADDRESS, the web interface's
+                  address (MAIA_CHECK_URL); and --mail=ADDRESS, an
+                  address that three messages are sent to, to see what
+                  becomes of them (MAIA_CHECK_MAIL)
+  --cron          sets Maia's maintenance jobs up on this host, and does
+                  no more: it shows them and asks first, as one host only
+                  may run them (cronjob.txt)
+  --import FROM...  takes over an earlier Maia Mailguard from its old
+                  hosts, over ssh, or from what was fetched there
+                  (import.txt; MAIA_INSTALL_IMPORT)
+  --import-save FOLDER FROM...  only fetches that, for later
+  --import-db     copies the old one's database, now or once more
+  --rescue        rescue mode, for a host whose Maia Mailguard is past
+                  upgrading: files and config move aside, and Maia is
+                  installed as if new ("Rescue mode" in upgrade.txt;
+                  MAIA_INSTALL_RESCUE=1)
+
+Each setting in brackets is the environment variable that does the same.
+An option that cannot be used stops the installer before it does anything.

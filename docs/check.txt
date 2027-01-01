@@ -1,0 +1,205 @@
+Checking an install: ./install --check
+======================================
+
+  ./install --check
+
+looks over the Maia Mailguard on this host, as root, from the source tree,
+and says what is right, what is not, and what helps. It changes nothing. It
+is also on the installer's first screen, on a host that has Maia ("Check
+this install"). It takes half a minute or so.
+
+The installers do the same at the end of an install, and say so when
+something does not work.
+
+What is compared is compared with this source tree: run it from the one the
+host was installed or upgraded from, or from a newer one to see what an
+upgrade would have to do.
+
+
+The report
+----------
+
+It has a line for each thing that was looked at:
+
+  ok        it is as it should be
+  warning   it works, or may, and wants a look
+  problem   it does not work
+  --        neither: a part that is not in use here, or something that is
+            not checked, and why
+
+with what helps under a warning or a problem, after an arrow. At its end is
+a short list of the warnings and problems alone. This is what some of it
+looks like:
+
+  ==> SpamAssassin
+    ok        Maia's patched SpamAssassin 4.0.3-maia20261229
+    ok        it reads its settings and rules without a complaint (--lint)
+
+  ==> The jobs that run by themselves
+    warning   nothing runs send-quarantine-digests.pl here
+              -> docs/cronjob.txt has each job's line
+
+  ==> The mail's way through
+    ok        Postfix answers at 127.0.0.1:25
+    problem   maiad does not answer at 127.0.0.1:10024: nothing listens
+              there
+              -> see that it runs; the mail log has what it says when it
+                 stops
+
+The exit status is 0 when there is neither a warning nor a problem, 1 with a
+warning, 2 with a problem, and 3 when nothing could be checked (no Maia
+here, or not run as root). Nagios and its kind go by the same numbers.
+
+
+What this host is for
+---------------------
+
+What is checked goes by what the host does for Maia: scan mail, serve the
+web interface, run the maintenance jobs, or take in mail. This is found as
+the upgrade finds it (docs/upgrade.txt). A maiad that neither runs nor is
+set to start counts as not in use, though, and that can be the very thing
+that is wrong. On a terminal, a list to tick comes first, then, to correct
+it. Without one:
+
+  ./install --check --parts=scan,web,cron,mx
+
+says what the host is to do. A part that is named and is not in use is a
+problem in the report.
+
+
+What is looked at
+-----------------
+
+Maia's files: maiad, the scripts, the mail templates and the web interface,
+each against this source tree. A file that differs is an earlier version's,
+or was changed here. The templates and themes that were changed here are
+told apart, as an upgrade keeps them. Also: pages of an earlier version that
+are left in the web interface's folder, PHP files there that no version of
+Maia had, .pkgnew files that wait to be merged, and files with the database
+password that every account can read.
+
+Its configuration: maiad.conf, maia.conf and config.php can be read; which
+settings of this version's maiad.conf the host's does not name; a login
+method that this version no longer has; and the limits on the size of a
+message, in Postfix, in maiad and in the database server.
+
+The programs and Perl modules: what configtest.pl says.
+
+The database: the login of each of the three files, tried; that they name
+the same one; that its layout is this version's; that logins find the accounts
+by what they are named (account-names.txt); that the mail templates that its
+settings name are there, for reminders and for new users' passwords, where this
+host sends them; and what the maintenance jobs should have done in it: mail that
+is past its days, statistics, and SpamAssassin's rules. This tells of the jobs
+also where another host runs them, or none does.
+
+SpamAssassin: which one it is (docs/spamassassin-source.txt), and whether it
+is installed twice; its own check of its settings and rules (--lint); that
+its DMARC, DKIM, SPF and Razor plugins, where they are loaded, find the Perl
+modules they need, as one that does not checks nothing and --lint does not
+say so; that FreeBSD's package has not left the DMARC and Razor plugins off;
+the channels that were added, and files of the host's own that keep a
+channel's newer rules from counting (docs/sa-channels.txt); and TxRep's
+records (docs/bayes-txrep-sql.txt).
+
+The jobs: that something runs each of the five maintenance jobs, and only
+one thing does (on a new host that has not taken an old one's place yet, the
+digests wait: import.txt); that something fetches SpamAssassin's rules, and
+restarts maiad then; and that cron runs. Cron's own files, the users'
+crontabs, the daily scripts and systemd's timers are read
+(docs/cronjob.txt).
+
+What is to run after the next boot, too: whether Postfix, clamd, the web
+server, the database server, Dovecot and cron, where they run now, are set
+to start at boot; and that something fetches ClamAV's new signatures: the
+service of freshclam's, or a job that runs it.
+
+The mail's way through: that Postfix, maiad, and Postfix where maiad hands
+the mail back, answer on their ports; that maiad was restarted since its
+settings, SpamAssassin's or the rules changed, and since SpamAssassin itself
+was updated, as it goes on with the one it started with; and whether mail
+waits in Postfix's queue because maiad did not take it.
+
+The virus scanner: clamd is asked as maiad asks it, from maiad's account and
+in its groups, and says how old its signatures are. ClamAV brings out new
+ones nearly every day: those of 3 days ago or older are a warning.
+
+Mailboxes: Dovecot answers, where this host has mailboxes; and the web
+interface reaches the IMAP server that it checks logins against, if it does.
+
+The web interface: the login page is fetched, and is Maia's; whether it has
+HTTPS (https.txt); and what admin/configtest.php says. It is looked for at http://localhost/maia/, then
+with https, then at the address that Maia's settings have for the reminder
+mail. Where it is somewhere else:
+
+  ./install --check --url=https://mail.example.com/maia/
+
+The firewall: whether firewalld or ufw, where one is on, lets in the ports
+that Maia needs here: 25 for mail, 80 and 443 for the web interface (443 where
+it has HTTPS), and the mail programs' where this host has mailboxes. The rules
+of pf, npf and ipfw are not read, nor a firewall in front of the host seen:
+the ports are named, to be looked at there.
+
+Certificates: how many days those of Postfix, Dovecot and the web server are
+good for. A warning comes 15 days before the end.
+
+Names and blocklists: that Spamhaus, URIBL, SURBL and DNSWL answer this
+host, with the addresses they have for tests. They refuse a resolver that
+many share, such as a provider's or a public one, and SpamAssassin then
+scores without them. And whether there are newer rules than those here.
+
+Room on the disks: where the mail, the database and the logs are.
+
+What maiad logged: the trouble it wrote to the log in the last day, each kind
+once, with how often it came, and how long ago the last of it was: trouble
+that is over, as when a disk was slow for an hour, is out of the report after
+a day.
+
+
+Sending mail through it
+-----------------------
+
+  ./install --check --mail=joe@example.com
+
+does all of the above, and sends three messages to that address. It has to
+be one of a domain that this host filters mail for, by Postfix's settings or
+Maia's list of domains: for any other, nothing is sent.
+
+  - a clean one, which should be delivered
+  - the sample of spam (GTUBE), a line of text that every spam filter knows
+  - the sample of a virus (EICAR), a file of 68 characters that every virus
+    scanner knows. It is no virus, and does nothing
+
+They go in through Postfix as mail from outside does, and the report says of
+each what maiad took it for, with which score, how long that took, and
+whether it was delivered or is in the quarantine:
+
+  ok        the clean message was scanned in 2.3 seconds, with a score of
+            0.2, and delivered (local: delivered to maildir)
+  ok        the sample of spam (GTUBE) was found in 2.1 seconds, with a
+            score of 1000.2, and is in the quarantine
+  ok        the sample of a virus (EICAR) was found in 0.8 seconds
+            (Eicar-Test-Signature), and is in the quarantine
+
+This is the one thing the check does that leaves something behind: the two
+samples in the address's quarantine, the clean message in its mailbox, and
+three more in the statistics. Their subjects begin with "Maia Mailguard's
+check", and the usual jobs remove them in time. What SpamAssassin noted of
+their senders is removed at once. Without --mail, nothing is sent.
+
+What became of them is read from the mail log and from Maia's database, for
+three minutes at most. Where an address's settings pass spam or viruses on,
+or do not scan for them, the report says so.
+
+
+What it does not do
+-------------------
+
+It mends nothing: most of what it finds is what ./install upgrades, or asks
+about when it does, and it says so. It does not look at the other hosts of
+the same Maia Mailguard: run it on each.
+
+Where SpamAssassin is not Maia's patched one, and keeps TxRep in the
+database, whether it counts right is tried there with a few records of a
+name of their own, which are removed again. That, and the messages of
+--mail, are all it ever writes.

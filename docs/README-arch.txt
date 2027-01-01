@@ -54,7 +54,11 @@ What goes where
                                     Composer (composer.lock beside it)
   /usr/lib/php/pear                 PEAR's folder
   /etc/mail/spamassassin            SpamAssassin's configuration, with
-                                    Maia's clamav.cf and sanesecurity.cf
+                                    Maia's clamav.cf, sanesecurity.cf
+                                    and kam_maia_scores.cf,
+                                    and the settings that keep Bayes and
+                                    TxRep in Maia's database
+                                    (bayes-txrep-sql.txt)
 
 The web interface is in /var/www/html/maia, as on the other Linux
 systems, and not in /srv/http, Arch's own place for web pages: the link
@@ -87,6 +91,9 @@ from the AUR. The rest:
 - From CPAN, with cpanm: LWP, forks, IP::Country::Fast, Net::LDAP::LDIF,
   Crypt::Blowfish, Crypt::CBC, Razor2::Client::Agent and Encode::Detect.
   base-devel, make and gcc are installed for building them.
+- Mail::DMARC 1.20260306, for SpamAssassin's DMARC checks: from CPAN too, as
+  only the AUR has a package of it, with the modules it needs from Arch's
+  repositories where they have them.
 - PEAR itself, which is not in Arch's repositories: its installer, from
   files/php-pear-arch.tar.gz in the source tree, puts it in
   /usr/lib/php/pear.
@@ -126,9 +133,40 @@ rpmextract, unrar and 7-Zip (7zip), which unpacks LHA archives too.
 configtest.pl lists the unpackers it does not find; maiad does without
 them.
 
-The installer replaces /etc/locale.gen with one that has en_US.UTF-8
-alone, then runs locale-gen. Add your own locales back to it if you need
-them.
+The installer needs en_US.UTF-8, which the glibc-locales package has, with
+every other language. /etc/locale.gen is left as it is.
+
+
+The firewall
+------------
+
+The installer turns no firewall on, out of caution: a mistake there can lock
+you out of the host. It ends with the ports that have to be open, for you to
+open, with ufw's commands where that is installed. (Where firewalld runs, the
+installer opens them in it.)
+
+  25/tcp    mail from other mail servers
+  80/tcp    the web interface
+  443/tcp   the same with HTTPS
+  587/tcp   mail that mail programs send        (with mailboxes here)
+  465/tcp   the same, with TLS from the start   (with mailboxes here)
+  143, 993, 110 and 995/tcp   IMAP and POP3     (with mailboxes here)
+
+A firewall in front of the host (a router's, a cloud provider's security
+group) has to let them in too. ./install --check looks at the rules of ufw
+and firewalld, later on (check.txt).
+
+
+SpamAssassin
+------------
+
+The installer installs a patched SpamAssassin: Apache's release, with fixes
+that its developers have made since and that no release has yet, in place of
+Arch's package. An install with questions asks, with yes as the answer
+offered, and an unattended one does so unless installer.tmpl has
+SPAMASSASSIN=package. The system's updates do not cover it: newer ones come
+with a newer Maia Mailguard. What that does and what it changes for the host
+is in spamassassin-source.txt.
 
 
 The services
@@ -142,8 +180,8 @@ The services
   php-fpm            runs its PHP pages
   mariadb            when the database was installed here
 
-All are enabled at boot. The spamassassin service (spamd) is stopped and
-disabled: maiad runs SpamAssassin itself.
+All are enabled at boot. The spamassassin service (spamd), where the
+package is kept, is stopped and disabled: maiad runs SpamAssassin itself.
 
 - Postfix hands mail to maiad on 127.0.0.1:10024 and takes it back on
   127.0.0.1:10025: content_filter in /etc/postfix/main.cf, and the lines
@@ -160,15 +198,14 @@ disabled: maiad runs SpamAssassin itself.
 - With the answer "l" (DELIVERY=local), mail for the domain is delivered
   to mailboxes on this host: its system accounts, each one's mail in
   ~/Maildir. The installer installs Dovecot (dovecot) for IMAP and POP3,
-  and sets up Postfix's port 587 for mail programs, with a TLS certificate
+  and sets up Postfix's ports 587 and 465 for mail programs, with a TLS certificate
   signed by itself in /etc/maia/tls, for you to replace with a real one.
   See mail-routing.txt.
 - clamd: Arch's /etc/clamav/clamd.conf sets no socket. The installer adds
   one, /run/clamav/clamd.ctl, for the clamav group, which maiad.conf
   names.
-- SpamAssassin: Arch's package comes without rules, and without them
-  nothing is found to be spam. The installer runs sa-update; keep running
-  it from cron (docs/cronjob.txt).
+- SpamAssassin finds no spam without its rules. The installer runs
+  sa-update for them; keep running it from cron (docs/cronjob.txt).
 - MariaDB, when installed here: the mariadb package (not mariadb-lts,
   whose libraries conflict with what Perl's database drivers need),
   initialised with mariadb-install-db. That makes anonymous accounts,
@@ -191,6 +228,9 @@ disabled: maiad runs SpamAssassin itself.
 The web interface
 -----------------
 
+It has HTTPS, at https://HOST/maia/, with the certificate for mail, signed by
+itself until you put a real one in its place, and http beside it: https.txt.
+
 Apache serves it at http://HOST/maia/, and PHP-FPM runs its pages, through
 its socket, /run/php-fpm/php-fpm.sock. The installer leaves Arch's
 httpd.conf and php.ini as they are, and adds two files of its own:
@@ -212,8 +252,9 @@ made in httpd.conf and php.ini themselves, by patches; the upgrade does
 not move them. After a pacman upgrade, look there for httpd.conf.pacnew
 and php.ini.pacnew, and merge what changed.
 
-The installer does not load SpamAssassin's rules into Maia's database: run
-load-sa-rules.pl once, and from cron afterwards (docs/cronjob.txt).
+The installer does not load SpamAssassin's rules into Maia's database
+itself: its cron job runs load-sa-rules.pl each night (docs/cronjob.txt).
+Run it once by hand, as the maia account, to have them there at once.
 
 
 Afterwards
@@ -225,13 +266,22 @@ configtest.pl checks what maiad and the scripts need:
 
 and admin/configtest.php what the web interface needs:
 
-  http://HOST/maia/admin/configtest.php
+  https://HOST/maia/admin/configtest.php
 
-Then set up the web interface at http://HOST/maia/internal-init.php, and
+Then set up the web interface at https://HOST/maia/internal-init.php, and
 register its first administrator at
-http://HOST/maia/login.php?super=register.
+https://HOST/maia/login.php?super=register.
 
-Cron jobs keep the quarantine, the rules and the statistics up to date:
-docs/cronjob.txt has a crontab for the maia account (crontab -u maia -e).
-Arch has no cron by default: install cronie and enable it
-(systemctl enable --now cronie), or use systemd timers.
+Cron jobs keep the quarantine, the rules and the statistics up to date,
+and send users the digest of their quarantine. They run on one host only.
+On the host that has the maintenance jobs (the one with everything, or
+the one the installer's questions were told runs them), the installer
+sets them up: Maia's scripts in the crontab of the maia account
+(crontab -u maia -l), between two marker lines, and in root's sa-update,
+each night, which restarts maiad when it fetched new rules. The weekly
+reminder mail is there too, commented out. A crontab that runs Maia's
+scripts already is left as it is. On any other host it sets up sa-update alone, where that host scans. To
+move the jobs to another host later, run ./install --cron
+there, and take them out of the first one's crontab. docs/cronjob.txt has the jobs, and what
+each does.
+Arch has no cron by default: the installer installs cronie and enables it.

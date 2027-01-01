@@ -3,3 +3,5 @@ push-to-master.sh
 pull-from-master.sh
 commit.txt
 install.log
+# what the installer was told, the database's password among it
+/installer.tmpl

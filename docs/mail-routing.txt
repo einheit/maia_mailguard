@@ -11,7 +11,7 @@ filtered?" (DELIVERY in installer.tmpl):
 
   l  (DELIVERY=local)   to mailboxes on this host, its system accounts:
                         the installer sets up Dovecot for IMAP and POP3,
-                        and Postfix's port 587 for mail programs. See
+                        and Postfix's ports 587 and 465 for mail programs. See
                         "Mailboxes on this host", below.
   s  (DELIVERY=server)  on to another mail server, which has the
                         mailboxes (NEXTHOP).
@@ -119,29 +119,35 @@ host is the whole mail server:
   the mail domain asked at the install (NAME or NAME@domain, in any
   case). Dovecot drops the domain only for that domain: a login at any
   other domain is refused. To take logins at more domains, add them to
-  auth_username_format in dovecot.conf, as the comment above it shows.
+  auth_username_format in dovecot.conf, as the comment above it shows: only
+  domains whose mail comes to these mailboxes, as a password is good for the
+  same name in each of them.
 - Dovecot serves the mailboxes over IMAP (143 with STARTTLS, 993) and POP3
   (110 with STLS, 995). It takes passwords only over TLS, or from this host
   itself. Its configuration is written whole: one that was there before is
   kept beside it as dovecot.conf-save-<number>. It is in /etc/dovecot
   (Linux, OpenBSD), /usr/local/etc/dovecot (FreeBSD) or
   /usr/pkg/etc/dovecot (NetBSD).
-- Mail programs send through Postfix's submission port, 587: STARTTLS
-  first, then a login with the account's name and password, which Dovecot
-  checks. Port 25 takes no logins. The submission service is in master.cf,
-  between "# begin maia submission" and "# end maia submission".
+- Mail programs send through Postfix's port 587, STARTTLS first, or port 465,
+  with TLS from the start, which many of them try first. Then comes a login
+  with the account's name and password, which Dovecot checks. Port 25 takes
+  no logins. Both services are in master.cf, between "# begin maia
+  submission" and "# end maia submission".
 - Maia's web interface takes the same logins, checked by Dovecot over IMAP
   ($auth_method "imap" in config.php): the mailbox's address and password.
-  The first login makes the account in Maia. The first administrator
-  registers at login.php?super=register.
-- Where firewalld runs (the RHEL family), the installer lets the mail
-  programs' ports through: submission, imap, imaps, pop3 and pop3s. Other
-  firewalls are yours to open.
+  The first login makes the account in Maia, named with the whole address
+  ($address_rewriting_type 4, see account-names.txt). An address at another
+  domain is linked to it by an administrator (Administration, Users), or by
+  the person, on the settings page, where Dovecot takes logins at that domain
+  too. The first administrator registers at login.php?super=register.
+- The mail programs' ports, 587, 465, 143, 993, 110 and 995, have to be open.
+  Where firewalld runs (the RHEL family), the installer opens them in it.
+  Any other firewall is yours to open: the installer ends with the ports.
 
 The TLS certificate
 -------------------
 
-Postfix (ports 25 and 587) and Dovecot use one certificate and its key:
+Postfix (ports 25, 587 and 465) and Dovecot use one certificate and its key:
 
   /etc/maia/tls/mail.crt and mail.key
   (FreeBSD: /usr/local/etc/maia-mailguard/tls/mail.crt and mail.key)
@@ -149,13 +155,14 @@ Postfix (ports 25 and 587) and Dovecot use one certificate and its key:
 A new install makes one signed by itself, for the host's FQDN, which mail
 programs warn about: arrange a certificate for the host from a certificate
 authority (Let's Encrypt, for one) and put it and its key at those paths,
-or change the paths: smtpd_tls_cert_file and smtpd_tls_key_file in
+or change the paths (the web interface's HTTPS uses it too: https.txt):
+smtpd_tls_cert_file and smtpd_tls_key_file in
 main.cf, and ssl_cert and ssl_key in dovecot.conf (Dovecot 2.4:
 ssl_server_cert_file and ssl_server_key_file). Restart Postfix and Dovecot
 afterwards. The certificate file holds the host's certificate followed by
 the intermediate certificates. The key is root's, mode 600.
 
-A certificate that is there already is kept, also by --fresh, which moves
+A certificate that is there already is kept, also by --rescue, which moves
 the rest of Maia's configuration folder aside (docs/upgrade.txt). TLS_CERT
 and TLS_KEY in installer.tmpl name a certificate and key elsewhere, both or
 neither, which then have to be there before the install.
@@ -173,7 +180,7 @@ changes anything:
   (Debian's snakeoil, the RHEL family's postfix.pem);
 - Postfix's own delivery to the accounts: mailbox_command,
   mailbox_transport, or home_mailbox other than Maildir/;
-- a submission service (port 587) of its own in master.cf.
+- a submission service (port 587, or 465) of its own in master.cf.
 
 The interactive install lists them and asks whether to keep them (the
 default) or move them aside. In installer.tmpl that is MAIL_SETUP: keep,
@@ -181,10 +188,12 @@ also when the line is left out, or replace.
 
 - keep: each of them stays as it is, and Maia sets up only what they leave
   to it. Dovecot, with a configuration of its own, is not installed, set up
-  or restarted; for port 587, which checks logins with Dovecot, the end of
+  or restarted; for ports 587 and 465, which check logins with Dovecot, the end of
   the install shows what dovecot.conf needs, where it has no login service
   for Postfix. Postfix's own certificate is kept, and Dovecot set up by Maia
   uses it too (but for smtpd_tls_chain_files, which Dovecot does not read).
+  With a service of its own on port 587, Maia adds neither; with one on 465
+  alone, it adds port 587.
   The end of the install lists what was kept.
 - replace: each of them is moved aside, and Maia's set up in its place.
   dovecot.conf, main.cf and master.cf are kept beside themselves as

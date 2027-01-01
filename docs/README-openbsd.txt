@@ -14,7 +14,10 @@ or, from the top of the source tree, as root:
 
   sh installers/openbsd.sh
 
-The installer asks a few questions, then puts everything on one machine:
+The installer asks its questions, as menus when the dialog package is
+installed, which it offers to install first (see installer-questions.txt). It
+can put everything on one machine, or the mail server and scanner, or the web
+interface, of a Maia Mailguard on several hosts. Everything on one machine is:
 Postfix, ClamAV, SpamAssassin, maiad and Maia's scripts, the web interface
 with OpenBSD's httpd and PHP 8.3, and, when asked to, MariaDB with Maia's
 database.
@@ -50,7 +53,11 @@ Linux copies, unchanged: OpenBSD's own Perl is /usr/bin/perl too.
                                     (root's, readable by www, mode 640)
   /var/db/spamassassin              SpamAssassin's rules, from sa-update
   /etc/mail/spamassassin            its configuration, with Maia's
-                                    clamav.cf and sanesecurity.cf
+                                    clamav.cf, sanesecurity.cf
+                                    and kam_maia_scores.cf,
+                                    and the settings that keep Bayes and
+                                    TxRep in Maia's database
+                                    (bayes-txrep-sql.txt)
 
 What the web interface loads is inside the chroot: see "The web
 interface".
@@ -98,6 +105,36 @@ installer checks each one against the installed list afterwards and names
 any that is missing.
 
 
+The firewall
+------------
+
+The installer turns no firewall on and changes no rules, out of caution: a
+mistake there can lock you out of the host. It ends with the ports that have
+to be open, for you to open, and with the line for /etc/pf.conf where pf is on:
+
+  25/tcp    mail from other mail servers
+  80/tcp    the web interface
+  443/tcp   the same with HTTPS
+  587/tcp   mail that mail programs send        (with mailboxes here)
+  465/tcp   the same, with TLS from the start   (with mailboxes here)
+  143, 993, 110 and 995/tcp   IMAP and POP3     (with mailboxes here)
+
+A firewall in front of the host (a router's, a cloud provider's security
+group) has to let them in too.
+
+
+SpamAssassin
+------------
+
+The installer installs a patched SpamAssassin: Apache's release, with fixes
+that its developers have made since and that no release has yet, in place of
+OpenBSD's package. An install with questions asks, with yes as the answer
+offered, and an unattended one does so unless installer.tmpl has
+SPAMASSASSIN=package. The system's updates do not cover it: newer ones come
+with a newer Maia Mailguard. What that does and what it changes for the host
+is in spamassassin-source.txt.
+
+
 The services
 ------------
 
@@ -123,12 +160,12 @@ They start at boot: rcctl enable has been run for each.
   takes the domains it receives mail for, and each one's transport, from
   Maia's database. Further domains are added in the web interface. See
   mail-routing.txt.
-- With the answer "l" (DELIVERY=local), mail for the domain is delivered
-  to mailboxes on this host: its system accounts, each one's mail in
-  ~/Maildir. The installer installs Dovecot (dovecot) for IMAP and POP3,
-  and sets up Postfix's port 587 for mail programs, with a TLS certificate
-  signed by itself in /etc/maia/tls, for you to replace with a real one.
-  See mail-routing.txt.
+- With the answer "l" (DELIVERY=local), mail for the domain is delivered to
+  mailboxes on this host: its system accounts, each one's mail in ~/Maildir.
+  The installer installs Dovecot (dovecot) for IMAP and POP3, and sets up
+  Postfix's ports 587 and 465 for mail programs, with a TLS certificate signed
+  by itself in /etc/maia/tls, for you to replace with a real one. See
+  mail-routing.txt.
 - clamd listens on /var/db/clamav/clamd.sock, set in /etc/clamd.conf, in
   the _clamav group, mode 660 (LocalSocketGroup, LocalSocketMode). maiad
   is started as root and keeps only the groups maiad.conf's $daemon_group
@@ -141,7 +178,7 @@ They start at boot: rcctl enable has been run for each.
   group; the upgrade says so, and gives the commands that set both right.
   clamd is given five minutes to start (rcctl set clamd timeout 300), as
   it takes a while to load its signatures.
-- SpamAssassin is the package; sa-update keeps its rules in
+- SpamAssassin is Maia's patched one (above); sa-update keeps its rules in
   /var/db/spamassassin, and the installer loads them into Maia's database
   with load-sa-rules.pl. maiad runs SpamAssassin itself: spamd is not
   used.
@@ -164,6 +201,9 @@ They start at boot: rcctl enable has been run for each.
 
 The web interface
 -----------------
+
+It has HTTPS, at https://HOST/maia/, with the certificate for mail, signed by
+itself until you put a real one in its place, and http beside it: https.txt.
 
 OpenBSD's httpd serves it at http://HOST/maia/, and PHP 8.3's php-fpm
 (php83_fpm) runs its pages; both run chrooted in /var/www. On a host
@@ -226,16 +266,23 @@ itself after asking its questions:
   DBSERVER  the database server; localhost with DB_INSTALL
   DBUSER    the database account Maia uses
   DBNAME    the database
-  MAIAPASS  that account's password
+  MAIAPASS  that account's password: any characters but spaces, written as
+            they are, with no quotes around them
   WEBSRV    the name the web interface is reached at
 
 DB_INSTALL, a line by itself, installs MariaDB here and creates the
 database. Leave it out when the database is on another server.
+PARTS, which the installer's questions write, names the parts on this
+host: PARTS=mx scan installs the mail server and its scanner without the
+web interface, PARTS=web the web interface alone, and cron with either
+adds the maintenance jobs, which one host only runs (see
+installer-questions.txt). It can be left out, for a host with all three,
+which gets the maintenance jobs too when it has DB_INSTALL.
 ROOTPASS, if MariaDB's root account has a password, gives it.
 
 DELIVERY says where filtered mail goes: local, to mailboxes on this host,
 its system accounts, with Dovecot for IMAP and POP3 and Postfix's port
-587; server, on to another mail server that has the mailboxes, NEXTHOP
+587 and 465; server, on to another mail server that has the mailboxes, NEXTHOP
 (its name or address, with :PORT when it is not 25); or none, Postfix's
 routing left as it is, for you to set (also when the line is left out).
 With DELIVERY=local or server, Postfix reads the domains it takes mail
@@ -254,6 +301,19 @@ For a database on another server, DBTYPE is mysql for MariaDB or MySQL
 server's port when it is not the type's own (3306, 5432). DB_INSTALL
 installs MariaDB only: a PostgreSQL database is always on another server.
 
+A mail server on OpenBSD needs MariaDB or MySQL, until OpenBSD has a newer
+Postfix package. The one up to postfix-3.11.8v0 crashes when it logs in to a
+PostgreSQL server with a password, as it does for each message, to look up
+the domains that Maia filters: it has OpenSSL built in, while PostgreSQL's
+library uses LibreSSL. Its maintainer has mended that in the port (December
+2026): postfix-3.11.8p0 and newer ones work with PostgreSQL. "pkg_info -Q
+postfix" lists the packages there are for this release.
+
+The installer looks for itself, and says before it installs anything when
+there is none that works. ./install --check says when Postfix cannot look
+the domains up. The scanner and the web interface work with PostgreSQL all
+the same.
+
 Without DB_INSTALL, the installer checks, once Perl's database drivers are
 installed, that the details reach the database on the other server, before
 it installs the configuration. When they do not, it says why (nothing
@@ -263,18 +323,23 @@ installer.tmpl has a line DB_LATER, for a database that is set up after
 the install (configtest.pl checks it then).
 
 Once the details reach it, the installer checks that the database has
-Maia's tables. When it has none of them, it asks whether to load them
-(files/maia-mysql-linux.sql or files/maia-pgsql.sql), and stops if the
-answer is no; unattended, it loads them only when installer.tmpl has a
-line DB_LOAD_TABLES=yes, and stops otherwise. A database with some of
+Maia's tables. When it has none of them, it loads them
+(files/maia-mysql-linux.sql or files/maia-pgsql.sql) when installer.tmpl
+has a line DB_LOAD_TABLES=yes, which the installer's questions write for
+a new Maia Mailguard on a database server there is already. Without that
+line it asks whether to load them, and stops if the answer is no;
+unattended, it stops. A database with some of
 Maia's tables but not all of them stops the install: nothing is loaded
 over them. When the install stops there, nothing has been changed in the
 database.
 
   MAIA_INSTALL_UNATTENDED=1 sh installers/openbsd.sh </dev/null
 
-A step that needs attention stops the install, where it would wait for
-Enter otherwise.
+A step that needs attention stops the install, where it would wait for Enter
+otherwise. Run again, it starts the one that did not finish again (see "An
+install that did not finish" in upgrade.txt). At its end it looks over what it
+installed (./install --check, check.txt), and its exit status is 1 when
+something does not work.
 
 
 Afterwards
@@ -286,12 +351,20 @@ configtest.pl checks what maiad and the scripts need:
 
 and admin/configtest.php what the web interface needs:
 
-  http://HOST/maia/admin/configtest.php
+  https://HOST/maia/admin/configtest.php
 
-Then set up the web interface at http://HOST/maia/internal-init.php, and
+Then set up the web interface at https://HOST/maia/internal-init.php, and
 register its first administrator at
-http://HOST/maia/login.php?super=register.
+https://HOST/maia/login.php?super=register.
 
-Cron jobs keep the quarantine, the rules and the statistics up to date:
-docs/cronjob.txt has a crontab; on OpenBSD the account is _maia
-(crontab -u _maia -e).
+Cron jobs keep the quarantine, the rules and the statistics up to date, and
+send users the digest of their quarantine. They run on one host only. On the
+host that has the maintenance jobs (the one with everything, or the one the
+installer's questions were told runs them), the installer sets them up: Maia's
+scripts in the crontab of the _maia account (crontab -u _maia -l), between two
+marker lines, and in root's sa-update, each night, which restarts maiad when
+it fetched new rules. The weekly reminder mail is there too, commented out. A
+crontab that runs Maia's scripts already is left as it is. On any other host
+it sets up sa-update alone, where that host scans. To move the jobs to another
+host later, run ./install --cron there, and take them out of the first one's
+crontab. docs/cronjob.txt has the jobs, and what each does.

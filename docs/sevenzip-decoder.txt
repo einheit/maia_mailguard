@@ -42,8 +42,8 @@ Turning it on
    Debian and Ubuntu lists RAR archives but only extracts members which
    are stored without compression, unless 7zip-rar (non-free) is added.
 
-2. New installations have this line in maiad.conf already; add it to an
-   existing one:
+2. New installations have this line in maiad.conf already, and an upgrade adds
+   it to an existing one. By hand:
 
      $sevenzip = ['7zz', '7z', '7za', '7zr'];
 

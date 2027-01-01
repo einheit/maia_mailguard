@@ -3,14 +3,15 @@ Maia Mailguard on FreeBSD
 
 How Maia is installed on FreeBSD, and what is particular to it.
 
-  Releases     FreeBSD 14 and 15
+  Releases     FreeBSD 14 and 15. The project's tests run on FreeBSD 15.
   Installers   installers/freebsd-14.sh and freebsd-15.sh, which do the
                same thing. ./install runs the one for the release.
   Unattended   docs/freebsd-unattended-install.txt
   Upgrading    run ./install again: docs/upgrade.txt. That also upgrades
                Maia 1.0.4 from the old FreeBSD package (see below).
-  Starting     ./install --fresh: what Maia has here moves aside and its
-  over         database is dropped ("Starting over" in docs/upgrade.txt).
+  Rescue       ./install --rescue: a list to tick of what moves aside, Maia's
+  mode         folders, Postfix and the rest, its database only if ticked
+               ("Rescue mode" in docs/upgrade.txt).
 
   ./install
 
@@ -65,8 +66,12 @@ not the Linux one that the OpenBSD and NetBSD installs share:
   /usr/local/share/php/Smarty                Smarty 3: a link to the
                                              smarty3-php83 package's folder
   /usr/local/etc/mail/spamassassin           SpamAssassin's configuration,
-                                             with Maia's clamav.cf and
-                                             sanesecurity.cf
+                                             with Maia's clamav.cf,
+                                             sanesecurity.cf and
+                                             kam_maia_scores.cf,
+                                             and the settings that keep Bayes and
+                                             TxRep in Maia's database
+                                             (bayes-txrep-sql.txt)
   /var/db/spamassassin                       its rules, from sa-update
 
 maiad, the scripts and the templates are root's (root:wheel). The scripts
@@ -97,12 +102,17 @@ Packages
 --------
 
 Nearly everything is a FreeBSD package, installed with pkg: the Perl
-modules (p5-*), SpamAssassin, razor-agents, ClamAV, the unpackers (arc,
+modules (p5-*), razor-agents, ClamAV, the unpackers (arc,
 arj, lzop, nomarch, rar, unrar, unarj, zoo, unzoo, cabextract, ripole,
 rpm2cpio, and 7-zip, which unpacks LHA archives too), Apache 2.4, PHP 8.3
 with its extensions, most PEAR modules (php83-pear-*) and Smarty
 (smarty3-php83). The rest:
 
+- SpamAssassin, patched (below). Its DMARC and Razor plugins, which
+  FreeBSD's package of it has off, are put on in v400.pre and v310.pre.
+  Razor's servers are asked about each message, with checksums of it; that
+  goes out to TCP port 2703. To have it off, make its line in v310.pre a
+  comment again: an upgrade leaves it so.
 - From CPAN, with cpanm: Net::LDAP::LDIF, which maiadbtool.pl needs.
 - The PEAR modules the web interface loads, with Composer, from
   files/composer/composer.lock (files/composer/README.txt), in
@@ -125,6 +135,47 @@ with its extensions, most PEAR modules (php83-pear-*) and Smarty
 PHP is 8.3 (the php83 packages). On a host that already has another PHP
 version, pkg would put 8.3 in its place. The installer does that; the
 upgrade does not, and leaves the web interface's packages alone there.
+
+
+The firewall
+------------
+
+The installer turns no firewall on and changes no rules, out of caution: a
+mistake there can lock you out of the host. It ends with the ports that have
+to be open, for you to open, and with the line for /etc/pf.conf where pf is on:
+
+  25/tcp    mail from other mail servers
+  80/tcp    the web interface
+  443/tcp   the same with HTTPS
+  587/tcp   mail that mail programs send        (with mailboxes here)
+  465/tcp   the same, with TLS from the start   (with mailboxes here)
+  143, 993, 110 and 995/tcp   IMAP and POP3     (with mailboxes here)
+
+A firewall in front of the host (a router's, a cloud provider's security
+group) has to let them in too.
+
+
+SpamAssassin
+------------
+
+The installer installs a patched SpamAssassin: Apache's release, with fixes
+that its developers have made since and that no release has yet, in place of
+FreeBSD's package. An install with questions asks, with yes as the answer
+offered, and an unattended one does so unless installer.tmpl has
+SPAMASSASSIN=package. The system's updates do not cover it: newer ones come
+with a newer Maia Mailguard. What that does and what it changes for the host
+is in spamassassin-source.txt.
+
+
+Packages that are locked
+------------------------
+
+pkg refuses a whole "pkg install" line when it names a package that is
+locked (pkg lock), or would have to change one that is. The installer
+unlocks what is in the way of a line for that line, and locks it again right
+after, at the version it has then. Its summary names what is locked, before
+it is said yes to. Unattended, that takes a line UPGRADE_UNLOCK in
+installer.tmpl; without it, pkg refuses the line, and the installer says so.
 
 
 The services
@@ -156,7 +207,7 @@ names it already; it keeps rc.conf as it was, as rc.conf-save-<number>:
 - With the answer "l" (DELIVERY=local), mail for the domain is delivered
   to mailboxes on this host: its system accounts, each one's mail in
   ~/Maildir. The installer installs Dovecot (dovecot) for IMAP and POP3,
-  and sets up Postfix's port 587 for mail programs, with a TLS certificate
+  and sets up Postfix's ports 587 and 465 for mail programs, with a TLS certificate
   signed by itself in /usr/local/etc/maia-mailguard/tls, for you to
   replace with a real one. See mail-routing.txt.
 - The installer does not make Postfix the system's mailer: the sendmail
@@ -180,8 +231,8 @@ names it already; it keeps rc.conf as it was, as rc.conf-save-<number>:
   ("File path check failure: Permission denied" in maiad's log), and
   every message was scanned by the backup scanner, clamscan, which is
   much slower. The upgrade puts the folder in the clamav group.
-- SpamAssassin's package comes without rules, and without them nothing
-  is found to be spam. The installer runs sa-update, which keeps them in
+- SpamAssassin finds no spam without its rules. The installer runs
+  sa-update, which keeps them in
   /var/db/spamassassin, and load-sa-rules.pl, which loads them into
   Maia's database; keep running both from cron.
 - MySQL 8.4, when the database is installed here (mysql84-server), and
@@ -190,8 +241,8 @@ names it already; it keeps rc.conf as it was, as rc.conf-save-<number>:
   mysql84-server installed already is kept. Maia's Perl driver from the
   packages (p5-DBD-mysql) needs MySQL 8.4's client, which pkg cannot
   install beside MariaDB's or another MySQL's: on a host with one of those,
-  the installer stops before it changes anything, and --fresh can replace
-  that server with MySQL 8.4, once you type "erase all databases".
+  the installer stops before it changes anything, and --rescue can replace
+  that server with MySQL 8.4, with its line for the database server ticked.
 - Message size: Postfix takes messages of up to 25 MB (message_size_limit
   in /usr/local/etc/postfix/main.cf, where main.cf sets none of its own),
   as maiad does (maia_config.size_limit, on the web interface's System
@@ -207,6 +258,9 @@ names it already; it keeps rc.conf as it was, as rc.conf-save-<number>:
 
 The web interface
 -----------------
+
+It has HTTPS, at https://HOST/maia/, with the certificate for mail, signed by
+itself until you put a real one in its place, and http beside it: https.txt.
 
 Apache 2.4 serves it at http://HOST/maia/, as on the other platforms,
 and PHP 8.3's PHP-FPM runs its pages, on 127.0.0.1:9000. The folder
@@ -284,13 +338,21 @@ configtest.pl checks what maiad and the scripts need:
 
 and admin/configtest.php what the web interface needs:
 
-  http://HOST/maia/admin/configtest.php
+  https://HOST/maia/admin/configtest.php
 
 Then set up the web interface at
-http://HOST/maia/internal-init.php, and register its first
-administrator at http://HOST/maia/login.php?super=register.
+https://HOST/maia/internal-init.php, and register its first
+administrator at https://HOST/maia/login.php?super=register.
 
-Cron jobs keep the quarantine, the rules and the statistics up to date:
-docs/cronjob.txt has a crontab. It is written for Linux: on FreeBSD the
-scripts are in /usr/local/share/maia-mailguard/scripts, sa-update is
-/usr/local/bin/sa-update, and the account is vscan (crontab -u vscan -e).
+Cron jobs keep the quarantine, the rules and the statistics up to date,
+and send users the digest of their quarantine. They run on one host only.
+On the host that has the maintenance jobs (the one with everything, or
+the one the installer's questions were told runs them), the installer
+sets them up: Maia's scripts in the crontab of the vscan account
+(crontab -u vscan -l), between two marker lines, and in root's sa-update,
+each night, which restarts maiad when it fetched new rules. The weekly
+reminder mail is there too, commented out. A crontab that runs Maia's
+scripts already is left as it is. On any other host it sets up sa-update alone, where that host scans. To
+move the jobs to another host later, run ./install --cron
+there, and take them out of the first one's crontab. docs/cronjob.txt has the jobs, and what
+each does.
