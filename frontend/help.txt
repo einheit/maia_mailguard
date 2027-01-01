@@ -19,7 +19,7 @@ yes.
 
 A new host that replaces old ones:
   ./install --import you@old-host...
-                             take over what they are set up with
+                             bring in their setup; they are only read
   ./install --import-save FOLDER you@old-host...
                              only fetch that, for later
   ./install --import-db      copy the old database, now or once more

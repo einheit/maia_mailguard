@@ -8,7 +8,7 @@
 # installer has just made it; SETTINGS what frontend/import-conf.awk found in the
 # file of HOST. Prints NEW with these settings: each takes the place of the one
 # that is there, below the text that explains it, and one that NEW does not set
-# goes to its end. Settings by NAME are left out. What cannot be taken over as it
+# goes to its end. Settings by NAME are left out. What cannot be brought in as it
 # is goes to the file LEFT, a line each, as the awk writes them.
 use strict;
 use warnings;
@@ -108,7 +108,7 @@ for my $name (grep { exists $take{$_} } @order) {
     for my $p (@places) { $l[$_] = '' for $p->[0] .. $p->[1]; }
 }
 if (@more) {
-    my $t = "\n$mark From $host, which this host took over (./install --import):\n" . join('', map { $take{$_} } @more);
+    my $t = "\n$mark From $host, brought in with ./install --import:\n" . join('', map { $take{$_} } @more);
     # before the last line: "1;", or PHP's closing tag
     my $end = $#l;
     $end-- while $end > 0 && $l[$end] !~ ($php ? qr/^\s*\?>/ : qr/^\s*1;/);
