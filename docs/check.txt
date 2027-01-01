@@ -189,7 +189,9 @@ their senders is removed at once. Without --mail, nothing is sent.
 
 What became of them is read from the mail log and from Maia's database, for
 three minutes at most. Where an address's settings pass spam or viruses on,
-or do not scan for them, the report says so.
+or do not scan for them, the report says so. An address for which nothing is
+filtered gets one warning for both samples: log in to the web interface for
+it, and choose a protection level on its first page.
 
 
 What it does not do

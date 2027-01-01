@@ -491,6 +491,7 @@ maildomain=
 delivery=
 nexthop=
 mail_setup=
+filter=
 case " $parts " in *" mx "*) _has_mx=1 ;; *) _has_mx=0 ;; esac
 # (its Postfix has OpenSSL built in, and PostgreSQL's library uses LibreSSL:
 # the two got mixed up when the password is worked out, until its package was
@@ -568,6 +569,25 @@ $_list
 
 This host takes mail for the domains in Maia's database, and sends each one's mail where the database says. Add those that are not there, with where their mail went?" yes
     case $? in 0) import_domains=1 ;; 1) ;; *) leave ;; esac
+fi
+# how mail is filtered, where Maia's database is a new one: an old one has it
+if [ "$begin" = new ] && [ "$delivery" != none ] && [ "$db_kept" != kept ] && [ "$import_elsewhere" = 0 ]; then
+    case "$import_db" in
+    copy | keep) ;;
+    *)
+        # (in a variable: OpenBSD's shell cannot read an apostrophe in $( ) within
+        # quotes)
+        _for=$maildomain
+        [ "$import_domains" = 0 ] || _for="$maildomain and the old mail servers' domains"
+        filter=$(ui_menu "How mail is filtered" "What is to be stopped in mail for $_for? It is kept in the quarantine, where the one it was for can look at it, and release it.
+
+Everyone can change this for their own mail in the web interface, and an administrator for the domain." medium \
+            off "Nothing: spam and viruses go through" \
+            low "Viruses" \
+            medium "Viruses, and spam from a score of 7" \
+            high "Viruses, spam from 5, banned attachments, bad headers") || leave
+        ;;
+    esac
 fi
 # mailboxes here: a mail setup this host has of its own is kept, unless
 # asked otherwise (MAIL_SETUP; mail_setup_found, installer-lib.sh)
@@ -693,6 +713,8 @@ _maillines=
 [ "$_has_mx" = 1 ] && _maillines="
 Mail domain: $maildomain
 Filtered mail goes: $_mailline"
+[ -z "$filter" ] || _maillines="$_maillines
+Stopped in it: $(filter_words "$filter")"
 case "$web_maia" in
 keep) _maillines="$_maillines
 $_wd: kept where it is, and no longer served" ;;
@@ -775,6 +797,7 @@ fi
         [ -n "$web_maia" ] && echo "WEB_MAIA=$web_maia"
         [ -n "$nexthop" ] && echo "NEXTHOP=$nexthop"
         [ -n "$mail_setup" ] && echo "MAIL_SETUP=$mail_setup"
+        [ -n "$filter" ] && echo "FILTER_LEVEL=$filter"
         [ -n "$sa" ] && echo "SPAMASSASSIN=$sa"
         echo "PARTS=$parts"
         [ "$load_tables" = 1 ] && echo "DB_LOAD_TABLES=yes"

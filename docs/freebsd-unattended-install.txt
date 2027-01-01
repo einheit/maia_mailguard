@@ -99,6 +99,14 @@ How
                configuration folder, for you to replace with a real one.
    WEB_HTTPS   no: the web interface has http alone. Without the line it has
                HTTPS too, with the certificate above: see https.txt.
+   FILTER_LEVEL  what is stopped in the mail domain's mail, and kept in the
+               quarantine: one of the web interface's protection levels.
+               off: nothing; low: viruses; medium: viruses, and spam from a
+               score of 7; high: viruses, spam from 5, banned attachments
+               and bad headers. Without the line it is medium, where the
+               install makes a new database (DB_INSTALL, or
+               DB_LOAD_TABLES=yes). It is for domains that the install adds:
+               one that Maia has already stays as it is
    MAIL_SETUP  with DELIVERY=local, where this host has a mail setup of its
                own (its own dovecot.conf, TLS certificate, delivery or
                submission service): keep, the default, which leaves them

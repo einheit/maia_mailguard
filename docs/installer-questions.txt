@@ -83,8 +83,13 @@ On a host that has no Maia Mailguard
    it is on another server), the database's name, its account and
    password; this host's full name, and the name the web interface is
    reached at; the mail domain, and where filtered mail goes (see
-   mail-routing.txt). An answer that cannot be used is said, and asked
-   again. The password can have any characters but spaces.
+   mail-routing.txt); and, for a new Maia Mailguard, what is stopped in
+   that domain's mail: nothing; viruses; viruses and spam, which is
+   offered; or banned attachments and bad headers as well. Everyone can
+   change that for their own mail later. A domain that is added in the web
+   interface later begins with nothing filtered.
+   An answer that cannot be used is said, and asked again. The password can
+   have any characters but spaces.
 
 5. SpamAssassin, for a host that gets it: whether the installer installs
    Maia's patched one, Apache's release with fixes that no release has yet,

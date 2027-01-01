@@ -435,6 +435,11 @@ tmpl_check() {
   ""|yes|no) ;;
   *) fail "installer.tmpl: WEB_HTTPS=$_t, where it can be yes or no"; _bad=1 ;;
   esac
+  _t=$(tmpl FILTER_LEVEL)
+  case "$_t" in
+  ""|off|low|medium|high) ;;
+  *) fail "installer.tmpl: FILTER_LEVEL=$_t, where it can be off, low, medium or high"; _bad=1 ;;
+  esac
   _t=$(tmpl DBTYPE)
   case "$_t" in
   ""|mysql|pgsql) ;;
@@ -1083,6 +1088,79 @@ maia_lets_through() {
     }
     exit 1;' "$1" "$2" 2>/dev/null
 }
+# filter_level: how mail is filtered for a domain that this install adds to
+# Maia's database: FILTER_LEVEL in installer.tmpl, one of the web interface's
+# protection levels. Without that line, medium in a new database. Nothing is
+# printed otherwise: such a domain has what Maia has for all then.
+filter_level() {
+  _fl=$(tmpl FILTER_LEVEL)
+  if [ -z "$_fl" ] && grep -q -x -e DB_INSTALL -e 'DB_LOAD_TABLES=yes' installer.tmpl \
+    && ! grep -q -x -e 'IMPORT_DB=copy' -e 'IMPORT_DB=keep' installer.tmpl; then
+    _fl=medium
+  fi
+  echo "$_fl"
+}
+# filter_words LEVEL: what it stops
+filter_words() {
+  case "$1" in
+  off) echo "nothing (protection level off)" ;;
+  low) echo "viruses, and not spam (protection level low)" ;;
+  medium) echo "viruses, and spam from a score of 7 (protection level medium)" ;;
+  high) echo "viruses, spam from a score of 5, banned attachments and bad headers (protection level high)" ;;
+  esac
+}
+# maia_filter CONF DOMAIN [LEVEL]: gives the domain that protection level, as
+# the web interface does, and every address that Maia adds to the domain later
+# has it too. Without LEVEL, prints which one the domain has: other, where it is
+# none of them. Status 1, with what went wrong printed.
+#
+# It is the domain's, and never the system default's (@.): maiad goes by that
+# one for mail to other people's domains, which goes out through it too. Nobody
+# here would hear of a message to them that it stopped.
+maia_filter() {
+  perl -MDBI -e '
+    our ($dsn, $username, $password);
+    do($ARGV[0] =~ m{^\.?/} ? $ARGV[0] : "./$ARGV[0]");
+    # (as in $protection, config.php)
+    my %level = (off    => [qw(Y Y Y Y Y Y Y Y N N N N N 999 999 999)],
+                 low    => [qw(N Y Y Y N Y Y Y N N N N N 999 999 999)],
+                 medium => [qw(N N Y Y N N Y Y N N N N N -999 7 7)],
+                 high   => [qw(N N N N N N N N N N N N N -999 5 5)]);
+    my @set = qw(virus_lover spam_lover banned_files_lover bad_header_lover
+                 bypass_virus_checks bypass_spam_checks bypass_banned_checks bypass_header_checks
+                 discard_viruses discard_spam discard_banned_files discard_bad_headers
+                 spam_modifies_subj spam_tag_level spam_tag2_level spam_kill_level);
+    my $dbh = DBI->connect($dsn, $username, $password, {PrintError => 0, RaiseError => 0})
+      or do { print "$DBI::errstr\n"; exit 1 };
+    my ($id) = $dbh->selectrow_array("SELECT policy_id FROM users WHERE email = ?", undef, "\@$ARGV[1]");
+    $id or do { print(($dbh->errstr // "the domain has no settings of its own"), "\n"); exit 1 };
+    if (my $l = $ARGV[2]) {
+      my $n = $dbh->do("UPDATE policy SET " . join(", ", map { "$_ = ?" } @set) . " WHERE id = ?", undef, @{$level{$l}}, $id);
+      defined $n or do { print $dbh->errstr, "\n"; exit 1 };
+      exit 0;
+    }
+    my @has = $dbh->selectrow_array("SELECT " . join(", ", @set) . " FROM policy WHERE id = ?", undef, $id);
+    @has or do { print(($dbh->errstr // "the domain has no settings of its own"), "\n"); exit 1 };
+    for my $l (qw(off low medium high)) {
+      next if grep { $_ < 13 ? $has[$_] ne $level{$l}[$_] : $has[$_] != $level{$l}[$_] } 0 .. $#set;
+      print "$l\n";
+      exit 0;
+    }
+    print "other\n";' "$@" 2>&1
+}
+# maia_domain_filter CONF DOMAIN: a domain that was added now gets its level
+maia_domain_filter() {
+  _fl=$(filter_level)
+  [ -n "$_fl" ] || return 0
+  # (without an answer, nothing that Maia has for all is made less)
+  [ -n "$(tmpl FILTER_LEVEL)" ] || maia_lets_through "$1" "$2" || return 0
+  if _err=$(maia_filter "$1" "$2" "$_fl"); then
+    ok "stopped in mail for $2: $(filter_words "$_fl")"
+  else
+    fail "how mail for $2 is filtered could not be set: $_err"
+    return 1
+  fi
+}
 # route_same A B: two transports to the same place, whether with the port that
 # smtp has anyway, and with the brackets, or without
 route_same() { [ "$(route_plain "$1")" = "$(route_plain "$2")" ]; }
@@ -1115,6 +1193,8 @@ maia_domain_route() {
   case "$?:$_have" in
   0:=*)
     _have=${_have#=}
+    # (an install that stopped is done once more, and can have another answer now)
+    if grep -q -x DB_INSTALL installer.tmpl && ! grep -q -x 'DB_KEPT=yes' installer.tmpl && [ -n "$(tmpl FILTER_LEVEL)" ]; then maia_domain_filter maia.conf "$_dom" || return 1; fi
     if route_same "$_have" "$_tr"; then
       ok "the domain $_dom is in Maia's table already, with the transport $_have"
       return 0
@@ -1156,6 +1236,7 @@ maia_domain_route() {
     fail "$_tool --add-domain $_dom: $_out"
     return 1
   fi
+  maia_domain_filter maia.conf "$_dom" || return 1
   if _err=$(maia_domain_set maia.conf "$_dom" "$_tr"); then
     ok "the domain $_dom is in Maia's table, with the transport $_tr"
   else
@@ -1571,9 +1652,19 @@ maia_routing_summary() {
   *) return 0 ;;
   esac
   if maia_lets_through "$(maia_conf_dir)/maia.conf" "$(mail_domain)"; then
-    echo "Nothing is filtered yet: a new Maia lets spam and viruses through until an"
-    echo "administrator sets a protection level in the web interface."
+    warn "Nothing is filtered in mail for $(mail_domain): spam and viruses go through,"
+    warn "until an administrator sets a protection level in the web interface."
     echo
+  else
+    _fl=$(maia_filter "$(maia_conf_dir)/maia.conf" "$(mail_domain)") || _fl=
+    _fw=$(filter_words "$_fl")
+    if [ -n "$_fw" ]; then
+      echo "Stopped in mail for $(mail_domain), and kept in the quarantine:"
+      echo "$_fw."
+      echo "Everyone can change that for their own mail in the web interface. A domain that"
+      echo "is added there later begins with nothing filtered: set its level as well."
+      echo
+    fi
   fi
   echo "Postfix reads the domains it takes mail for, and where each one's mail goes,"
   echo "from Maia's database. Another domain is added, or a domain's transport changed,"

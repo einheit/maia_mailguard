@@ -740,6 +740,8 @@ sub mail {
         select(undef, undef, undef, 1);
     }
 
+    my $on = filtered($dbh, $to);
+    my @off;
     for my $m (@mail) {
         my $as = $m->{as} || { H => 'CLEAN', W => 'CLEAN', S => 'SPAM', P => 'SPAM', V => 'INFECTED', F => 'BANNED', B => 'BAD-HEADER', L => 'BLACKLISTED' }->{$m->{type} || ''};
         if (!defined $as) {
@@ -750,6 +752,11 @@ sub mail {
         my $passed = $m->{did} ? $m->{did} eq 'Passed' : $m->{type} =~ /[HWP]/;
         my $how = defined $m->{ms} ? sprintf(" in %.1f seconds", $m->{ms} / 1000) : '';
         my $score = defined $m->{hits} ? sprintf(", with a score of %.1f", $m->{hits}) : '';
+        # (one that nobody looked for, as the address's settings have it)
+        if ($passed && exists $on->{$m->{kind}} && !$on->{$m->{kind}} && $as ne 'SPAM' && $as ne 'INFECTED') {
+            push @off, $m->{kind};
+            next;
+        }
         if ($m->{kind} eq 'clean') {
             if ($as ne 'CLEAN') {
                 line('warn', "$m->{name} was taken for $as$score", $passed ? ', and passed on' : '');
@@ -779,6 +786,12 @@ sub mail {
             }
         }
     }
+    if (@off) {
+        line('warn', @off == 2 ? "nothing is filtered in mail for $to: both samples went through" :
+                     $off[0] eq 'spam' ? "spam is not filtered in mail for $to: the sample of spam (GTUBE) went through" :
+                     "viruses are not looked for in mail for $to: the sample of a virus (EICAR) went through");
+        line('do', "that is how its settings in Maia are. To have it filtered, log in to the web interface for that address, and choose another protection level on its first page");
+    }
     # what SpamAssassin noted of the senders
     if ($dbh) {
         for my $t (qw(txrep awl)) {
@@ -801,6 +814,23 @@ sub filters {
     }
     print $n ? "yes\n" : "no\n";
     return 0;
+}
+
+# filtered DBH ADDRESS: whether spam and viruses are looked for in its mail, by
+# the settings that maiad goes by: the address's own, or else its domain's, or
+# else those for all
+sub filtered {
+    my ($dbh, $to) = @_;
+    my %on = (spam => 1, virus => 1);
+    return \%on if !$dbh;
+    (my $domain = lc($to)) =~ s/^.*\@/\@/;
+    for my $who (lc($to), $domain, '@.') {
+        my $p = eval { $dbh->selectrow_arrayref("SELECT policy.bypass_spam_checks, policy.bypass_virus_checks FROM users, policy WHERE policy.id = users.policy_id AND users.email = ?", undef, $who) };
+        next if !$p;
+        @on{qw(spam virus)} = map { ($_ || '') eq 'Y' ? 0 : 1 } @$p;
+        last;
+    }
+    return \%on;
 }
 
 # short TEXT: cut, for the middle of a line

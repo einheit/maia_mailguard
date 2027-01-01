@@ -919,6 +919,7 @@ import_domains() {
                 warn "$_d could not be added: $_out"
                 continue
             fi
+            maia_domain_filter "$_mc" "$_d" </dev/null
             _added="$_added${_added:+, }$_d"
             if [ -n "$_r" ]; then maia_domain_set "$_mc" "$_d" "$_r" >/dev/null; else _open="$_open${_open:+, }$_d"; fi
             ;;
