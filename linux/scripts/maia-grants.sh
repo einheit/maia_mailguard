@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# maia-grants.sh, grants-sans-pw, grants-with-pw: for the installers in
+# installers/obsolete alone. The others make the database, its account and
+# its tables with db_make (installer-lib.sh).
 
 DBG=0
 

@@ -1,0 +1,3 @@
+#!/bin/sh
+# apt-get, with patience: see frontend/patient.sh
+exec sh "$(dirname "$0")/../../patient.sh" apt-get "$@"

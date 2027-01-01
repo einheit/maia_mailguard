@@ -10,6 +10,11 @@
 # Read from the top of the source tree, after installer-lib.sh, with
 # linux/scripts in PATH.
 
+# (sa_no_package)
+. ./frontend/sa-pin.sh
+# (mail_dmarc_install)
+. ./frontend/mail-dmarc.sh
+
 install_scanner_packages() {
   stage "Installing packages"
   apt-get install -y make gcc patch
@@ -38,7 +43,12 @@ install_scanner_packages() {
   apt-get install -y libgeoip2-perl
   apt-get install -y razor
   apt-get install -y libmail-spf-perl
-  apt-get install -y spamassassin
+  # (not beside SpamAssassin's own release, where that is installed in the
+  # package's place: frontend/sa-source.sh)
+  sa_no_package || apt-get install -y spamassassin
+  # gpg, with which sa-update checks the rules it fetches: that package
+  # brings it, but Maia's SpamAssassin needs it without the package
+  apt-get install -y gnupg
   stage "Installing Perl modules from CPAN"
   #
   #
@@ -47,12 +57,17 @@ install_scanner_packages() {
 
   apt-get install -y cpanminus
 
-  cpanm Digest::SHA1
-  cpanm IP::Country::Fast
-  cpanm LWP
-  cpanm Net::LDAP::LDIF
-  cpanm Crypt::Blowfish
-  cpanm Crypt/CBC.pm 
+  cpan_modules \
+    Digest::SHA1 \
+    IP::Country::Fast \
+    LWP \
+    Net::LDAP::LDIF \
+    Crypt::Blowfish \
+    Crypt/CBC.pm
+
+  # for SpamAssassin's DMARC checks
+  mail_dmarc_install
+
   #cpanm Razor2::Client::Agent
 }
 
@@ -67,8 +82,10 @@ install_web_packages() {
   apt-get install -y php-xml
   apt-get install -y php-pear
 
-  # add supplemental repo
-  add-php-extras.sh
+  # mcrypt: the web interface decrypts quarantined mail that maiad stored
+  # encrypted ($key_file) with it; and phpseclib, with what it needs
+  apt-get install -y php8.4-mcrypt
+  apt-get install -y php-phpseclib3 php-constant-time php-random-compat
 
   apt-get install -y smarty3
   [ -e /usr/share/php/Smarty ] || ln -s /usr/share/php/smarty3/ /usr/share/php/Smarty

@@ -65,3 +65,56 @@ pkgin_all() {
   fi
   return 0
 }
+
+# MariaDB comes in more than one release under the same package names,
+# mariadb-client and mariadb-server (11.4 and 11.8 as this is written), and
+# only one client can be installed. pkgsrc builds what uses MySQL against
+# one of them (Postfix's MySQL tables, postfix-mysql, among it), while pkgin
+# asked for mariadb-client by name installs the newest. So the client and
+# the server came as the newest, and installing postfix-mysql then replaced
+# the client with the release it was built for, under a server of another.
+# The installer asks for that release from the start, for both.
+#
+# mariadb_line: the release ("11.4") that this NetBSD's packages are built
+# against, worked out from what postfix-mysql needs. Empty when pkgin does
+# not say.
+mariadb_line() {
+  pkgin_ready || return 1
+  pkgin show-deps postfix-mysql 2>/dev/null \
+    | sed -n 's/^[[:space:]]*mariadb-client[-<>=]*\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1
+}
+# pkgin_mariadb NAME: mariadb-client or mariadb-server installed, of that
+# release (its newest package); as pkgin picks it, where the release is not
+# known or pkgin has no such package of it. One that is installed already
+# stays, whatever its release: a server's data does not go back to an
+# earlier one.
+pkgin_mariadb() {
+  pkgin_ready || return 1
+  if pkg_info -q -e "$1-[0-9]*" >/dev/null 2>&1; then
+    ok "$(pkg_info -e "$1-[0-9]*" 2>/dev/null | head -n 1) is here already"
+    return 0
+  fi
+  # (beside a client or a server that is here, its release; else the one
+  # the packages are built for)
+  _line=$(pkg_info -e 'mariadb-client-[0-9]*' 2>/dev/null | head -n 1)
+  [ -n "$_line" ] || _line=$(pkg_info -e 'mariadb-server-[0-9]*' 2>/dev/null | head -n 1)
+  _line=$(echo "$_line" | sed -n 's/^mariadb-[a-z]*-\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
+  [ -n "$_line" ] || _line=$(mariadb_line)
+  _full=
+  if [ -n "$_line" ]; then
+    _full=$(pkgin avail 2>/dev/null | awk '{ print $1 }' \
+      | grep "^$1-$(echo "$_line" | sed 's/\./\\./g')\.[0-9]" | tail -n 1)
+  fi
+  if [ -z "$_full" ]; then
+    pkgin_all "$1"
+    return
+  fi
+  ok "MariaDB $_line, the release this NetBSD's packages are built for or the one here: $_full"
+  pkgin -y install "$_full"
+  if ! pkg_info -q -e "$_full" >/dev/null 2>&1; then
+    warn "not installed: $_full; pkg_add said:"
+    tail -n 15 /var/db/pkgin/pkg_install-err.log 2>/dev/null
+    return 1
+  fi
+  return 0
+}

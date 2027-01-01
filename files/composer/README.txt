@@ -30,8 +30,10 @@ and run "composer install" from the lock file, in a folder of their own, by
 Git: each module is the commit the lock file names, cloned from GitHub
 (GitHub limits the archives an address may download through its API in an
 hour). They need github.com and no other site: not Packagist, nor
-pear.php.net. The modules, without Git's own data, replace the folder vendor
-once they are complete, with composer.json and composer.lock beside it:
+pear.php.net. Where GitHub answers with an error they try again, up to three
+times for Composer and once for the modules. The modules, without Git's own
+data, replace the folder vendor once they are complete, with composer.json and
+composer.lock beside it:
 
   Linux    /usr/share/maia/vendor
   FreeBSD  /usr/local/share/maia-mailguard/vendor

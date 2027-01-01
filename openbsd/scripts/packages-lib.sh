@@ -4,7 +4,8 @@
 
 # pkg_add_all NAME...: the packages installed, and each one checked
 # afterwards: pkg_add -I says "Can't find NAME" for one it does not have,
-# and still ends with status 0. A NAME may name a branch (php-gd%8.3). The
+# and still ends with status 0. A NAME may name a branch (php-gd%8.3), or
+# the package without a flavor where there are others (gnupg--). The
 # missing ones are named; status 1 if there are any.
 pkg_add_all() {
   pkg_add -I "$@"
@@ -15,6 +16,7 @@ pkg_add_all() {
     # the list of what is installed (pkg_info -e takes no such pattern)
     case "$_p" in
     *%*) _re="^${_p%%\%*}-${_p#*%}" ;;
+    *--) _re="^${_p%--}-[0-9]" ;;
     *) _re="^$_p-[0-9]" ;;
     esac
     echo "$_installed" | grep -q -e "$_re" || _missing="$_missing $_p"

@@ -1,0 +1,3 @@
+#!/bin/sh
+# pacman, with patience: see frontend/patient.sh
+exec sh "$(dirname "$0")/../../patient.sh" pacman "$@"

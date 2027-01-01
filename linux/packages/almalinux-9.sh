@@ -10,6 +10,11 @@
 # Read from the top of the source tree, after installer-lib.sh, with
 # linux/scripts in PATH.
 
+# (sa_no_package)
+. ./frontend/sa-pin.sh
+# (mail_dmarc_install)
+. ./frontend/mail-dmarc.sh
+
 install_scanner_packages() {
   stage "Installing the Perl modules"
   # continue with install
@@ -17,7 +22,12 @@ install_scanner_packages() {
   yum install -y file
   yum install -y tar
   yum install -y perl-DBI 
-  yum install -y spamassassin
+  # (not beside SpamAssassin's own release, where that is installed in the
+  # package's place: frontend/sa-source.sh)
+  sa_no_package || yum install -y spamassassin
+  # gpg, with which sa-update checks the rules it fetches, and Encode::Detect:
+  # that package brings both, but Maia's SpamAssassin needs them without it
+  yum install -y gnupg2 perl-Encode-Detect
   yum install -y perl-Archive-Zip
   yum install -y perl-Convert-UUlib
   yum install -y perl-DBD-MySQL perl-DBD-Pg
@@ -47,15 +57,19 @@ install_scanner_packages() {
   #
   yum install -y perl-App-cpanminus
 
-  cpanm forks
-  cpanm IP::Country::Fast
-  cpanm Convert::TNEF
-  cpanm Convert::UUlib
-  cpanm Data::UUID
-  cpanm IO::Stringy
-  cpanm MIME::Parser
-  cpanm Template
-  cpanm Crypt::Blowfish
+  cpan_modules \
+    forks \
+    IP::Country::Fast \
+    Convert::TNEF \
+    Convert::UUlib \
+    Data::UUID \
+    IO::Stringy \
+    MIME::Parser \
+    Template \
+    Crypt::Blowfish
+
+  # for SpamAssassin's DMARC checks
+  mail_dmarc_install
 }
 
 install_web_packages() {

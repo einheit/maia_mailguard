@@ -1,0 +1,3 @@
+#!/bin/sh
+# pkg_add, with patience: see frontend/patient.sh
+exec sh "$(dirname "$0")/../../patient.sh" pkg_add "$@"

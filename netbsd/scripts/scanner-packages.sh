@@ -26,10 +26,21 @@
 # it.
 
 . ./netbsd/scripts/packages-lib.sh
+# (sa_no_package)
+. ./frontend/sa-pin.sh
+# (mail_dmarc_install)
+. ./frontend/mail-dmarc.sh
 
 install_scanner_packages() {
   stage "Installing the Perl modules and SpamAssassin"
-  pkgin_all spamassassin \
+  _sa=spamassassin
+  # (not beside SpamAssassin's own release, where that is installed in the
+  # package's place: frontend/sa-source.sh)
+  if sa_no_package; then _sa=; fi
+  # (gnupg2: sa-update checks the rules it fetches with gpg. That package
+  # brings it, but Maia's SpamAssassin needs it without the package.)
+  # shellcheck disable=SC2086
+  pkgin_all $_sa gnupg2 \
     p5-Archive-Zip p5-Convert-TNEF p5-Convert-UUlib \
     p5-Crypt-Blowfish p5-Crypt-OpenSSL-RSA p5-DBI p5-DBD-postgresql \
     p5-Data-Dumper-Concise p5-Data-UUID p5-DateTime p5-Digest-SHA1 \
@@ -42,7 +53,12 @@ install_scanner_packages() {
 
   install_mysql_driver || warn "configtest.pl lists what maiad and the scripts miss"
   install_razor || warn "configtest.pl lists what maiad and the scripts miss"
+  # for SpamAssassin's DMARC checks
+  mail_dmarc_install
 
+  # (a host with the maintenance jobs and no scanner has Maia's scripts, and
+  # needs no more than the above: has_part, installer-lib.sh)
+  has_part scan || return 0
   stage "Installing maiad's helper programs"
   # 7-Zip: maiad unpacks 7z, xz, lzma, zst and ISO files with it ($sevenzip).
   # (Not rar: pkgsrc's is RARLAB's Linux program, which would bring Linux
@@ -57,23 +73,71 @@ install_scanner_packages() {
   pkgin_all clamav
 }
 
+# mysql_driver_sound: the DBD::mysql that is here is not one that NetBSD 11
+# stops (nor is it where there is none). DBD::mysql 4.052 hands the first byte
+# of every value it is given to isspace() as a signed char, so one that is not
+# ASCII, as in an accented word or in Bayes's tokens, is a negative number.
+# NetBSD 11's C library ends a program that does that, with a segmentation
+# fault: maiad, or sa-learn. Built with characters unsigned, as they always
+# are on some processors, it hands over what isspace() takes. The build
+# below leaves a file that says so.
+mysql_driver_sound() {
+  [ "$(uname -r | sed 's/[^0-9].*//')" -ge 11 ] || return 0
+  _dbd=$(perl -MDBD::mysql -e 'print $DBD::mysql::VERSION, " ", $INC{"DBD/mysql.pm"}' 2>/dev/null)
+  case "$_dbd" in
+  4.*) _dbd=${_dbd#* }; [ -f "${_dbd%.pm}/maia-unsigned-char" ] ;;
+  *) return 0 ;;
+  esac
+}
+
 # install_mysql_driver: DBD::mysql 4.052, built from CPAN against MariaDB's
-# client library, unless a DBD::mysql that loads is here already
+# client library, unless a DBD::mysql that loads, and is sound, is here
+# already
 install_mysql_driver() {
   stage "Building Perl's MySQL driver, DBD::mysql 4.052, against MariaDB's client"
   if perl -MDBD::mysql -e 1 2>/dev/null; then
-    ok "DBD::mysql $(perl -MDBD::mysql -e 'print $DBD::mysql::VERSION') is here already"
-    return 0
+    if mysql_driver_sound; then
+      ok "DBD::mysql $(perl -MDBD::mysql -e 'print $DBD::mysql::VERSION') is here already"
+      return 0
+    fi
+    echo "The DBD::mysql that is here is built again: NetBSD 11 stops a program that uses"
+    echo "it as it was built, at the first value that starts with a letter beyond ASCII."
   fi
-  pkgin_all mariadb-client p5-DBI p5-Devel-CheckLib p5-App-cpanminus || return 1
+  # (the client of the MariaDB release pkgsrc's other packages need:
+  # pkgin_mariadb, packages-lib.sh)
+  pkgin_mariadb mariadb-client || return 1
+  pkgin_all p5-DBI p5-Devel-CheckLib p5-App-cpanminus || return 1
   if ! command -v cc >/dev/null 2>&1; then
     fail "there is no C compiler to build DBD::mysql with: the base system's"
     fail "comp set is not installed (sysinst can add it)"
     return 1
   fi
-  if cpanm --notest DBD::mysql@4.052 >/tmp/dbd-mysql-build.log 2>&1 \
-      && perl -MDBD::mysql -e 1 2>/dev/null; then
+  # (its build asks mysql_config for the compiler's flags: it asks one that
+  # adds -funsigned-char to them; mysql_driver_sound, above)
+  _config=$(command -v mysql_config || command -v mariadb_config)
+  _ask=$(mktemp -d /tmp/maia-mysql-config.XXXXXX) || return 1
+  cat >"$_ask/mysql_config" <<CONFIG
+#!/bin/sh
+case "\$*" in
+--cflags) echo "\$($_config --cflags) -funsigned-char" ;;
+*) exec $_config "\$@" ;;
+esac
+CONFIG
+  chmod 755 "$_ask" "$_ask/mysql_config"
+  DBD_MYSQL_CONFIG=$_ask/mysql_config cpanm --verbose --reinstall --notest DBD::mysql@4.052 \
+    >/tmp/dbd-mysql-build.log 2>&1 </dev/null &
+  step_wait "DBD::mysql, built from CPAN" $!
+  _built=$?
+  rm -rf "${_ask:?}"
+  if [ "$_built" = 0 ] && perl -MDBD::mysql -e 1 2>/dev/null; then
     ok "DBD::mysql 4.052 is built and installed"
+    if grep -q -- '-c .*-funsigned-char' /tmp/dbd-mysql-build.log; then
+      _dbd=$(perl -MDBD::mysql -e 'print $INC{"DBD/mysql.pm"}')
+      echo "Built by Maia Mailguard's installer with -funsigned-char: see netbsd/scripts/scanner-packages.sh" \
+        >"${_dbd%.pm}/maia-unsigned-char"
+    else
+      warn "it was built with characters signed: NetBSD 11 stops maiad at a value that starts beyond ASCII"
+    fi
     rm -f /tmp/dbd-mysql-build.log
   else
     fail "DBD::mysql could not be built (it needs CPAN, on the Internet):"
@@ -100,7 +164,8 @@ install_razor() {
     fail "is not installed (sysinst can add it)"
     return 1
   fi
-  if cpanm --notest "$razor_dist" >/tmp/razor-build.log 2>&1 \
+  cpanm --notest "$razor_dist" >/tmp/razor-build.log 2>&1 </dev/null &
+  if step_wait "Razor, built from CPAN" $! \
       && perl -MRazor2::Client::Agent -e 1 2>/dev/null; then
     ok "Razor2::Client::Agent 2.88 is built and installed"
     rm -f /tmp/razor-build.log
