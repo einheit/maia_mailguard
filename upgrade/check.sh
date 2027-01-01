@@ -1100,7 +1100,7 @@ if [ "$has_scanner" = 1 ]; then
     _places="$_places ${_tb:-$_home/tmp}"
 fi
 [ "$role_mx" = 1 ] && _places="$_places $(postconf -h queue_directory 2>/dev/null)"
-for _p in $_places /var/log /var/lib/mysql /var/lib/postgresql /var/db/mysql /var/db/postgres /var/mysql /var/postgresql /tmp; do
+for _p in $_places /var/log /var/lib/mysql /var/lib/mariadb /var/lib/postgresql /var/db/mysql /var/db/postgres /var/mysql /var/postgresql /tmp; do
     [ -d "$_p" ] || continue
     # (its place of mounting, what is free there in kB, and how full it is)
     df -Pk "$_p" 2>/dev/null | awk -v p="$_p" 'NR == 2 { u = $5; sub(/%/, "", u); m = $6; for (i = 7; i <= NF; i++) m = m " " $i; print m "|" $4 "|" u "|" p }'

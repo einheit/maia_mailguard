@@ -4,8 +4,9 @@ Maia Mailguard on Ubuntu
 How Maia is installed on Ubuntu, and what is particular to it. Debian has
 its own notes, docs/README-debian.txt.
 
-  Release      Ubuntu 24.04 LTS
-  Installer    installers/ubuntu-24.sh, which ./install runs
+  Releases     Ubuntu 24.04 LTS and 26.04 LTS
+  Installers   installers/ubuntu-24.sh, ubuntu-26.sh. ./install runs the one
+               for the release
   Unattended   docs/linux-unattended-install.txt
   Upgrading    run ./install again: docs/upgrade.txt
 
@@ -13,7 +14,7 @@ its own notes, docs/README-debian.txt.
 
 or, from the top of the source tree, as root:
 
-  bash installers/ubuntu-24.sh
+  bash installers/ubuntu-26.sh
 
 The installer puts everything on one machine: Postfix, ClamAV,
 SpamAssassin, maiad and Maia's scripts, the web interface with Apache, and,
@@ -172,7 +173,9 @@ SpamAssassin itself.
   maiad's tmp folder, change them too, or clamd can not read the mail
   maiad asks it to scan.
 - MariaDB, when installed here: the database maia, utf8mb4, and the
-  account maia, with the tables from files/maia-mysql-linux.sql. On a host
+  account maia, with the tables from files/maia-mysql-linux.sql. Its data
+  folder is /var/lib/mysql on 24.04, and /var/lib/mariadb on 26.04 (still
+  /var/lib/mysql on a host upgraded from 24.04). On a host
   with MySQL's server (Ubuntu's mysql-server) or Percona's, which apt-get
   would remove to install MariaDB's, the installer stops before it changes
   anything; --rescue can replace it, with its line for the database server

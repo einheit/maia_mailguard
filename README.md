@@ -16,7 +16,7 @@ Maia Mailguard 1.0.6 has been confirmed working on the following platforms:
 * NetBSD 10 and 11 ([notes](docs/README-netbsd.txt))
 * RHEL 9,10 ([notes](docs/README-rhel-family.txt))
 * Rocky Linux 9,10 ([notes](docs/README-rhel-family.txt))
-* Ubuntu 24.04 ([notes](docs/README-ubuntu.txt))
+* Ubuntu 24.04,26.04 ([notes](docs/README-ubuntu.txt))
 
 Each platform's notes say where Maia's files go on that system, which accounts and services it uses, how the web interface is served, and what is particular to it.
 
