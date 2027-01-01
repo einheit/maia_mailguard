@@ -3,16 +3,18 @@
 # SHA-256 of every version of the files an upgrade replaces only when they
 # are as shipped: the mail templates, the web interface's themes, maiad's
 # systemd unit and FreeBSD, OpenBSD and NetBSD rc scripts, and the SpamAssassin files
-# Maia brings.
+# Maia brings; and of the web interface's other files that Maia no longer has.
 #
 # maia-upgrade.sh compares each of these files on a host with the list. A
 # file whose checksum is listed for it is one Maia shipped, unchanged, so the
 # new version replaces it; any other was changed on that host, and is kept.
+# A file of the web interface that this version no longer has moves to the
+# backup folder (upgrade/old-files.sh): the list says that it was Maia's.
 #
 # The versions are taken from the git history of the branch checked out, so
 # the script needs the whole history (a clone, not a shallow one). Run it from
-# the top of the source tree after changing any of these files, and commit
-# the list with the change:
+# the top of the source tree after changing any of these files, or removing
+# one from php/, and commit the list with the change:
 #
 #   sh upgrade/make-shipped-checksums.sh
 #
@@ -24,12 +26,21 @@ list=upgrade/shipped-checksums.txt
 
 # The files, as paths in the source tree. A folder stands for every file in it.
 paths="maia_templates php/themes linux/extras/maiad.service freebsd/etc/maiad.rc
-openbsd/etc/maiad.rc netbsd/etc/maiad.rc files/clamav.cf files/sanesecurity.cf"
+openbsd/etc/maiad.rc netbsd/etc/maiad.rc files/clamav.cf files/sanesecurity.cf
+files/kam_maia_scores.cf"
 
 if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
     echo "the history is shallow: fetch all of it first (git fetch --unshallow)" >&2
     exit 2
 fi
+
+# The web interface's files that this version no longer has. Not config.php:
+# the first commits had one, but on a host it is the site's own.
+removed=$(git log --format= --name-only --no-renames --diff-filter=D -m --full-history HEAD -- php |
+    sort -u | grep -v -x -e '' -e 'php/config\.php' | while read -r f; do
+        git cat-file -e "HEAD:$f" 2>/dev/null || echo "$f"
+    done)
+paths="$paths $removed"
 
 sha256_of_blob() {
     if command -v sha256sum >/dev/null 2>&1; then
@@ -53,7 +64,8 @@ trap 'rm -rf "$tmp"' EXIT
 
 {
     echo "# The SHA-256 of every version Maia has shipped of the files an upgrade"
-    echo "# replaces only when they are unchanged. Made by"
+    echo "# replaces only when they are unchanged, and of the web interface's files"
+    echo "# that Maia no longer has. Made by"
     echo "# upgrade/make-shipped-checksums.sh from the git history: do not edit."
     while IFS="$(printf '\t')" read -r blob path; do
         echo "$(sha256_of_blob "$blob") $path"

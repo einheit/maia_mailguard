@@ -52,6 +52,17 @@ package_find() {
         pkg_deps_missing=${pkg_deps_missing# }
     fi
     has_scanner=1; has_scripts=1; has_web=0
+    # what is the site's own in its folders: neither the package's, nor a file
+    # of Maia's by its name (upgrade/own-files.sh)
+    if [ "$pkg_gone" = 1 ]; then : >"$tmp/pkg-files"; else pkg query '%Fp' maia >"$tmp/pkg-files"; fi
+    for _k in conf share; do
+        : >"$tmp/own-$_k"
+        eval "_d=\$pkg_old_$_k"
+        if [ -d "$_d" ] && [ ! -L "$_d" ]; then
+            own_split "$_k" "$_d" "$tmp/pkg-files"
+            cp "$tmp/own-theirs" "$tmp/own-$_k"
+        fi
+    done
     return 0
 }
 
@@ -102,6 +113,8 @@ package_announce() {
     echo "      $pkg_old_share -> /usr/local/share/maia-mailguard"
     echo "    The configuration files keep what they say. The .bak and .dist files"
     echo "    go to the backup folder."
+    own_announce conf "$pkg_old_conf" "$conf_dir"
+    own_announce share "$pkg_old_share" /usr/local/share/maia-mailguard
     if [ -d "$pkg_old_web" ] && [ "$role_web" = 0 ]; then
         echo "  - Its web interface, $pkg_old_web, is not used on this host: it goes with"
         echo "    the package (anything left there is kept in the backup folder)."
@@ -139,8 +152,7 @@ package_save() {
     # everything in its folders, as it is now
     for d in "$pkg_old_conf" "$pkg_old_share" "$pkg_old_web"; do
         if [ -d "$d" ] && [ ! -L "$d" ]; then
-            mkdir -p "$backup/files$(dirname "$d")"
-            cp -Rp "$d" "$backup/files$d"
+            keep_all "$d"
             echo "$d" >>"$backup/dirs.txt"
         fi
     done
@@ -220,6 +232,9 @@ package_remove() {
         ln -s "$2" "$1" && echo "$1" >>"$backup/new.txt"
         ok "$1 is a link to $2"
     done
+    # what is the site's own in them (upgrade/own-files.sh)
+    own_carry conf "$backup/files$pkg_old_conf" "$conf_dir" "$pkg_old_conf"
+    own_carry share "$backup/files$pkg_old_share" /usr/local/share/maia-mailguard "$pkg_old_share"
     # its web interface is not used here: what the package left of it is in
     # the backup folder
     if [ -d "$pkg_old_web" ] && [ ! -L "$pkg_old_web" ]; then
