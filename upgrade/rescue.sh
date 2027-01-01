@@ -378,7 +378,7 @@ rescue_default_datadir() {
     freebsd) _dd=$(sysrc -n mysql_dbdir 2>/dev/null); echo "${_dd:-/var/db/mysql}" ;;
     openbsd) echo /var/mysql ;;
     netbsd) _dd=$( . /etc/rc.conf 2>/dev/null; echo "${mariadb_datadir:-}" ); echo "${_dd:-/var/db/mariadb}" ;;
-    *) echo /var/lib/mysql ;;
+    *) sh linux/scripts/mariadb-datadir.sh --default "${server_bin:-}" ;;
     esac
 }
 # rescue_quote TEXT: TEXT as an SQL string, rescue_ident TEXT as a name
@@ -519,7 +519,7 @@ if [ -z "$datadir" ]; then
     freebsd) datadir=/var/db/mysql ;;
     openbsd) datadir=/var/mysql ;;
     netbsd) datadir=/var/db/mariadb ;;
-    *) datadir=/var/lib/mysql ;;
+    *) datadir=$(sh linux/scripts/mariadb-datadir.sh "${server_bin:-}") ;;
     esac
 fi
 datadir=${datadir%/}
@@ -1860,6 +1860,9 @@ rescue_prove_server() {
     *)
         if [ -d "$datadir/mysql" ]; then
             :   # (made already: Debian's package scripts make them when reinstalled)
+        elif [ -e /etc/apparmor.d/mariadbd ] && command -v mariadb-install-db >/dev/null 2>&1; then
+            # (Ubuntu 26.04: AppArmor keeps root's server out of this folder)
+            sh linux/scripts/mariadb-tables.sh "$datadir" "$_su" >"$tmp/rescue-init.log" 2>&1 || _init=1
         elif _idb=$(command -v mariadb-install-db 2>/dev/null) && [ -n "$_idb" ]; then
             ( cd "${_idb%/bin/*}/" 2>/dev/null
               "$_idb" --force --user="$_su" --datadir="$datadir" --skip-test-db ) >"$tmp/rescue-init.log" 2>&1 || _init=1

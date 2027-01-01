@@ -1079,8 +1079,9 @@ anything, without --rescue too (on Debian and Ubuntu when the database is to
 be made on this host: DB_INSTALL in installer.tmpl), and says what pkg or
 apt-get would remove.
 
-Its data folder (/var/lib/mysql on Linux, /var/db/mysql on FreeBSD, /var/mysql
-on OpenBSD, /var/db/mariadb on NetBSD) is renamed beside itself, to
+Its data folder (/var/lib/mysql on Linux, but /var/lib/mariadb on Ubuntu
+26.04; /var/db/mysql on FreeBSD, /var/mysql on OpenBSD, /var/db/mariadb on
+NetBSD) is renamed beside itself, to
 <folder>.maia-rescue-DATE, with every database in it, and an empty one made in
 its place; the server, or the installer, makes its system tables when it
 starts. The conflicting packages are removed, with what depends on them (they

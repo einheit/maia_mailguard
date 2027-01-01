@@ -7,6 +7,7 @@ and starts once that is answered with yes (see installer-questions.txt):
   almalinux-9.sh   almalinux-10.sh  arch.sh          centos-10.sh
   debian-12.sh     debian-13.sh     fedora.sh        rhel-9.sh
   rhel-10.sh       rocky-9.sh       rocky-10.sh      ubuntu-24.sh
+  ubuntu-26.sh
 
 They can also run without anyone at the terminal: for a scripted install,
 for building a container or virtual machine image, or for an automated

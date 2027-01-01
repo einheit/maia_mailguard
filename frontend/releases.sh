@@ -68,7 +68,7 @@ release_state() {
   ubuntu)
     # (22.04 is supported until 2027 and has no installer: ./install says so.
     # A release between two LTS ones is supported for nine months.)
-    rel_go="Ubuntu 24.04"
+    rel_go="Ubuntu 24.04 or 26.04"
     case "$rel_ver" in
     18.04) rel_state=past; rel_ended="in May 2023" ;;
     20.04) rel_state=past; rel_ended="in May 2025" ;;
