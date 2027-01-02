@@ -71,6 +71,7 @@ D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.4"
 D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.4a"
 D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.5"
 D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.6"
+D	maiad	$X_HEADER_LINE	"Maia Mailguard 1.0.7-dev"
 D	maiad	$X_HEADER_TAG	'X-Virus-Scanned'
 D	maiad	$allow_preserving_evidence	0
 D	maiad	$ar	'ar'
