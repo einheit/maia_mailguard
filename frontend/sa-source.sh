@@ -545,6 +545,8 @@ sa_source_install() {
       warn "the system's package of SpamAssassin is needed by other packages installed here:"
       echo "$_others" | sed 's/^/  /'
       echo "  It cannot be removed, so SpamAssassin stays the system's package."
+      # shellcheck disable=SC2086
+      sa_needed_way "$(echo $_others)" | fold -s -w 76 | sed 's/^/  /; s/ *$//'
       return 1
     fi
     if [ -n "$(sa_packages_locked)" ] && ! sa_unlock_ok; then

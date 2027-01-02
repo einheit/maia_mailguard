@@ -46,7 +46,7 @@ my %out = (
     ],
 );
 # a line with this version's own name in it, as Maia shipped it
-my %name = ('maiad.conf' => [ '$X_HEADER_LINE', qr/^(\s*\$X_HEADER_LINE\s*=\s*(["']))Maia Mailguard \d[\w.]*(\2\s*;.*)$/s ]);
+my %name = ('maiad.conf' => [ '$X_HEADER_LINE', qr/^(\s*\$X_HEADER_LINE\s*=\s*(["']))Maia Mailguard \d[\w.-]*(\2\s*;.*)$/s ]);
 
 my ($do, $kind, $template, $file, $date) = @ARGV;
 die "usage: conf-update.pl list|make|differs maiad.conf|maia.conf|config.php TEMPLATE FILE\n"
@@ -132,7 +132,7 @@ if ($name{$kind}) {
     my ($n, $re) = @{ $name{$kind} };
     my ($s) = grep { $_->[0] eq $n } @here;
     my ($t) = grep { $_->[0] eq $n } @there;
-    if ($s && $t && $count{$n} == 1 && $file[ $s->[1] ] =~ $re && (my ($as) = $tmpl[ $t->[1] ] =~ /["'](Maia Mailguard \d[\w.]*)["']/)) {
+    if ($s && $t && $count{$n} == 1 && $file[ $s->[1] ] =~ $re && (my ($as) = $tmpl[ $t->[1] ] =~ /["'](Maia Mailguard \d[\w.-]*)["']/)) {
         my $new = $file[ $s->[1] ];
         $new =~ s/$re/$1$as$3/;
         ($set, $set_line) = ([ $n, "$as, in the header that it adds to mail" ], [ $s->[1], $new ]) if $new ne $file[ $s->[1] ];
