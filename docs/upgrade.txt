@@ -467,7 +467,9 @@ it changes for the host.
 It asks, on a host that scans mail or runs the maintenance jobs and has the
 system's package, and says which release the package is and what it would
 install. Yes is the answer as it comes. Unattended, it does so unless
-installer.tmpl has SPAMASSASSIN=package.
+installer.tmpl has SPAMASSASSIN=package. It asks the same where there is no
+SpamAssassin at all: the system's package is then installed first, for the
+Perl modules that come with it, as on a new host.
 
 Where the package is locked (pkg lock on FreeBSD, apt-mark hold on Debian
 and Ubuntu), the question and the summary say so, and yes unlocks it, to
