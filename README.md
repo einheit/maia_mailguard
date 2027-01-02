@@ -4,7 +4,7 @@ Maia Mailguard allows you to control the way the mail server processes your mail
 
 That said, users are not required to use the web interface, and many choose not to, as all messages can be confirmed or reported in daily message digest emails (which are also optional BTW).
 
-Maia Mailguard 1.0.6 has been confirmed working on the following platforms:
+Maia Mailguard 1.0.6a has been confirmed working on the following platforms:
 
 * Alma Linux 9,10 ([notes](docs/README-rhel-family.txt))
 * Arch 2025.12.01 ([notes](docs/README-arch.txt))
