@@ -1853,7 +1853,8 @@ elif [ "$txr_do" = over ]; then
 fi
 if [ -z "$sa_do" ] && [ -n "$sa_needed" ]; then
     echo "  - SpamAssassin stays $(sa_theirs "$sa_from"): $(sa_ours)"
-    echo "    would take its place, but other packages here need it ($sa_needed)"
+    echo "    would take its place, but other packages here need it ($sa_needed)."
+    sa_needed_way "$sa_needed" | fold -s -w 74 | sed 's/^/    /; s/ *$//'
 elif [ "$sa_lock_stays" = 1 ]; then
     echo "  - SpamAssassin stays $(sa_theirs "$sa_from"): $(sa_ours)"
     echo "    would take its place, but the package is $(sa_lock_called), and"
@@ -2511,6 +2512,7 @@ fi
 stage "The upgrade is done"
 if [ "$backup_made" = 0 ]; then
     ok "nothing needed changing: this host already has this version"
+    sa_stays_left
     say_web_left
     filter_left
     size_left
@@ -2601,11 +2603,8 @@ elif [ "$sa_do" = again ] || [ "$sa_do" = new ]; then
     warn "this host can download them."
 elif [ -n "$sa_do" ] && ! sa_package_ahead "$(sa_package_version)"; then
     warn "$(sa_ours) could not be installed: SpamAssassin is as it was."
-elif [ "$sa_lock_stays" = 1 ]; then
-    warn "SpamAssassin is still $(sa_theirs "$sa_from"): its package is $(sa_lock_called)."
-    warn "A line UPGRADE_UNLOCK in installer.tmpl lets the upgrade unlock it, and put"
-    warn "$(sa_ours) in its place."
 fi
+sa_stays_left
 txr_left
 say_web_left
 filter_left

@@ -240,6 +240,23 @@ sa_package_needed_by() {
   return 0
 }
 
+# sa_needed_way NAMES: what to do about them (sa_package_needed_by's, on one
+# line). FreeBSD's sa-utils is the one that hosts have, and Maia does what it
+# does. Each command begins a line, so that it is not broken over two.
+sa_needed_way() {
+  _else=$(for _p in $1; do [ "$_p" = sa-utils ] || echo "$_p"; done | tr '\n' ' ' | sed 's/ $//')
+  case " $1 " in
+  *" sa-utils "*)
+    echo "Don't worry about removing sa-utils: it only fetches new rules for SpamAssassin each day, and Maia does that itself. To remove it:"
+    echo "  pkg delete sa-utils"
+    [ -z "$_else" ] || echo "Remove $_else too, if this host can do without."
+    echo "Then run ./install again. For more rules, from other channels, Maia has --sa-add-channel=NAME:"
+    echo "  ./install --help rules"
+    ;;
+  *) echo "If this host can do without $_else, remove that, then run ./install again." ;;
+  esac
+}
+
 # sa_keep_dependencies: the packages the system's SpamAssassin needs are
 # marked as installed by hand: the release needs the same Perl modules, and
 # without the package nothing else would hold them when the system's
