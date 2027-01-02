@@ -74,7 +74,7 @@
      *
      */
 
-    define("MAIA_VERSION", "1.0.7-dev");
+    define("MAIA_VERSION", "1.0.6a");
     define("MAIA_SESSION", "Maia105");
 
     define("KILOBYTE", 1024);
