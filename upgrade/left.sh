@@ -58,6 +58,20 @@ txr_left() {
     fi
     return 0
 }
+# sa_stays_left: SpamAssassin is the system's package still, as another
+# package needs it, or it is locked
+sa_stays_left() {
+    [ -z "$sa_do" ] || return 0
+    if [ -n "$sa_needed" ]; then
+        warn "SpamAssassin is still $(sa_theirs "$sa_from"): other packages need it ($sa_needed)."
+        sa_needed_way "$sa_needed" | fold -s -w 78 | sed 's/ *$//'
+    elif [ "$sa_lock_stays" = 1 ]; then
+        warn "SpamAssassin is still $(sa_theirs "$sa_from"): its package is $(sa_lock_called)."
+        warn "A line UPGRADE_UNLOCK in installer.tmpl lets the upgrade unlock it, and put"
+        warn "$(sa_ours) in its place."
+    fi
+    return 0
+}
 # sa_left: SpamAssassin here is a release of its own, and the system's
 # package is here as well. Said, not changed: something on this host
 # installed the package, and the release works.

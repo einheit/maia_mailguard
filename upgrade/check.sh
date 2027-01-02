@@ -548,6 +548,8 @@ if [ $((ck_scan + ck_cron)) -gt 0 ]; then
         esac
     elif ! sa_source_offered || sa_package_ahead "$sa_has"; then
         ck_ok "the system's, $sa_has"
+    elif _sn=$(sa_package_needed_by | tr '\n' ' ' | sed 's/ $//') && [ -n "$_sn" ]; then
+        ck_warn "the system's, $sa_has: it does not have the fixes that Maia's $(sa_full) has, and other packages need it ($_sn)" "$(sa_needed_way "$_sn")"
     else
         ck_warn "the system's, $sa_has: it does not have the fixes that Maia's $(sa_full) has" "./install offers to put Maia's in its place (docs/spamassassin-source.txt)"
     fi

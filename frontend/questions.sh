@@ -629,7 +629,9 @@ case " $parts " in
         elif [ -n "$_saneed" ]; then
             ui_note "SpamAssassin" "$_satext
 
-The installer would put Maia's in place of the package, but other packages installed here need the system's package: $_saneed. So SpamAssassin stays the system's package, without these fixes, and the system updates it." || leave
+The installer would put Maia's in place of the package, but other packages installed here need the system's package: $_saneed. So SpamAssassin stays the system's package, without these fixes, and the system updates it.
+
+$(sa_needed_way "$_saneed")" || leave
             sa=package
         else
             ui_yesno "SpamAssassin" "$_satext

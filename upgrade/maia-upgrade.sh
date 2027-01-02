@@ -1204,8 +1204,10 @@ fi
 # pinned one, which is newer, or the same with fixes that the one here was
 # built without; or it has the fixes, and its version does not say so, which is
 # asked: sa_behind, from sa_source_behind), again (Perl no longer finds the one that was installed: a
-# newer Perl came with the system's updates), or nothing. A host that has the
-# package is asked, with yes as the answer as it comes; unattended, that is
+# newer Perl came with the system's updates), new (there is none at all: the
+# system's package is installed first, as on a new host, for the Perl modules
+# that come with it, and gives way to the pinned release), or nothing. A host
+# that has the package, or none, is asked, with yes as the answer as it comes; unattended, that is
 # what is done, unless installer.tmpl has SPAMASSASSIN=package. A dormant
 # part gets none of them. sa_locked: the packages of it that are locked (pkg
 # lock, apt-mark hold), which the package manager would not remove: the yes
@@ -1292,6 +1294,29 @@ if [ $((has_scanner + has_scripts)) -gt 0 ] && [ $((role_scan + role_cron)) -gt 
         # (it is not missing, then: no package of it is installed first)
         scan_missing_but_sa
         [ -s "$tmp/scan-missing" ] || need_scan=0
+    elif [ "$need_scan$from_package" != 00 ] && [ -z "$(sa_perl_version)" ]; then
+        sa_to=$(sa_full)
+        _sap=$(sa_package_version)
+        if [ -n "$_sap" ] && sa_package_ahead "$_sap"; then
+            : # the package that is installed now is newer
+        elif [ "$UNATTENDED" = 1 ]; then
+            sa_do=new
+        else
+            stage "SpamAssassin"
+            {
+                echo "SpamAssassin is not on this host, and maiad does not start without it."
+                echo
+                { sa_offer "This system's package is SpamAssassin" "$_sap"; echo; } | fold -s -w 78 | sed 's/ *$//'
+                echo
+                echo "Maia recommends it:"
+                echo "  - it is downloaded from Apache, patched and built on this host, and uses the"
+                echo "    Perl modules of the system's packages, and the settings SpamAssassin has here"
+                echo "  - the system's updates do not cover it: a newer one comes with a newer Maia"
+                echo "    Mailguard, whose upgrade installs it"
+                echo "With no, the system's package is installed, and the system updates it."
+            } >"$tmp/finding"
+            question yes "SpamAssassin" "$(sa_offer_ask)" && sa_do=new
+        fi
     fi
 fi
 
@@ -1786,6 +1811,10 @@ if [ "$sa_do" = switch ]; then
     _spamd=$(sa_spamd_enabled | tr '\n' ' ' | sed 's/ $//')
     [ -n "$_spamd" ] && echo "    spamd, which is set to start at boot here ($_spamd), goes with the" \
         && echo "    package. Maia does not use it."
+elif [ "$sa_do" = new ]; then
+    echo "  - SpamAssassin $(sa_patched_fixes ,) is installed: this host has none."
+    echo "    The system's package goes in first, for the Perl modules that come with it,"
+    echo "    and is removed once Maia's is built"
 elif [ "$sa_do" = again ]; then
     echo "  - SpamAssassin $(sa_patched_fixes ,) is built and installed again: this system"
     echo "    has a newer Perl than the one it was installed for, which does not find it"
@@ -1824,7 +1853,8 @@ elif [ "$txr_do" = over ]; then
 fi
 if [ -z "$sa_do" ] && [ -n "$sa_needed" ]; then
     echo "  - SpamAssassin stays $(sa_theirs "$sa_from"): $(sa_ours)"
-    echo "    would take its place, but other packages here need it ($sa_needed)"
+    echo "    would take its place, but other packages here need it ($sa_needed)."
+    sa_needed_way "$sa_needed" | fold -s -w 74 | sed 's/^/    /; s/ *$//'
 elif [ "$sa_lock_stays" = 1 ]; then
     echo "  - SpamAssassin stays $(sa_theirs "$sa_from"): $(sa_ours)"
     echo "    would take its place, but the package is $(sa_lock_called), and"
@@ -2020,9 +2050,9 @@ sa_change() {
         sa_source_here && sa_done=$sa_do
         # (rollback.sh runs it, to have the system's package again)
         [ "$sa_done" = switch ] && cp frontend/sa-package-back.sh frontend/sa-system.sh "$backup/"
-    elif [ "$sa_do" = again ] && [ -n "$(sa_perl_version)" ]; then
+    elif { [ "$sa_do" = again ] || [ "$sa_do" = new ]; } && [ -n "$(sa_perl_version)" ]; then
         warn "SpamAssassin is the system's package for now, $(sa_perl_version | cut -d ' ' -f 1): the upgrade goes on"
-    elif [ "$sa_do" = again ]; then
+    elif [ "$sa_do" = again ] || [ "$sa_do" = new ]; then
         warn "there is no SpamAssassin on this host that its Perl finds: maiad does not start without one"
     else
         warn "SpamAssassin is as it was${sa_from:+, $sa_from}: the upgrade goes on without changing it"
@@ -2482,6 +2512,7 @@ fi
 stage "The upgrade is done"
 if [ "$backup_made" = 0 ]; then
     ok "nothing needed changing: this host already has this version"
+    sa_stays_left
     say_web_left
     filter_left
     size_left
@@ -2549,26 +2580,31 @@ if [ "$sa_done" = switch ]; then
     echo "rollback.sh installs the package again${sa_locked:+, and locks it as it was}."
 elif [ "$sa_done" = again ]; then
     echo "SpamAssassin $(sa_patched_fixes ,) is installed again, for this system's Perl."
+elif [ "$sa_done" = new ]; then
+    echo "SpamAssassin $(sa_patched_fixes ,) is installed: this host had none."
+    echo "docs/spamassassin-source.txt says what that means for it. rollback.sh leaves it."
 elif [ "$sa_done" = move ] && [ "$sa_behind" != release ]; then
     echo "SpamAssassin is now $(sa_patched_fixes): $(sa_pin PATCH)."
     echo "rollback.sh leaves it so."
 elif [ "$sa_done" = move ]; then
     echo "Maia's SpamAssassin moved from $sa_from to $(sa_patched_fixes)."
     echo "rollback.sh leaves it at $sa_to."
+elif [ "$sa_do" = new ] && sa_package_ahead "$(sa_package_version)"; then
+    : # (the system's package is newer, and was installed: said above)
+elif [ "$sa_do" = new ] && [ -n "$(sa_perl_version)" ]; then
+    warn "$(sa_ours) could not be installed: it is the system's"
+    warn "package for now, $(sa_perl_version | cut -d ' ' -f 1). The next upgrade puts Maia's in its place."
 elif [ "$sa_do" = again ] && [ -n "$(sa_perl_version)" ]; then
     warn "$(sa_ours) could not be installed again: it is the system's"
     warn "package for now, $(sa_perl_version | cut -d ' ' -f 1). The next upgrade puts Maia's in its place."
-elif [ "$sa_do" = again ]; then
+elif [ "$sa_do" = again ] || [ "$sa_do" = new ]; then
     warn "SpamAssassin is missing: neither Maia's nor the system's package could be"
     warn "installed, and maiad does not start without it. Run the upgrade again once"
     warn "this host can download them."
 elif [ -n "$sa_do" ] && ! sa_package_ahead "$(sa_package_version)"; then
     warn "$(sa_ours) could not be installed: SpamAssassin is as it was."
-elif [ "$sa_lock_stays" = 1 ]; then
-    warn "SpamAssassin is still $(sa_theirs "$sa_from"): its package is $(sa_lock_called)."
-    warn "A line UPGRADE_UNLOCK in installer.tmpl lets the upgrade unlock it, and put"
-    warn "$(sa_ours) in its place."
 fi
+sa_stays_left
 txr_left
 say_web_left
 filter_left
