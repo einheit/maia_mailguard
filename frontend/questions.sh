@@ -130,10 +130,10 @@ if [ -n "$import_hosts" ]; then
 else
     begin=$(ui_menu "How this host begins" "Maia Mailguard has five parts: the mail server (mx) with its scanner, the web interface, the database, and the maintenance jobs (cron). They can all be on one host, or spread over several. $one_db
 
-Is this a new Maia Mailguard? Does it take over an earlier one, with its settings? Or is it one more host for one that works already, whose database is on another host?" new \
+Is this a new Maia Mailguard? Does it bring in an earlier one, with its settings? Or is it one more host for one that works already, whose database is on another host?" new \
         new "A new Maia Mailguard" \
         join "Join a Maia Mailguard that already works" \
-        import "Take over an earlier Maia Mailguard, from its old hosts") || leave
+        import "Bring in an earlier Maia Mailguard, from its old hosts") || leave
     while [ "$begin" = import ]; do
         _from=$(ui_input "The old hosts" "This installer can read over ssh what each old host's part of Maia is set up with. Name them all, with your login on each and a space between: you@web1 you@mx1. It need not be root's: sudo, doas or su is used there. A FreeBSD jail goes behind its host: you@host/JAIL. Nothing is changed on them.
 
@@ -144,7 +144,7 @@ Or run maia-export, which is beside ./install here, on each old host yourself, p
             begin=$(ui_menu "How this host begins" "Without the old hosts' files, this is a new Maia Mailguard, or one more host for one that works already." new \
                 new "A new Maia Mailguard" \
                 join "Join a Maia Mailguard that already works" \
-                import "Take over an earlier Maia Mailguard, from its old hosts") || leave
+                import "Bring in an earlier Maia Mailguard, from its old hosts") || leave
             continue
         fi
         if import_sources "$_from"; then
@@ -185,7 +185,7 @@ The old mail server had mailboxes. They are not in the export, and nor is Doveco
     begin=$(ui_menu "What this host is to be" "These old hosts were exported:
 $_said$_notes
 
-Their settings are proposed in the questions that follow, and taken over by this install. Is this the first new host, or do others of the new Maia Mailguard work already?" new \
+Their settings are proposed in the questions that follow, and brought in by this install. Is this the first new host, or do others of the new Maia Mailguard work already?" new \
         new "The first new host, or the only one" \
         join "One more: the new database is there, on another host") || leave
 fi
@@ -751,7 +751,7 @@ More rules for SpamAssassin:$MAIA_SA_CHANNELS" ;;
 esac
 _first="A new Maia Mailguard."
 [ "$begin" = new ] || _first="One more host for a Maia Mailguard that works already."
-[ "$importing" = 0 ] || _first="$_first It takes over the settings of an earlier one, from $(echo "$import_hosts" | sed 's/ /, /g')."
+[ "$importing" = 0 ] || _first="$_first It brings in the settings of an earlier one, from $(echo "$import_hosts" | sed 's/ /, /g')."
 [ "$import_domains" = 0 ] || _maillines="$_maillines
 The old mail servers' domains: added to Maia's database where they are not there"
 summary="$_first

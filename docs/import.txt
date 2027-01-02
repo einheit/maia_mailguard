@@ -1,7 +1,7 @@
-Taking over an earlier Maia Mailguard
+Bringing in an earlier Maia Mailguard
 =====================================
 
-A new host can take over what an old Maia Mailguard was set up with, on
+A new host can bring in what an old Maia Mailguard was set up with, on
 whatever system that ran. The old hosts stay as they are, and can work on
 until the new one takes their place.
 
@@ -37,7 +37,7 @@ Name every old host or jail that has a part of Maia, with an account that you
 log in with there. ssh://you@web1:2222 has a port, and ssh://web1 is a name
 from your ~/.ssh/config. A FreeBSD jail without an ssh server goes behind its
 host, you@host/JAIL (below). Files and folders of maia-export can be among
-them. "Take over an earlier Maia Mailguard", in the installer's first
+them. "Bring in an earlier Maia Mailguard", in the installer's first
 question, takes the same.
 
 On each of them:
@@ -217,9 +217,9 @@ What the installer says, where it is so:
   the mail over yourself.
 - Postfix is set up as on any new host. The old one's own settings,
   blocklists for instance, are listed in the report, with their maps in
-  /var/backups/maia-import: take over what you still need.
+  /var/backups/maia-import: copy over what you still need.
 
-What it takes over by itself:
+What it brings in by itself:
 
 - maiad.conf, maia.conf and config.php: the files are this version's own, for
   this host. What the old site had set otherwise than Maia ever shipped it is
@@ -241,7 +241,7 @@ What it takes over by itself:
   when the new hosts take over (below).
 - The key of mail that is stored encrypted ($key_file).
 
-The end of the install says what was taken over. What was left out, and why,
+The end of the install says what was brought in. What was left out, and why,
 is in /var/backups/maia-import/report.txt: look it over.
 
 What was exported is kept in /var/backups/maia-import, for root alone. It

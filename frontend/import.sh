@@ -589,7 +589,7 @@ import_conf() {
     [ -s "$2/settings" ] || return 0
     cp "$2/left" "$2/left.before"
     if ! perl ./frontend/import-conf.pl "$1" "$1" "$2/settings" "$3" "$2/left" >"$2/new"; then
-        fail "the settings of $3's $1 could not be taken over"
+        fail "the settings of $3's $1 could not be brought in"
         return 1
     fi
     _skip=
@@ -620,10 +620,10 @@ import_conf_report() {
     import_note "$1, from $3's $(basename "$4")${_v:+ (Maia Mailguard $_v)}"
     import_note ""
     if [ -s "$2/names" ]; then
-        import_note "  Taken over: $(tr '\n' ' ' <"$2/names" | sed -e 's/ $//' -e 's/ /, /g')" | fold -s -w 78
+        import_note "  Brought in: $(tr '\n' ' ' <"$2/names" | sed -e 's/ $//' -e 's/ /, /g')" | fold -s -w 78
         printf '%s\t%s\n' "$1" "$(tr '\n' ' ' <"$2/names" | sed -e 's/ $//' -e 's/ /, /g')" >>"$import_home/taken"
     else
-        import_note "  It had no settings of its own that this version takes over."
+        import_note "  It had no settings of its own to bring in."
     fi
     if [ -s "$2/left" ]; then
         import_note "  Left out:"
@@ -723,7 +723,7 @@ import_templates() {
     done
     if [ -n "$_took" ]; then
         ok "mail templates that the old site had changed: $_took"
-        import_note "Mail templates taken over: $_took. This version's own is beside each, as NAME.pkgnew."
+        import_note "Mail templates brought in: $_took. This version's own is beside each, as NAME.pkgnew."
         printf 'templates\t%s\n' "$_took" >>"$import_home/taken"
     elif [ "$_keptown" = 0 ]; then
         ok "the old site had changed no mail template"
@@ -767,8 +767,8 @@ import_sa_files() {
     behind "Reading them with this host's SpamAssassin" import_sa_run "$import_home/$_h/spamassassin"
     _st=$?
     if [ "$_st" = 1 ]; then
-        warn "they could not be read, and none is taken over: $(tail -n 1 "$import_home/.said")"
-        import_note "  They could not be read, and none is taken over."
+        warn "they could not be read, and none is brought in: $(tail -n 1 "$import_home/.said")"
+        import_note "  They could not be read, and none is brought in."
         import_note ""
         return 0
     fi
@@ -781,7 +781,7 @@ import_sa_files() {
         cat "$import_home/spamassassin.new/$_n" >"$cron_sa/$_n" && chmod 644 "$cron_sa/$_n" && _took="$_took${_took:+, }$_n"
     done <"$import_home/.sa-files"
     if [ -n "$_took" ]; then
-        ok "taken over, in $cron_sa: $_took"
+        ok "brought in, in $cron_sa: $_took"
         printf "SpamAssassin's files\t%s\n" "$_took" >>"$import_home/taken"
         [ "$_st" = 0 ] || warn "SpamAssassin has something to say of them: see $import_report"
     else
@@ -996,7 +996,7 @@ import_admins() {
 import_words() {
     import_wanted || return 0
     import_admins_look
-    echo "This host took over the settings of $(cut -f 2 "$import_home/used" | sort -u | tr '\n' ' ' | sed -e 's/ $//' -e 's/ /, /g')."
+    echo "This host has brought in the settings of $(cut -f 2 "$import_home/used" | sort -u | tr '\n' ' ' | sed -e 's/ $//' -e 's/ /, /g')."
     if [ -s "$import_home/taken" ]; then
         awk -F '\t' '{ print "  " $1 ": " $2 }' "$import_home/taken" | fold -s -w 76 | sed '/^  /!s/^/    /'
     fi

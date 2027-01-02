@@ -48,7 +48,7 @@ On a host that has no Maia Mailguard
 
 1. How this host begins: a new Maia Mailguard; or one more host for a Maia
    Mailguard that works already, whose database is on another host; or one
-   that takes over an earlier Maia Mailguard, from its old hosts: over ssh, with
+   that brings in an earlier Maia Mailguard, from its old hosts: over ssh, with
    your login on each, or from the files that maia-export wrote there
    (./install --import does the same, import.txt). Then it asks what becomes of the old database: copied into a new one, gone
    on with, or left for later.
@@ -270,7 +270,7 @@ options, but for -n.
   --cron          sets Maia's maintenance jobs up on this host, and does
                   no more: it shows them and asks first, as one host only
                   may run them (cronjob.txt)
-  --import FROM...  takes over an earlier Maia Mailguard from its old
+  --import FROM...  brings in an earlier Maia Mailguard from its old
                   hosts, over ssh, or from what was fetched there
                   (import.txt; MAIA_INSTALL_IMPORT)
   --import-save FOLDER FROM...  only fetches that, for later

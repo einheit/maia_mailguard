@@ -139,7 +139,7 @@ for my $name (@names) {
     if ($name =~ /\.pm\z/) {
         push @order, $name;
         $files{$name} = undef;    # copied as it is
-        note_file($name, "taken over as it is: a plugin of the site's own, loaded as $sa_etc/$name");
+        note_file($name, "brought in as it is: a plugin of the site's own, loaded as $sa_etc/$name");
         next;
     }
     if ($name !~ /\.(?:cf|pre)\z/) {
@@ -296,7 +296,7 @@ for my $name (@order) {
                     change($name, $i + 1, "changed: $line -- to $new: this host's SpamAssassin folder");
                     $lines->[$i] = $line = $new;
                 } else {
-                    change($name, $i + 1, "note: $line -- names $old/$file, which is not among the files taken over");
+                    change($name, $i + 1, "note: $line -- names $old/$file, which is not among the files brought in");
                 }
             }
         }
@@ -473,7 +473,7 @@ my @r;
 for my $name (@names) {
     my @notes = (@{ $file_notes{$name} || [] }, changes_of($name));
     next unless @notes || grep { $_ eq $name } @order;
-    my $state = (grep { $_ eq $name } @order) ? ': taken over' : '';
+    my $state = (grep { $_ eq $name } @order) ? ': brought in' : '';
     push @r, "$name$state";
     push @r, map { "  $_" } @notes;
     push @r, "  as it was" unless @notes;
